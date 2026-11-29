@@ -39,10 +39,22 @@ client/   ServerConnection (kết nối TCP + thread lắng nghe), ConsoleClient
 
 Cần JDK 17 trở lên và Maven.
 
+Build và chạy toàn bộ test:
+
 ```bash
-mvn -q package                                            # build + chạy toàn bộ test
-java -jar server/target/chess-server.jar 5050             # server ở cổng 5050 (không ghi cổng: 5000)
-java -jar client/target/chess-client.jar localhost 5050   # client dòng lệnh
+mvn -q package
+```
+
+Chạy server ở cổng 5050 (không ghi cổng thì dùng 5000):
+
+```bash
+java -jar server/target/chess-server.jar 5050
+```
+
+Chạy client dòng lệnh (mỗi người chơi một terminal):
+
+```bash
+java -jar client/target/chess-client.jar localhost 5050
 ```
 
 Hướng dẫn chạy, kịch bản demo từng bước (kèm log thật) và bảng mọi lệnh: [Huong_dan_chay_demo.pdf](Huong_dan_chay_demo.pdf).

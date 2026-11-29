@@ -42,8 +42,15 @@ public final class ServerMain {
                 matchTimeout = seconds(arg);
             } else if (arg.startsWith("--invite-timeout=")) {
                 inviteTimeout = seconds(arg);
-            } else {
+            } else if (arg.matches("[0-9]{1,5}")) {
                 port = Integer.parseInt(arg);
+            } else {
+                System.err.println("Unknown argument: " + arg);
+                System.err.println("Usage: java -jar chess-server.jar [port] [--scan=S] [--widen=S] "
+                        + "[--match-timeout=S] [--invite-timeout=S]");
+                System.err.println("(Do not paste comments such as '# T1: server' after the command.)");
+                System.exit(2);
+                return;
             }
         }
         LobbyConfig config = new LobbyConfig(scan, widen, matchTimeout, inviteTimeout);
