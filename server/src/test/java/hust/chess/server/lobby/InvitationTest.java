@@ -121,7 +121,7 @@ class InvitationTest {
 
     @Test
     void invitedPlayerAlsoCountsAsHavingAnInvitation() {
-        FakeSink carol = world.login("carol", "secret3");
+        world.login("carol", "secret3"); // carol only has to be online
         world.send(bob, "ADD_FRIEND|K7X2");
         world.send(alice, "INVITE|1002");
         world.send(bob, "INVITE|K7X2");
