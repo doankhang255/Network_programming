@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * "Ví dụ một phiên đầy đủ" of the full message list, over real sockets, line for line,
- * with the short list's fields for group D. The two MOVE exchanges are left out (chess rules not done yet).
+ * with the short list's fields for group D.
  */
 class ExampleSessionTest {
 
@@ -112,7 +112,11 @@ class ExampleSessionTest {
             a.expect("MATCH_FOUND|1001-1002|WHITE|bob|1450|INVITE");
             b.expect("MATCH_FOUND|1001-1002|BLACK|alice|1200|INVITE");
             a.expect("ONLINE_LIST|2|1|1002:bob:1450:PLAYING");
-            // (MOVE|1001-1002|e2e4 ... MOVE_REJECTED: needs the chess rules, not done yet)
+            a.send("MOVE|1001-1002|e2e4");
+            a.expect("MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|BLACK");
+            b.expect("MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|BLACK");
+            a.send("MOVE|1001-1002|d2d4");
+            a.expect("MOVE_REJECTED|1001-1002|NOT_YOUR_TURN");
             b.send("OFFER_DRAW|1001-1002");
             a.expect("DRAW_OFFERED|1001-1002");
             a.send("DECLINE_DRAW|1001-1002");

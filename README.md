@@ -29,7 +29,7 @@ server.
 common/   protocol dùng chung: MessageType, Messages, MessageCodec, Values, ErrorCode;
           net/Connection: mọi lần đọc/ghi socket của client và server đều qua đây và được in ra
 server/   game server: net (Server, ClientConnection), dispatch (StateTable), lobby (Lobby thread, ghép trận),
-          game (GameRoom, Elo, ChessRules – TODO), auth + friend (UserStore, FriendStore: bản trong bộ nhớ), session
+          game (GameRoom, Elo, ChessRules/ChesslibRules: luật cờ bằng chesslib), auth + friend (UserStore, FriendStore: bản trong bộ nhớ), session
 client/   ServerConnection (kết nối TCP + thread lắng nghe), ConsoleClient (client dòng lệnh để test)
 ```
 
@@ -37,7 +37,7 @@ client/   ServerConnection (kết nối TCP + thread lắng nghe), ConsoleClient
 
 ## Build và chạy
 
-Cần JDK 17 trở lên và Maven.
+Cần JDK 17 trở lên và Maven. Lần build đầu cần mạng để Maven tải thư viện chesslib (từ JitPack, khai báo trong `server/pom.xml`).
 
 Build và chạy toàn bộ test:
 

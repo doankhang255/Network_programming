@@ -5,23 +5,33 @@ import hust.chess.common.protocol.Values.EndReason;
 import java.util.Optional;
 
 /**
- * TODO(member 2, chesslib): the rules of chess for one game, needed by MOVE (F1).
- * Not implemented yet, so {@link GameRoom} answers MOVE with the temporary ERROR|INVALID_STATE|MOVE.
- *
- * <p>Planned use in GameRoom.move, under the room's lock: check the turn (else MOVE_REJECTED|room|NOT_YOUR_TURN),
- * call {@link #play}; illegal → MOVE_REJECTED|room|ILLEGAL_MOVE; legal → MOVED|room|move|board|turn to both,
- * a pending draw offer of the opponent ends with DRAW_DECLINED, and {@link Outcome#ending} → GAME_OVER.
+ * The rules of chess for one game, used by {@link GameRoom} for MOVE (F1).
+ * {@link ChesslibRules} is the implementation (chesslib); tests may use others.
+ * Called only under the room's lock, so implementations need not be thread-safe.
  */
 public interface ChessRules {
 
-    /** Result of a legal move. {@code ending}: CHECKMATE, STALEMATE or DRAW_RULE if the game is over. */
+    /**
+     * Result of a legal move.
+     *
+     * @param fen    the board after the move (the {@code board} field of MOVED)
+     * @param turn   side to move next (the {@code turn} field of MOVED)
+     * @param ending CHECKMATE, STALEMATE or DRAW_RULE if this move ends the game
+     */
     record Outcome(String fen, Colour turn, Optional<EndReason> ending) {
     }
 
-    /** @return the outcome, or empty if the UCI move is illegal for the side to move */
+    /**
+     * Plays a move of the side to move.
+     *
+     * @param uci from square + to square, plus q/r/b/n for a promotion; castling is the king's move (e1g1)
+     * @return the outcome, or empty if the move is illegal (the board does not change)
+     */
     Optional<Outcome> play(String uci);
 
+    /** Side to move. */
     Colour turn();
 
+    /** Current board as FEN. */
     String fen();
 }

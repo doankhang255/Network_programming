@@ -11,7 +11,7 @@ TYPE|trường|trường|...\n
 ```
 
 - Mỗi message là một dòng, tách trường bằng `|`, kết thúc bằng `\n`, UTF-8, gửi qua một kết nối TCP (cổng mặc định 5000).
-- Một dòng tối đa **1024 ký tự**. Server trả `ERROR|BAD_FORMAT|type` cho dòng dài hơn.
+- **Độ dài dòng** (đã chốt 29/11): message **client gửi** tối đa **1024 ký tự**; dòng dài hơn nhận `ERROR|BAD_FORMAT|type`. Message **server gửi** không bị giới hạn 1024: `ONLINE_LIST` (khoảng 30 bạn online trở lên) và `LEADERBOARD` có thể dài hơn. Client phải đọc được dòng tới **64 KB** (65 536 ký tự).
 - `TYPE` viết hoa, phân biệt hoa thường. `\r` ở cuối dòng được bỏ qua (telnet gửi `\r\n`).
 - Danh sách: các phần tử cách nhau bằng `|`, các trường trong một phần tử cách nhau bằng `:`. Số phần tử nằm trong trường `count` đứng trước.
 - **Id người chơi**: 4 ký tự `[A-Z0-9]`, chọn khi đăng ký, không đổi được, không trùng ai. Không phân biệt hoa thường: server đổi sang chữ hoa (`k7x2` = `K7X2`).
@@ -125,7 +125,7 @@ Ví dụ: `REGISTER|alice` → `ERROR|BAD_FORMAT|REGISTER`; `REGISTER|al|pass1|1
 
 `MessageCodec` kiểm tra mọi dòng theo thứ tự dưới đây; sai ở bước nào cũng là `ERROR|BAD_FORMAT|type`. Client cũng dùng cùng bộ kiểm tra cho message nhận từ server.
 
-1. Dòng không rỗng và không quá 1024 ký tự.
+1. Dòng không rỗng và không quá 1024 ký tự (dòng client gửi; dòng server gửi tối đa 64 KB).
 2. `TYPE` tồn tại và được gửi theo chiều này.
 3. Đúng số trường. Với danh sách: đúng số phần tử theo `count`.
 4. Không trường nào chứa `|` hoặc ký tự điều khiển.
@@ -203,7 +203,7 @@ Dòng dài quá 1024 ký tự được in phần đầu (1024 ký tự) kèm ghi
 | C1–C3 ghép trận RANDOM / RANKED, `MATCH_TIMEOUT`, `CANCEL_MATCH`; C2 `MATCH_FOUND` | xong |
 | D1–D4 mời bạn, hết hạn 30 giây, hủy khi LOGOUT / FIND_MATCH / mất kết nối | xong |
 | F2–F6: `GAME_OVER` (mỗi người một bản), Elo K=32 chỉ cho RANKED, cầu hòa (tối đa 3 lần), xin thua, mất kết nối = thua | xong |
-| F1 `MOVE` (và các kết thúc chiếu hết, hết nước, luật hòa) | **TODO** (phần của Triều, dùng chesslib, sau interface `ChessRules`). Tạm trả `ERROR\|INVALID_STATE\|MOVE` và console server in cảnh báo `TODO` |
+| F1 `MOVE`: đúng lượt, nước hợp lệ, `MOVED` cho cả hai, đi khi đối thủ đang đề nghị hòa = từ chối hòa; `GAME_OVER` khi chiếu hết (`CHECKMATE`), hết nước đi (`STALEMATE`), lặp thế cờ 3 lần / không đủ quân / 50 nước (`DRAW_RULE`) | xong, luật cờ bằng thư viện chesslib 1.3.4 (`ChesslibRules`, sau interface `ChessRules`) |
 | MySQL (`UserDao`, bảng `friends`) | **TODO** (phần của Triều): viết bản MySQL của `UserStore` và `FriendStore` |
 
 Thời gian của Lobby rút ngắn được khi demo: `java -jar server/target/chess-server.jar 5050 --scan=1 --widen=2 --match-timeout=12 --invite-timeout=6`. Hướng dẫn chạy và kịch bản demo đầy đủ: `Huong_dan_chay_demo.pdf`.
@@ -250,14 +250,14 @@ B< ONLINE_LIST|1|0
 
 ## 10. Chỗ tài liệu còn mơ hồ và cách đã chọn
 
-1. **Dòng server → client dài hơn 1024 ký tự**: `ONLINE_LIST` có khoảng 27 bạn online trở lên sẽ vượt 1024. Giới hạn 1024 chỉ áp cho dòng client gửi lên; client nhận được dòng tới 64 KB.
+1. **Dòng server → client dài hơn 1024 ký tự** (đã chốt 29/11: cách 1): `ONLINE_LIST` có khoảng 30 bạn online trở lên sẽ vượt 1024. Giới hạn 1024 chỉ áp cho dòng client gửi; dòng server gửi tối đa 64 KB và luôn gửi cả danh sách như đặc tả. Không giới hạn số bạn hiển thị, không gửi phần thay đổi.
 2. **`type` trong ERROR khi dòng là rác**: chỉ trả lại phần trước `|` nếu nó gồm chữ, số, `_` và dài tối đa 32 ký tự; ngược lại để trống. Không bao giờ trả lại nguyên một dòng rác dài.
 3. **Mật khẩu "không chứa `| : ;`"**: chưa rõ dấu `;` là ký tự cấm hay dấu câu; chọn cấm cả ba.
 4. **Hoa thường của id**: chuẩn hóa ngay lúc parse, nên mọi id và room trong server đều là chữ hoa. Id trong `REGISTER` được chuẩn hóa sau khi kiểm tra hợp lệ.
 5. **Username**: hiện so khớp phân biệt hoa thường (`Alice` khác `alice`). Nếu cột `username` trong MySQL dùng collation không phân biệt hoa thường thì hai bên sẽ khác nhau; cần chốt khi viết `UserDao`.
 6. **`\r` cuối dòng và dòng rỗng**: bỏ `\r` cuối dòng. Dòng rỗng (kể cả chỉ có `\r`) trả `ERROR|BAD_FORMAT|` đúng như G1, không lặng lẽ bỏ qua như code cũ.
 7. **`ratingChange`**: số 0 viết là `0`; `+0` và số dương không có dấu `+` bị coi là sai mẫu.
-8. **MOVE chưa có luật cờ**: spec chỉ có hai mã lỗi nên tạm dùng `ERROR|INVALID_STATE|MOVE` (mục 8).
+8. **FEN trong `MOVED`**: lấy bằng `getFen(true, true)` của chesslib: ô bắt tốt qua đường chỉ được ghi khi thật sự bắt được, nên sau `e2e4` là `... b KQkq - 0 1`, đúng như ví dụ của bản đầy đủ. Phong cấp phải có chữ quân (`e7e8` không có chữ là `ILLEGAL_MOVE`).
 9. **Danh sách message**: lấy đúng theo bản ngắn, không thêm, không bớt (không có `LIST_ONLINE`, `PING`/`PONG`; PING để sau như mục "Còn cần chốt" của bản đầy đủ).
 10. **Cổng mặc định 5000**: hai file không nói; giữ như khung code cũ, đổi được bằng tham số dòng lệnh.
 11. **`TYPE` phân biệt hoa thường**: hai file không nói; `login|...` bị coi là loại không tồn tại (`ERROR|BAD_FORMAT|login`).

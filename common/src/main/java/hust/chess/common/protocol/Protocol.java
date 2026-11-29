@@ -21,7 +21,10 @@ public final class Protocol {
 
     public static final Charset CHARSET = StandardCharsets.UTF_8;
 
-    /** Longest message line, without the newline. Longer lines from a client get ERROR|BAD_FORMAT. */
+    /**
+     * Longest line a client may send, without the newline. Longer lines get ERROR|BAD_FORMAT.
+     * Lines sent by the server are not limited to this (decided 29/11): see {@link #MAX_CLIENT_READ_LENGTH}.
+     */
     public static final int MAX_LINE_LENGTH = 1024;
 
     /**

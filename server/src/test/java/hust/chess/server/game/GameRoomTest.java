@@ -11,7 +11,7 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** F2–F6 (no chess rules needed), Elo, ONLINE_LIST after the game, MOVE still TODO. */
+/** F1–F6 with the chesslib rules, Elo, ONLINE_LIST after the game. */
 class GameRoomTest {
 
     private static final String ROOM = "1001-1002";
@@ -217,13 +217,91 @@ class GameRoomTest {
     }
 
     @Test
-    void moveIsStillTodo() {
+    void movesLikeTheExampleSession() {
         startGame("RANDOM");
         world.send(alice, "MOVE|" + ROOM + "|e2e4");
-        // TODO(member 2): MOVED / MOVE_REJECTED once ChessRules (chesslib) exists
-        assertEquals(List.of("ERROR|INVALID_STATE|MOVE"), alice.lines());
-        assertEquals(List.of(), bob.lines());
+        String moved = "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|BLACK";
+        assertEquals(List.of(moved), alice.lines());
+        assertEquals(List.of(moved), bob.lines());
+
+        world.send(alice, "MOVE|" + ROOM + "|d2d4");
+        assertEquals("MOVE_REJECTED|1001-1002|NOT_YOUR_TURN", alice.last());
+        assertEquals(1, bob.lines().size(), "a rejected move goes only to the player who sent it");
+
+        world.send(bob, "MOVE|" + ROOM + "|e7e4");
+        assertEquals("MOVE_REJECTED|1001-1002|ILLEGAL_MOVE", bob.last());
+        world.send(bob, "MOVE|" + ROOM + "|e7e5");
+        assertEquals("MOVED|1001-1002|e7e5|rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2|WHITE", alice.last());
         assertEquals(SessionState.PLAYING, world.state(alice));
+    }
+
+    @Test
+    void blackMovesFirstIsNotYourTurn() {
+        startGame("RANDOM");
+        world.send(bob, "MOVE|" + ROOM + "|e7e5");
+        assertEquals(List.of("MOVE_REJECTED|1001-1002|NOT_YOUR_TURN"), bob.lines());
+    }
+
+    @Test
+    void checkmateEndsTheGame() {
+        startGame("RANDOM");
+        world.send(alice, "MOVE|" + ROOM + "|f2f3");
+        world.send(bob, "MOVE|" + ROOM + "|e7e5");
+        world.send(alice, "MOVE|" + ROOM + "|g2g4");
+        TestWorld.clearAll(alice, bob, carol);
+        world.send(bob, "MOVE|" + ROOM + "|d8h4");
+        assertEquals(2, alice.lines().size());
+        assertEquals("GAME_OVER|1001-1002|BLACK_WIN|CHECKMATE|0", alice.lines().get(1), "MOVED first, then GAME_OVER");
+        assertEquals("GAME_OVER|1001-1002|BLACK_WIN|CHECKMATE|0", bob.last());
+        assertEquals(SessionState.IDLE, world.state(alice));
+        assertEquals(List.of("ONLINE_LIST|3|2|1001:alice:1200:IDLE|1002:bob:1450:IDLE"), carol.lines());
+        world.send(alice, "MOVE|" + ROOM + "|e2e4");
+        assertEquals("ERROR|INVALID_STATE|MOVE", alice.last(), "game is over");
+    }
+
+    @Test
+    void rankedCheckmateChangesRatings() {
+        startGame("RANKED");
+        world.send(alice, "MOVE|" + ROOM + "|f2f3");
+        world.send(bob, "MOVE|" + ROOM + "|e7e5");
+        world.send(alice, "MOVE|" + ROOM + "|g2g4");
+        world.send(bob, "MOVE|" + ROOM + "|d8h4");
+        assertEquals("GAME_OVER|1001-1002|BLACK_WIN|CHECKMATE|-6", alice.last());
+        assertEquals("GAME_OVER|1001-1002|BLACK_WIN|CHECKMATE|+6", bob.last());
+    }
+
+    @Test
+    void repetitionEndsInADraw() {
+        startGame("RANDOM");
+        String[] moves = {"g1f3", "g8f6", "f3g1", "f6g8", "g1f3", "g8f6", "f3g1", "f6g8"};
+        for (int i = 0; i < moves.length; i++) {
+            world.send(i % 2 == 0 ? alice : bob, "MOVE|" + ROOM + "|" + moves[i]);
+        }
+        assertEquals("GAME_OVER|1001-1002|DRAW|DRAW_RULE|0", alice.last());
+    }
+
+    @Test
+    void movingWhileTheOpponentOffersADrawDeclinesIt() {
+        startGame("RANDOM");
+        world.send(bob, "OFFER_DRAW|" + ROOM);
+        TestWorld.clearAll(alice, bob);
+        world.send(alice, "MOVE|" + ROOM + "|e2e4");
+        assertEquals(List.of(
+                "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|BLACK",
+                "DRAW_DECLINED|1001-1002"), bob.lines());
+        assertEquals(1, alice.lines().size());
+        world.send(alice, "ACCEPT_DRAW|" + ROOM);
+        assertEquals("ERROR|INVALID_STATE|ACCEPT_DRAW", alice.last(), "the offer is gone");
+    }
+
+    @Test
+    void ownOfferStaysAfterOwnMove() {
+        startGame("RANDOM");
+        world.send(alice, "OFFER_DRAW|" + ROOM);
+        world.send(alice, "MOVE|" + ROOM + "|e2e4");
+        TestWorld.clearAll(alice, bob);
+        world.send(bob, "ACCEPT_DRAW|" + ROOM);
+        assertEquals("GAME_OVER|1001-1002|DRAW|AGREED|0", bob.last());
     }
 
     @Test

@@ -10,8 +10,9 @@ import hust.chess.common.protocol.Values.GameMode;
 import hust.chess.common.protocol.Values.GameResult;
 import hust.chess.server.auth.UserStore;
 import hust.chess.server.session.Session;
+import hust.chess.common.protocol.Values.MoveRejected;
 import java.util.Map;
-import java.util.logging.Logger;
+import java.util.Optional;
 
 /**
  * One game (section F). Every message of the game and the handling of a lost connection run under
@@ -26,14 +27,13 @@ public final class GameRoom {
         void gameEnded(GameRoom room);
     }
 
-    private static final Logger LOG = Logger.getLogger(GameRoom.class.getName());
-
     private final String id;
     private final Session white;
     private final Session black;
     private final GameMode mode;
     private final UserStore users;
     private final Listener listener;
+    private final ChessRules rules;
 
     private boolean finished;
     private boolean endedByDisconnect;
@@ -41,13 +41,19 @@ public final class GameRoom {
     private int whiteOffers;
     private int blackOffers;
 
+    /** A new game from the starting position, with the chesslib rules. */
     public GameRoom(Session white, Session black, GameMode mode, UserStore users, Listener listener) {
+        this(white, black, mode, users, listener, new ChesslibRules());
+    }
+
+    public GameRoom(Session white, Session black, GameMode mode, UserStore users, Listener listener, ChessRules rules) {
         this.id = Protocol.roomId(white.id(), black.id());
         this.white = white;
         this.black = black;
         this.mode = mode;
         this.users = users;
         this.listener = listener;
+        this.rules = rules;
     }
 
     public String id() {
@@ -111,10 +117,33 @@ public final class GameRoom {
         finish(winnerIs(opponentOf(player)), EndReason.DISCONNECT);
     }
 
-    /** F1. TODO(member 2): needs {@link ChessRules} (chesslib); temporary answer until then. */
+    /**
+     * F1: (1) right turn, else MOVE_REJECTED|room|NOT_YOUR_TURN; (2) legal move, else MOVE_REJECTED|room|ILLEGAL_MOVE
+     * (board and turn unchanged); (3)+(4) MOVED|room|move|board|turn to both; (5) a pending draw offer of the
+     * opponent ends: the player who offered gets DRAW_DECLINED (the mover's own offer stays); (6) checkmate,
+     * stalemate or a draw rule → GAME_OVER.
+     */
     private void move(Session from, Message message) {
-        LOG.warning(() -> "TODO: MOVE needs the chess rules (chesslib), answering ERROR|INVALID_STATE|MOVE");
-        invalidState(from, message);
+        String uci = message.field(1);
+        if (rules.turn() != colourOf(from)) {
+            from.send(Messages.moveRejected(id, MoveRejected.NOT_YOUR_TURN));
+            return;
+        }
+        Optional<ChessRules.Outcome> outcome = rules.play(uci);
+        if (outcome.isEmpty()) {
+            from.send(Messages.moveRejected(id, MoveRejected.ILLEGAL_MOVE));
+            return;
+        }
+        Message moved = Messages.moved(id, uci, outcome.get().fen(), outcome.get().turn());
+        white.send(moved);
+        black.send(moved);
+        Session opponent = opponentOf(from);
+        if (drawOfferBy == opponent) {
+            drawOfferBy = null;
+            opponent.send(Messages.drawDeclined(id));
+        }
+        outcome.get().ending().ifPresent(reason -> finish(
+                reason == EndReason.CHECKMATE ? winnerIs(from) : GameResult.DRAW, reason));
     }
 
     /** F3: one offer at a time, at most 3 per player per game (refused ones count, ERRORs do not). */
