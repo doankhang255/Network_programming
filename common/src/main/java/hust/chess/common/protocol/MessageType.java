@@ -1,0 +1,148 @@
+package hust.chess.common.protocol;
+
+import static hust.chess.common.protocol.FieldKind.COLOUR;
+import static hust.chess.common.protocol.FieldKind.END_REASON;
+import static hust.chess.common.protocol.FieldKind.ERROR_CODE;
+import static hust.chess.common.protocol.FieldKind.ERROR_TYPE;
+import static hust.chess.common.protocol.FieldKind.FEN;
+import static hust.chess.common.protocol.FieldKind.GAME_MODE;
+import static hust.chess.common.protocol.FieldKind.GAME_RESULT;
+import static hust.chess.common.protocol.FieldKind.ID;
+import static hust.chess.common.protocol.FieldKind.LEADERBOARD_ROW;
+import static hust.chess.common.protocol.FieldKind.MATCH_MODE;
+import static hust.chess.common.protocol.FieldKind.NAME;
+import static hust.chess.common.protocol.FieldKind.NUMBER;
+import static hust.chess.common.protocol.FieldKind.ONLINE_FRIEND;
+import static hust.chess.common.protocol.FieldKind.POSITIVE;
+import static hust.chess.common.protocol.FieldKind.RATING_CHANGE;
+import static hust.chess.common.protocol.FieldKind.ROOM;
+import static hust.chess.common.protocol.FieldKind.TEXT;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Every message of the protocol, with its fields in each direction it is sent.
+ * The code (A1, B2, ...) is the row in "Message list – Online Chess (bản ngắn)".
+ * {@code LEADERBOARD} is sent both ways: the request has no field, the answer has the table.
+ */
+public enum MessageType {
+
+    // ---- A. account ----
+    /** A1 {@code REGISTER|user|pass|id}. Fields are checked by the handler, which answers REGISTER_FAIL. */
+    REGISTER(request(TEXT, TEXT, TEXT), null),
+    REGISTER_OK(null, reply()),
+    REGISTER_FAIL(null, reply(FieldKind.REGISTER_FAIL)),
+    /** A2 {@code LOGIN|user|pass}. */
+    LOGIN(request(TEXT, TEXT), null),
+    /** {@code LOGIN_OK|rating|id}: the only message that sends the receiver's own id. */
+    LOGIN_OK(null, reply(NUMBER, ID)),
+    LOGIN_FAIL(null, reply(FieldKind.LOGIN_FAIL)),
+
+    // ---- B. online list, friends, leaderboard ----
+    /** B1 {@code ONLINE_LIST|total|count|friend|...}, friend = {@code id:name:rating:status}. Server only. */
+    ONLINE_LIST(null, Signature.list(ONLINE_FRIEND, 1, NUMBER, NUMBER)),
+    /** B2 {@code ADD_FRIEND|id}. */
+    ADD_FRIEND(request(ID), null),
+    ADD_FRIEND_OK(null, reply(ID, NAME)),
+    ADD_FRIEND_FAIL(null, reply(FieldKind.ADD_FRIEND_FAIL)),
+    /** B3 {@code LEADERBOARD} / {@code LEADERBOARD|myRank|count|row|...}, row = {@code rank:id:name:rating}. */
+    LEADERBOARD(request(), Signature.list(LEADERBOARD_ROW, 1, POSITIVE, NUMBER)),
+
+    // ---- C. matchmaking ----
+    /** C1 {@code FIND_MATCH|mode}. */
+    FIND_MATCH(request(MATCH_MODE), null),
+    FIND_MATCH_OK(null, reply(MATCH_MODE)),
+    MATCH_TIMEOUT(null, reply(MATCH_MODE)),
+    /** C2 {@code MATCH_FOUND|room|colour|opponentName|opponentRating|mode}. */
+    MATCH_FOUND(null, reply(ROOM, COLOUR, NAME, NUMBER, GAME_MODE)),
+    /** C3 {@code CANCEL_MATCH}. */
+    CANCEL_MATCH(request(), null),
+    CANCEL_MATCH_OK(null, reply()),
+
+    // ---- D. invitations ----
+    /** D1 {@code INVITE|inviteeId}. */
+    INVITE(request(ID), null),
+    INVITE_OK(null, reply(ID)),
+    INVITE_FAIL(null, reply(FieldKind.INVITE_FAIL)),
+    /** {@code INVITED|inviterId|inviterName}, to the invitee. */
+    INVITED(null, reply(ID, NAME)),
+    /** D2 {@code ACCEPT_INVITE|inviterId}. */
+    ACCEPT_INVITE(request(ID), null),
+    /** D3 {@code DECLINE_INVITE|inviterId}. */
+    DECLINE_INVITE(request(ID), null),
+    /** {@code INVITE_DECLINED|inviteeId}, to the inviter. */
+    INVITE_DECLINED(null, reply(ID)),
+    /** D4 {@code INVITE_EXPIRED|otherId}: one copy each, with the id of the other player. */
+    INVITE_EXPIRED(null, reply(ID)),
+
+    // ---- E. leaving ----
+    /** E1 {@code LOGOUT}. No answer. */
+    LOGOUT(request(), null),
+
+    // ---- F. game ----
+    /** F1 {@code MOVE|room|move}. */
+    MOVE(request(ROOM, FieldKind.MOVE), null),
+    /** {@code MOVED|room|move|board|turn}, board = FEN, turn = side to move next. */
+    MOVED(null, reply(ROOM, FieldKind.MOVE, FEN, COLOUR)),
+    MOVE_REJECTED(null, reply(ROOM, FieldKind.MOVE_REJECTED)),
+    /** F2 {@code GAME_OVER|room|result|reason|ratingChange}. */
+    GAME_OVER(null, reply(ROOM, GAME_RESULT, END_REASON, RATING_CHANGE)),
+    /** F3 {@code OFFER_DRAW|room}. */
+    OFFER_DRAW(request(ROOM), null),
+    DRAW_OFFERED(null, reply(ROOM)),
+    /** F4 {@code ACCEPT_DRAW|room}. */
+    ACCEPT_DRAW(request(ROOM), null),
+    /** F5 {@code DECLINE_DRAW|room}. */
+    DECLINE_DRAW(request(ROOM), null),
+    DRAW_DECLINED(null, reply(ROOM)),
+    /** F6 {@code RESIGN|room}. */
+    RESIGN(request(ROOM), null),
+
+    // ---- G. errors ----
+    /** G1 {@code ERROR|code|type}, type = type of the bad message (empty for an empty line). */
+    ERROR(null, reply(ERROR_CODE, ERROR_TYPE));
+
+    private static final Map<String, MessageType> BY_NAME = new HashMap<>();
+
+    static {
+        for (MessageType type : values()) {
+            BY_NAME.put(type.name(), type);
+        }
+    }
+
+    private final Signature request;
+    private final Signature reply;
+
+    MessageType(Signature request, Signature reply) {
+        this.request = request;
+        this.reply = reply;
+    }
+
+    private static Signature request(FieldKind... fields) {
+        return Signature.of(fields);
+    }
+
+    private static Signature reply(FieldKind... fields) {
+        return Signature.of(fields);
+    }
+
+    /** The fields when sent in this direction, or empty if this type is never sent that way. */
+    public Optional<Signature> signature(Direction direction) {
+        return Optional.ofNullable(direction == Direction.CLIENT_TO_SERVER ? request : reply);
+    }
+
+    public boolean isRequest() {
+        return request != null;
+    }
+
+    public boolean isSentByServer() {
+        return reply != null;
+    }
+
+    /** Case-sensitive lookup: types are upper case. */
+    public static Optional<MessageType> fromName(String name) {
+        return Optional.ofNullable(BY_NAME.get(name));
+    }
+}

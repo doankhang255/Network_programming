@@ -1,0 +1,519 @@
+package hust.chess.server.lobby;
+
+import hust.chess.common.protocol.ErrorCode;
+import hust.chess.common.protocol.LeaderboardRow;
+import hust.chess.common.protocol.Message;
+import hust.chess.common.protocol.MessageType;
+import hust.chess.common.protocol.Messages;
+import hust.chess.common.protocol.OnlineFriend;
+import hust.chess.common.protocol.Protocol;
+import hust.chess.common.protocol.Values.AddFriendFail;
+import hust.chess.common.protocol.Values.Colour;
+import hust.chess.common.protocol.Values.GameMode;
+import hust.chess.common.protocol.Values.InviteFail;
+import hust.chess.common.protocol.Values.LoginFail;
+import hust.chess.common.protocol.Values.MatchMode;
+import hust.chess.common.protocol.Values.RegisterFail;
+import hust.chess.server.auth.UserAccount;
+import hust.chess.server.auth.UserStore;
+import hust.chess.server.dispatch.StateTable;
+import hust.chess.server.friend.FriendStore;
+import hust.chess.server.game.GameRoom;
+import hust.chess.server.session.Session;
+import hust.chess.server.session.SessionState;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+/**
+ * The Lobby ("Xử lý đồng thời" in the full message list): one thread that keeps the shared data
+ * (who is online, the matchmaking queue, invitations, open game rooms) and handles its work one task
+ * at a time, taken from a queue. Reader threads and timers only put tasks into that queue
+ * ({@link #submit}). Only this thread sends ONLINE_LIST.
+ *
+ * <p>Handles A1, A2, B1–B3, C1–C3, D1–D4, E1 and lost connections. Game messages (F) go to the
+ * player's {@link GameRoom}, which tells the Lobby when the game is over.
+ *
+ * <p>Every method except {@link #submit} must run on the Lobby thread.
+ */
+public final class Lobby implements GameRoom.Listener {
+
+    private static final Logger LOG = Logger.getLogger(Lobby.class.getName());
+
+    /** A pending invitation (D). At most one per player, sent or received. */
+    private static final class Invitation {
+        final Session inviter;
+        final Session invitee;
+        Scheduler.Timer timer;
+
+        Invitation(Session inviter, Session invitee) {
+            this.inviter = inviter;
+            this.invitee = invitee;
+        }
+
+        Session other(Session player) {
+            return player == inviter ? invitee : inviter;
+        }
+    }
+
+    private final UserStore users;
+    private final FriendStore friends;
+    private final LobbyConfig config;
+    private final Scheduler scheduler;
+    private final Executor executor;
+    private final BooleanSupplier firstPlaysWhite;
+
+    private final Map<String, Session> online = new HashMap<>();
+    private final Matchmaker matchmaker;
+    private final Map<Session, Scheduler.Timer> matchTimers = new HashMap<>();
+    private final Map<String, Invitation> invitations = new HashMap<>(); // by inviter id and by invitee id
+    private final Map<String, GameRoom> rooms = new HashMap<>();
+    private Scheduler.Timer scanTimer;
+    private ExecutorService ownThread;
+    private Consumer<RuntimeException> onTaskFailure = e -> LOG.log(Level.SEVERE, "Lobby task failed", e);
+
+    /**
+     * @param executor        runs Lobby tasks one at a time (the Lobby thread; tests use {@code Runnable::run})
+     * @param firstPlaysWhite colour choice for a new game: true = the first player (longer waiting / inviter) is white
+     */
+    public Lobby(UserStore users, FriendStore friends, LobbyConfig config, Scheduler scheduler,
+                 Executor executor, BooleanSupplier firstPlaysWhite) {
+        this.users = users;
+        this.friends = friends;
+        this.config = config;
+        this.scheduler = scheduler;
+        this.executor = executor;
+        this.firstPlaysWhite = firstPlaysWhite;
+        this.matchmaker = new Matchmaker(config);
+    }
+
+    /** The real Lobby: its own thread, real clock, random colours; the queue scan timer is running. */
+    public static Lobby start(UserStore users, FriendStore friends, LobbyConfig config) {
+        return start(users, friends, config, () -> ThreadLocalRandom.current().nextBoolean());
+    }
+
+    /** Like {@link #start(UserStore, FriendStore, LobbyConfig)} with a chosen colour rule (tests). */
+    public static Lobby start(UserStore users, FriendStore friends, LobbyConfig config, BooleanSupplier firstPlaysWhite) {
+        ExecutorService thread = Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, "lobby");
+            t.setDaemon(true);
+            return t;
+        });
+        Lobby lobby = new Lobby(users, friends, config, Scheduler.system(), thread, firstPlaysWhite);
+        lobby.ownThread = thread;
+        lobby.startTimers();
+        return lobby;
+    }
+
+    /** What to do when a task throws (default: log it and go on). Tests make it fail loudly. */
+    public void onTaskFailure(Consumer<RuntimeException> handler) {
+        this.onTaskFailure = handler;
+    }
+
+    /** Starts scanning the matchmaking queue every {@code scanInterval}. */
+    public void startTimers() {
+        scanTimer = scheduler.every(config.scanInterval(), () -> submit(this::scan));
+    }
+
+    public void stop() {
+        if (scanTimer != null) {
+            scanTimer.cancel();
+        }
+        if (ownThread != null) {
+            ownThread.shutdownNow();
+        }
+    }
+
+    /** Puts a task into the Lobby queue. Safe to call from any thread. */
+    public void submit(Runnable task) {
+        executor.execute(() -> {
+            try {
+                task.run();
+            } catch (RuntimeException e) {
+                onTaskFailure.accept(e);
+            }
+        });
+    }
+
+    // =========================== entry points ===========================
+
+    /**
+     * A request routed to the Lobby. The state is checked here, on the Lobby thread, because it may
+     * have changed since the reader thread read the line (e.g. CANCEL_MATCH just after MATCH_FOUND).
+     */
+    public void handle(Session player, Message message) {
+        MessageType type = message.type();
+        if (!StateTable.isAllowed(player.state(), type)) {
+            invalidState(player, type);
+            return;
+        }
+        switch (type) {
+            case REGISTER -> register(player, message);
+            case LOGIN -> login(player, message);
+            case LOGOUT -> logout(player);
+            case ADD_FRIEND -> addFriend(player, message.field(0));
+            case LEADERBOARD -> leaderboard(player);
+            case FIND_MATCH -> findMatch(player, message.enumField(0, MatchMode.class));
+            case CANCEL_MATCH -> cancelMatch(player);
+            case INVITE -> invite(player, message.field(0));
+            case ACCEPT_INVITE -> acceptInvite(player, message.field(0));
+            case DECLINE_INVITE -> declineInvite(player, message.field(0));
+            default -> invalidState(player, type);
+        }
+    }
+
+    /**
+     * The connection is gone. While PLAYING the player loses (F2, reason DISCONNECT, under the room's lock);
+     * in any case: leave the queue, cancel the invitation (the other player gets INVITE_EXPIRED),
+     * leave the online list and send ONLINE_LIST to everybody (E1 steps 1, 2, 3, 5). Safe to call twice.
+     */
+    public void disconnected(Session player) {
+        player.setState(SessionState.DISCONNECTED);
+        GameRoom room = player.room();
+        if (room != null) {
+            room.playerDisconnected(player);
+        }
+        if (leave(player)) {
+            broadcastOnlineList();
+        }
+    }
+
+    /** From a game room (any thread): the game is over. Drops the room and sends ONLINE_LIST to the followers. */
+    @Override
+    public void gameEnded(GameRoom room) {
+        submit(() -> {
+            rooms.remove(room.id());
+            if (!room.endedByDisconnect()) { // after a lost connection everybody gets a list anyway (total changed)
+                notifyFollowers(room.white(), room.black());
+            }
+        });
+    }
+
+    // =========================== A. accounts ===========================
+
+    /** A1. Order of checks: username, password, id, username free, id free. Stays CONNECTED. */
+    private void register(Session player, Message message) {
+        String username = message.field(0);
+        String password = message.field(1);
+        String id = message.field(2);
+        if (!Protocol.isValidUsername(username)) {
+            player.send(Messages.registerFail(RegisterFail.INVALID_USERNAME));
+        } else if (!Protocol.isValidPassword(password)) {
+            player.send(Messages.registerFail(RegisterFail.INVALID_PASSWORD));
+        } else if (!Protocol.isValidId(id)) {
+            player.send(Messages.registerFail(RegisterFail.INVALID_ID));
+        } else {
+            player.send(switch (users.register(username, password, Protocol.normalizeId(id))) {
+                case OK -> Messages.registerOk();
+                case USERNAME_TAKEN -> Messages.registerFail(RegisterFail.USERNAME_TAKEN);
+                case ID_TAKEN -> Messages.registerFail(RegisterFail.ID_TAKEN);
+            });
+        }
+    }
+
+    /** A2. An account already online → ALREADY_ONLINE (the first login stays). OK → IDLE, ONLINE_LIST to everybody. */
+    private void login(Session player, Message message) {
+        Optional<UserAccount> account = users.authenticate(message.field(0), message.field(1));
+        if (account.isEmpty()) {
+            player.send(Messages.loginFail(LoginFail.WRONG_CREDENTIALS));
+            return;
+        }
+        if (online.containsKey(account.get().id())) {
+            player.send(Messages.loginFail(LoginFail.ALREADY_ONLINE));
+            return;
+        }
+        online.put(account.get().id(), player);
+        player.loggedIn(account.get());
+        player.send(Messages.loginOk(account.get().rating(), account.get().id()));
+        broadcastOnlineList();
+    }
+
+    /** E1: no answer. Leave the queue, cancel the invitation, leave the online list, close, ONLINE_LIST to all. */
+    private void logout(Session player) {
+        player.setState(SessionState.DISCONNECTED);
+        boolean wasOnline = leave(player);
+        player.close();
+        if (wasOnline) {
+            broadcastOnlineList();
+        }
+    }
+
+    /** Steps shared by LOGOUT and a lost connection. @return true if the player was in the online list */
+    private boolean leave(Session player) {
+        if (matchmaker.remove(player)) {
+            cancelMatchTimer(player);
+        }
+        cancelInvitation(player, false);
+        String id = player.id();
+        return id != null && online.remove(id, player);
+    }
+
+    // =========================== B. online list, friends, leaderboard ===========================
+
+    /** B2: one-way; works for players who are offline. If the new friend is online, the player gets a new ONLINE_LIST. */
+    private void addFriend(Session player, String friendId) {
+        Optional<UserAccount> friend = users.findById(friendId);
+        if (friend.isEmpty()) {
+            player.send(Messages.addFriendFail(AddFriendFail.USER_NOT_FOUND));
+        } else if (friendId.equals(player.id())) {
+            player.send(Messages.addFriendFail(AddFriendFail.SELF_TARGET));
+        } else if (!friends.add(player.id(), friendId)) {
+            player.send(Messages.addFriendFail(AddFriendFail.ALREADY_FRIEND));
+        } else {
+            player.send(Messages.addFriendOk(friendId, friend.get().username()));
+            if (online.containsKey(friendId)) {
+                player.send(onlineListFor(player));
+            }
+        }
+    }
+
+    /** B3: top 20 and the player's own rank (may be above 20). */
+    private void leaderboard(Session player) {
+        List<UserAccount> ranking = users.ranking();
+        List<LeaderboardRow> rows = new ArrayList<>();
+        int myRank = 0;
+        for (int i = 0; i < ranking.size(); i++) {
+            UserAccount account = ranking.get(i);
+            if (i < Protocol.LEADERBOARD_SIZE) {
+                rows.add(new LeaderboardRow(i + 1, account.id(), account.username(), account.rating()));
+            }
+            if (account.id().equals(player.id())) {
+                myRank = i + 1;
+            }
+        }
+        player.send(Messages.leaderboard(Math.max(myRank, 1), rows));
+    }
+
+    /** B1 for one receiver: total online, then the receiver's friends who are online, sorted by id. */
+    private Message onlineListFor(Session receiver) {
+        List<OnlineFriend> list = new ArrayList<>();
+        for (String friendId : friends.friendsOf(receiver.id())) {
+            Session friend = online.get(friendId);
+            if (friend != null) {
+                list.add(new OnlineFriend(friendId, friend.username(), friend.rating(), friend.status()));
+            }
+        }
+        list.sort(Comparator.comparing(OnlineFriend::id));
+        return Messages.onlineList(online.size(), list);
+    }
+
+    /** B1 cases (1) and (2): someone logged in or out, so the total changed. */
+    private void broadcastOnlineList() {
+        for (Session session : online.values()) {
+            session.send(onlineListFor(session));
+        }
+    }
+
+    /** B1 case (3): these players changed status; each online follower gets one new list. */
+    private void notifyFollowers(Session... players) {
+        Set<Session> receivers = new LinkedHashSet<>();
+        for (Session player : players) {
+            for (String followerId : friends.followersOf(player.id())) {
+                Session follower = online.get(followerId);
+                if (follower != null) {
+                    receivers.add(follower);
+                }
+            }
+        }
+        for (Session receiver : receivers) {
+            receiver.send(onlineListFor(receiver));
+        }
+    }
+
+    // =========================== C. matchmaking ===========================
+
+    /** C1: cancel the pending invitation (both get INVITE_EXPIRED), join the queue, start the 60 s timer, SEARCHING. */
+    private void findMatch(Session player, MatchMode mode) {
+        cancelInvitation(player, true);
+        player.send(Messages.findMatchOk(mode));
+        Matchmaker.Entry entry = matchmaker.add(player, mode, player.rating(), scheduler.now());
+        matchTimers.put(player, scheduler.schedule(config.matchTimeout(), () -> submit(() -> matchTimedOut(entry))));
+        player.setState(SessionState.SEARCHING);
+        notifyFollowers(player);
+        scan();
+    }
+
+    /** Timer task: still in the queue after 60 s → MATCH_TIMEOUT, back to IDLE. Ignored if already matched or cancelled. */
+    private void matchTimedOut(Matchmaker.Entry entry) {
+        Session player = entry.session();
+        if (matchmaker.entryOf(player).orElse(null) != entry) {
+            return;
+        }
+        matchmaker.remove(player);
+        matchTimers.remove(player);
+        player.send(Messages.matchTimeout(entry.mode()));
+        player.setState(SessionState.IDLE);
+        notifyFollowers(player);
+    }
+
+    /** C3. A late CANCEL_MATCH (already matched or timed out) is refused by the state check in {@link #handle}. */
+    private void cancelMatch(Session player) {
+        matchmaker.remove(player);
+        cancelMatchTimer(player);
+        player.send(Messages.cancelMatchOk());
+        player.setState(SessionState.IDLE);
+        notifyFollowers(player);
+    }
+
+    /** Runs on every FIND_MATCH and every {@code scanInterval}. */
+    void scan() {
+        for (Matchmaker.Pair pair : matchmaker.match(scheduler.now())) {
+            cancelMatchTimer(pair.first().session());
+            cancelMatchTimer(pair.second().session());
+            GameMode mode = pair.first().mode() == MatchMode.RANKED ? GameMode.RANKED : GameMode.RANDOM;
+            startGame(pair.first().session(), pair.second().session(), mode);
+        }
+    }
+
+    private void cancelMatchTimer(Session player) {
+        Scheduler.Timer timer = matchTimers.remove(player);
+        if (timer != null) {
+            timer.cancel();
+        }
+    }
+
+    /** C2: random colours, room {@code <white id>-<black id>}, both PLAYING, MATCH_FOUND to each, ONLINE_LIST to followers. */
+    private void startGame(Session first, Session second, GameMode mode) {
+        boolean firstWhite = firstPlaysWhite.getAsBoolean();
+        Session white = firstWhite ? first : second;
+        Session black = firstWhite ? second : first;
+        GameRoom room = new GameRoom(white, black, mode, users, this);
+        rooms.put(room.id(), room);
+        white.startGame(room);
+        black.startGame(room);
+        white.send(Messages.matchFound(room.id(), Colour.WHITE, black.username(), black.rating(), mode));
+        black.send(Messages.matchFound(room.id(), Colour.BLACK, white.username(), white.rating(), mode));
+        notifyFollowers(white, black);
+    }
+
+    // =========================== D. invitations ===========================
+
+    /** D1. Checks, in the order of the spec: USER_NOT_FOUND, SELF_TARGET, NOT_FRIEND, OFFLINE, BUSY, INVITE_PENDING. */
+    private void invite(Session inviter, String inviteeId) {
+        InviteFail fail = null;
+        Session invitee = online.get(inviteeId);
+        if (users.findById(inviteeId).isEmpty()) {
+            fail = InviteFail.USER_NOT_FOUND;
+        } else if (inviteeId.equals(inviter.id())) {
+            fail = InviteFail.SELF_TARGET;
+        } else if (!friends.isFriend(inviter.id(), inviteeId)) {
+            fail = InviteFail.NOT_FRIEND;
+        } else if (invitee == null) {
+            fail = InviteFail.OFFLINE;
+        } else if (invitee.state() != SessionState.IDLE || invitations.containsKey(inviteeId)) {
+            fail = InviteFail.BUSY;
+        } else if (invitations.containsKey(inviter.id())) {
+            fail = InviteFail.INVITE_PENDING;
+        }
+        if (fail != null) {
+            inviter.send(Messages.inviteFail(fail));
+            return;
+        }
+        Invitation invitation = new Invitation(inviter, invitee);
+        invitations.put(inviter.id(), invitation);
+        invitations.put(inviteeId, invitation);
+        invitation.timer = scheduler.schedule(config.inviteTimeout(), () -> submit(() -> inviteTimedOut(invitation)));
+        inviter.send(Messages.inviteOk(inviteeId));
+        invitee.send(Messages.invited(inviter.id(), inviter.username()));
+    }
+
+    /** D2: the invitee accepts → MATCH_FOUND (mode INVITE) for both. No such invitation → ERROR|INVALID_STATE. */
+    private void acceptInvite(Session invitee, String inviterId) {
+        Invitation invitation = invitationFrom(inviterId, invitee);
+        if (invitation == null) {
+            invalidState(invitee, MessageType.ACCEPT_INVITE);
+            return;
+        }
+        removeInvitation(invitation);
+        startGame(invitation.inviter, invitee, GameMode.INVITE);
+    }
+
+    /** D3: the inviter gets INVITE_DECLINED|inviteeId; the invitee gets nothing. */
+    private void declineInvite(Session invitee, String inviterId) {
+        Invitation invitation = invitationFrom(inviterId, invitee);
+        if (invitation == null) {
+            invalidState(invitee, MessageType.DECLINE_INVITE);
+            return;
+        }
+        removeInvitation(invitation);
+        invitation.inviter.send(Messages.inviteDeclined(invitee.id()));
+    }
+
+    /** D4 timer task: 30 s without answer → INVITE_EXPIRED to both. Ignored if the invitation already ended. */
+    private void inviteTimedOut(Invitation invitation) {
+        if (invitations.get(invitation.inviter.id()) != invitation) {
+            return;
+        }
+        removeInvitation(invitation);
+        invitation.inviter.send(Messages.inviteExpired(invitation.invitee.id()));
+        invitation.invitee.send(Messages.inviteExpired(invitation.inviter.id()));
+    }
+
+    /**
+     * D4 because of LOGOUT, a lost connection or FIND_MATCH: the other player gets INVITE_EXPIRED|thisId;
+     * {@code notifySelf} (FIND_MATCH) also tells this player.
+     */
+    private void cancelInvitation(Session player, boolean notifySelf) {
+        Invitation invitation = player.id() == null ? null : invitations.get(player.id());
+        if (invitation == null) {
+            return;
+        }
+        removeInvitation(invitation);
+        Session other = invitation.other(player);
+        other.send(Messages.inviteExpired(player.id()));
+        if (notifySelf) {
+            player.send(Messages.inviteExpired(other.id()));
+        }
+    }
+
+    private Invitation invitationFrom(String inviterId, Session invitee) {
+        Invitation invitation = invitations.get(invitee.id());
+        if (invitation == null || invitation.invitee != invitee || !invitation.inviter.id().equals(inviterId)) {
+            return null;
+        }
+        return invitation;
+    }
+
+    private void removeInvitation(Invitation invitation) {
+        invitations.remove(invitation.inviter.id(), invitation);
+        invitations.remove(invitation.invitee.id(), invitation);
+        if (invitation.timer != null) {
+            invitation.timer.cancel();
+        }
+    }
+
+    private static void invalidState(Session player, MessageType type) {
+        player.send(Messages.error(ErrorCode.INVALID_STATE, type.name()));
+    }
+
+    // =========================== for tests (Lobby thread only) ===========================
+
+    public int onlineCount() {
+        return online.size();
+    }
+
+    public int queueSize() {
+        return matchmaker.size();
+    }
+
+    public int roomCount() {
+        return rooms.size();
+    }
+
+    public boolean hasInvitation(String playerId) {
+        return invitations.containsKey(playerId);
+    }
+}
