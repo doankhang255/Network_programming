@@ -344,7 +344,7 @@ final class LobbyPanel extends JPanel {
             return "Bạn đang chờ " + nameOf(pendingInviteTo) + " trả lời. Hủy lời mời đó trước.";
         }
         if (p.status() != PlayerStatus.IDLE) {
-            return p.name() + " đang " + Texts.status(p.status()).toLowerCase() + ".";
+            return p.name() + " " + Texts.status(p.status()).toLowerCase() + ".";
         }
         return null;
     }

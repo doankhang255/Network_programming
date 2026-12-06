@@ -704,6 +704,46 @@ def _():
     return e1 + "  /  " + e2
 
 
+@case("D", "D4 X đang mời Y, rồi X nhận lời mời của Q → Y nhận INVITE_EXPIRED|X|ACCEPTED_OTHER")
+def _():
+    x, y, q = fresh(), fresh(), fresh()
+    friends(x, y)
+    friends(q, x)
+    x.send(f"INVITE|{y.id}")
+    x.expect(rf"INVITE_OK\|{y.id}")
+    y.expect(rf"INVITED\|{x.id}\|.*")
+    q.send(f"INVITE|{x.id}")
+    q.expect(rf"INVITE_OK\|{x.id}")
+    x.expect(rf"INVITED\|{q.id}\|.*")
+    x.send(f"ACCEPT_INVITE|{q.id}")
+    x.expect(r"MATCH_FOUND\|.*\|INVITE\|\d+")
+    q.expect(r"MATCH_FOUND\|.*\|INVITE\|\d+")
+    r = y.expect(rf"INVITE_EXPIRED\|{x.id}\|ACCEPTED_OTHER")
+    x.nothing()
+    bye(x, y, q)
+    return r
+
+
+@case("D", "D4 Z đang mời Q, Q mời X và X nhận → Z nhận INVITE_EXPIRED|Q|ACCEPTED_OTHER")
+def _():
+    x, q, z = fresh(), fresh(), fresh()
+    friends(q, x)
+    friends(z, q)
+    z.send(f"INVITE|{q.id}")
+    z.expect(rf"INVITE_OK\|{q.id}")
+    q.expect(rf"INVITED\|{z.id}\|.*")
+    q.send(f"INVITE|{x.id}")
+    q.expect(rf"INVITE_OK\|{x.id}")
+    x.expect(rf"INVITED\|{q.id}\|.*")
+    x.send(f"ACCEPT_INVITE|{q.id}")
+    x.expect(r"MATCH_FOUND\|.*")
+    q.expect(r"MATCH_FOUND\|.*")
+    r = z.expect(rf"INVITE_EXPIRED\|{q.id}\|ACCEPTED_OTHER")
+    q.nothing()
+    bye(x, q, z)
+    return r
+
+
 @case("D", "D4 người được mời bấm tìm trận → người mời nhận INVITE_EXPIRED|id|SEARCHING")
 def _():
     a, b = fresh(), fresh()
@@ -985,6 +1025,34 @@ def _():
     bl.expect(rf"GAME_OVER\|{room}\|DRAW\|DRAW_RULE\|0")
     bye(a, b)
     return r
+
+
+INSUFFICIENT = "e2e4,f7f6,e4e5,b7b5,h2h4,h7h6,g2g4,d7d6,d2d3,d6e5,a2a3,e5e4,g1e2,d8d5,d3e4,a7a5,e2g1,e7e6,f1h3,f6f5,e1f1,d5c5,d1f3,c5e5,e4f5,f8c5,h1h2,e5b2,f3e3,c8b7,e3d4,b2b1,d4c5,e6f5,c5b5,b1b5,g1e2,h6h5,f2f3,b5b3,a1b1,b3b5,g4g5,g8e7,c2c4,c7c5,e2f4,e7g6,f4h5,b7c6,h2b2,b8a6,b2b5,e8d7,b5b6,c6f3,b6c6,f3h5,b1b5,d7e7,c6f6,h8h7,b5b6,h5d1,c1d2,d1b3,b6d6,h7h4,d2c3,h4d4,c3a1,a8e8,d6d7,e7d7,a1d4,b3c4,f1f2,d7c7,d4c3,e8e7,c3a5,c7c8,a3a4,g6h8,a5b4,c8d8,f6d6,d8c8,d6b6,c5b4,a4a5,c4d3,g5g6,b4b3,f2g3,d3e2,h3f5,c8d8,b6c6,d8e8,c6c4,a6c7,c4e4,e8f8,a5a6,h8g6,e4g4,g6h4,g4c4,c7e8,g3h4,e2c4,f5e4,e8f6,e4b7,f6e8,b7a8,e7e4,h4g5,e4h4,a8e4,b3b2,e4c2,e8f6,a6a7,b2b1q,c2h7,c4b5,g5h4,b1h7,h4g5,h7h1,g5f4,f8g8,f4g3,b5a4,a7a8q,g8h7,a8a5,h1f1,a5e5,f6d5,g3h4,f1d3,e5c3,g7g6,c3b4,a4c2,h4g4,d3g3,g4g3,d5c3,g3h4,c3b5,b4b5,c2a4,b5a4,h7g8,a4g4,g6g5,g4g5,g8f8,g5e7,f8e7".split(",")
+FIFTY = "e2e3,g8h6,g2g3,f7f6,d2d3,h8g8,g1h3,g8h8,h3g5,c7c5,d3d4,b7b5,h2h4,b5b4,d1h5,h6f7,h5g4,h7h5,e1d2,e7e5,g4h5,b4b3,f1h3,b3c2,a2a3,f8e7,h1e1,h8h6,g5f7,e8f8,h5g6,d7d5,e3e4,h6g6,f2f4,c8d7,d4e5,d7c6,h3c8,d5e4,f7d8,f8e8,e1e4,g6g4,c8g4,e7f8,g4f5,a7a5,d8c6,b8d7,f5h3,c5c4,g3g4,f8b4,a3b4,d7e5,b4a5,a8a6,c6d4,a6a5,d4b5,e8e7,d2c2,e7f8,b1d2,c4c3,e4e5,f8g8,d2f3,c3b2,a1b1,f6e5,b5c7,a5a8,c1b2,a8a1,c2d2,e5f4,f3e1,a1a3,b1d1,a3a8,b2c1,g8h7,c7a6,a8e8,g4g5,e8e1,d1e1,g7g6,h3e6,h7g7,e1h1,g7h8,a6b8,f4f3,h1h3,h8h7,e6g8,h7g7,g8e6,f3f2,h3b3,g7f8,b8d7,f8g7,c1b2,g7h7,h4h5,f2f1q,d2e3,f1f6,e6c4,f6g5,e3d3,g5c1,c4d5,g6h5,d7f6,h7h6,f6h5,c1d2,d3d2,h6h7,b3c3,h7h8,b2c1,h8h7,c3b3,h7h6,b3b1,h6h5,d5h1,h5g6,b1b5,g6h7,h1c6,h7h8,b5b7,h8g8,b7g7,g8f8,c6a8,f8g7,d2e3,g7g8,e3d2,g8g7,a8g2,g7f7,g2d5,f7e7,d2e2,e7d8,e2f1,d8c8,d5f7,c8d7,c1g5,d7d6,f7g8,d6c7,g8e6,c7b7,f1g2,b7a7,g5e3,a7a6,e3b6,a6b7,b6g1,b7b8,e6d5,b8c8,d5g8,c8b8,g8h7,b8a8,h7e4,a8b8,e4d3,b8b7,g2g3,b7c6,d3h7,c6b7,g1a7,b7c8,g3f3,c8d7,a7f2,d7e7,f2e1,e7e6,h7g8,e6d7,g8a2,d7e7,f3g2,e7d8,a2d5,d8d7,d5e6,d7d6,e1d2,d6e7,d2c1,e7f6,c1h6,f6e5,e6h3,e5d5,g2g3,d5d6,g3f3,d6e5,f3g2,e5f6,h6f4,f6e7,g2g3,e7e8,h3e6,e8f8,g3h4,f8g7,e6h3,g7h8,h3g4,h8h7,g4d1,h7g7,f4c7,g7h6,c7b8,h6g6,b8c7,g6f5,d1a4,f5e4,h4g4,e4e3,g4g3,e3e2".split(",")
+
+
+@case("F", "F2 không đủ quân chiếu hết ({} nửa nước) → GAME_OVER|room|DRAW|DRAW_RULE".format(len(INSUFFICIENT)))
+def _():
+    a, b = fresh(), fresh()
+    room, w, bl = game(a, b)
+    last = play(room, w, bl, INSUFFICIENT)
+    r = w.expect(rf"GAME_OVER\|{room}\|DRAW\|DRAW_RULE\|0")
+    bl.expect(rf"GAME_OVER\|{room}\|DRAW\|DRAW_RULE\|0")
+    bye(a, b)
+    return r + "  (thế cuối: " + last.split("|")[3].split(" ")[0] + ")"
+
+
+@case("F", "F2 luật 50 nước không ăn quân, không đi tốt ({} nửa nước) → GAME_OVER|room|DRAW|DRAW_RULE".format(len(FIFTY)))
+def _():
+    a, b = fresh(), fresh()
+    room, w, bl = game(a, b)
+    last = play(room, w, bl, FIFTY)
+    fen = last.split("|")[3]
+    assert fen.split(" ")[4] == "100", "half-move clock = " + fen.split(" ")[4]
+    r = w.expect(rf"GAME_OVER\|{room}\|DRAW\|DRAW_RULE\|0")
+    bl.expect(rf"GAME_OVER\|{room}\|DRAW\|DRAW_RULE\|0")
+    bye(a, b)
+    return r + "  (FEN cuối có bộ đếm nửa nước = 100: " + fen + ")"
 
 
 @case("F", "F2 ván xếp hạng → GAME_OVER có điểm Elo ±, đăng nhập lại thấy rating mới")

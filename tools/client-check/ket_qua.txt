@@ -1,0 +1,153 @@
+17:23:48.851 SEND to   [server] REGISTER|trieu99|123456
+17:23:49.261 RECV from [server] REGISTER_FAIL|USERNAME_TAKEN
+17:23:49.985 SEND to   [server] LOGIN|trieu|123456
+17:23:51.817 RECV from [server] LOGIN_OK|1500|T001
+17:23:52.268 RECV from [server] ONLINE_LIST|4|S001:lan:1400:IDLE:N|F001:minh:1450:IDLE:Y|F002:binh:1610:PLAYING:Y|F003:hoa:1380:IDLE:Y
+17:23:54.757 SEND to   [server] ADD_FRIEND|S001
+17:23:55.184 RECV from [server] ADD_FRIEND_FAIL|ALREADY_FRIEND
+17:23:55.636 SEND to   [server] ADD_FRIEND|S001
+17:23:57.540 RECV from [server] ONLINE_LIST|4|S001:lan:1400:IDLE:N|F001:minh:1450:IDLE:Y|F002:binh:1610:PLAYING:Y|F003:hoa:1380:SEARCHING:Y
+17:23:59.398 RECV from [server] ONLINE_LIST|4|S001:lan:1400:IDLE:N|F001:minh:1450:IDLE:Y|F002:binh:1610:PLAYING:Y|F003:hoa:1380:IDLE:Y
+17:23:59.847 SEND to   [server] INVITE|F001
+17:24:00.347 RECV from [server] INVITE_OK|F001
+17:24:02.736 RECV from [server] INVITE_EXPIRED|F001|TIMEOUT
+17:24:03.190 RECV from [server] INVITED|F001|minh
+17:24:03.640 RECV from [server] INVITED|F003|hoa
+17:24:04.618 RECV from [server] INVITE_EXPIRED|F003|CANCELLED
+17:24:05.071 RECV from [server] INVITE_EXPIRED|ZZZ9|TIMEOUT
+17:24:05.598 SEND to   [server] FIND_MATCH|RANDOM
+17:24:06.027 RECV from [server] FIND_MATCH_OK|RANDOM
+17:24:08.908 RECV from [server] INVITED|F003|hoa
+17:24:09.362 RECV from [server] MOVED|abc
+17:24:09.812 RECV from [server] XYZ|1
+17:24:10.265 RECV from [server] MOVED|X001-Y001|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|600000|600000
+17:24:10.786 SEND to   [server] CANCEL_MATCH
+17:24:11.217 RECV from [server] CANCEL_MATCH_OK
+17:24:11.668 RECV from [server] MATCH_FOUND|T001-F001|WHITE|minh|1450|INVITE|600
+17:24:16.338 SEND to   [server] MOVE|T001-F001|e2e4
+17:24:19.134 RECV from [server] MOVED|T001-F001|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|598000|600000
+17:24:21.290 RECV from [server] MOVED|X001-Y001|d7d5|rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2|1|1
+17:24:21.741 RECV from [server] MOVED|T001-F001|e7e5|rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2|598000|597000
+17:24:22.457 SEND to   [server] MOVE|T001-F001|g1f3
+17:24:23.003 RECV from [server] MOVE_REJECTED|T001-F001|NOT_YOUR_TURN
+17:24:24.252 SEND to   [server] MOVE|T001-F001|g1f3
+17:24:24.803 RECV from [server] MOVED|T001-F001|g1f3|rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2|590000|597000
+17:24:25.255 RECV from [server] DRAW_OFFERED|X001-Y001
+17:24:25.711 RECV from [server] GAME_OVER|X001-Y001|WHITE_WIN|RESIGN|0
+17:24:26.164 RECV from [server] MATCH_FOUND|Q001-T001|BLACK|lan|1400|RANDOM|600
+17:24:26.616 RECV from [server] INVITED|F003|hoa
+17:24:27.071 RECV from [server] MOVED|T001-F001|b8c6|r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3|590000|590000
+17:24:27.522 RECV from [server] DRAW_OFFERED|T001-F001
+17:24:28.574 SEND to   [server] DECLINE_DRAW|T001-F001
+17:24:29.078 SEND to   [server] OFFER_DRAW|T001-F001
+17:24:30.907 RECV from [server] DRAW_DECLINED|T001-F001
+17:24:31.431 SEND to   [server] OFFER_DRAW|T001-F001
+17:24:31.859 RECV from [server] DRAW_DECLINED|T001-F001
+17:24:32.382 SEND to   [server] OFFER_DRAW|T001-F001
+17:24:32.810 RECV from [server] DRAW_DECLINED|T001-F001
+17:24:37.761 SEND to   [server] RESIGN|T001-F001
+17:24:38.292 RECV from [server] GAME_OVER|T001-F001|BLACK_WIN|RESIGN|0
+17:24:42.068 RECV from [server] GAME_OVER|T001-F001|BLACK_WIN|RESIGN|-16
+
+== A. Màn đăng nhập / đăng ký: 8/8 đạt
+  [ĐẠT] Tên để trống → báo lỗi dưới ô, KHÔNG gửi gì
+         Nhập tên đăng nhập. | | |
+  [ĐẠT] Đăng ký tên 2 ký tự (ab) → báo lỗi, KHÔNG gửi REGISTER
+         Tên phải 3–16 ký tự: chữ, số, _. | | |
+  [ĐẠT] Đăng ký mật khẩu 3 ký tự → báo lỗi, KHÔNG gửi
+         | Mật khẩu phải 4–32 ký tự, không có dấu |. | |
+  [ĐẠT] Đăng ký 2 mật khẩu không khớp → báo lỗi, KHÔNG gửi
+         | | Hai mật khẩu không giống nhau. |
+  [ĐẠT] Đăng nhập tên có ký tự | → báo lỗi, KHÔNG gửi (tránh vỡ giao thức)
+         Tên phải 3–16 ký tự: chữ, số, _. | | |
+  [ĐẠT] Đăng ký hợp lệ → gửi REGISTER; server trả USERNAME_TAKEN → lỗi hiện dưới ô tên
+         REGISTER|trieu99|123456 → Tên đăng nhập đã có người dùng (không phân biệt hoa thường). | | |
+  [ĐẠT] Đang chờ server trả lời đăng nhập → bấm lần 2 KHÔNG gửi thêm
+         LOGIN|trieu|123456 (chỉ 1 lần)
+  [ĐẠT] LOGIN_OK → sang sảnh; ONLINE_LIST hiện đủ người
+         màn lobby, 4 người
+
+== B. Sảnh: kết bạn, mời, tìm trận: 17/17 đạt
+  [ĐẠT] Kết bạn bằng id sai mẫu (K7) → báo lỗi, KHÔNG gửi ADD_FRIEND
+         toast: Id gồm đúng 4 chữ cái hoặc chữ số, ví dụ K7X2.
+  [ĐẠT] Kết bạn bằng id đúng (S001) → gửi ADD_FRIEND|S001
+         ADD_FRIEND|S001
+  [ĐẠT] Nút ở dòng người CHƯA là bạn (lan) → gửi ADD_FRIEND, KHÔNG gửi INVITE
+         ADD_FRIEND|S001
+  [ĐẠT] Nút ở dòng bạn đang chơi (binh) → KHÔNG gửi INVITE, báo lý do
+         toast: binh đang chơi.
+  [ĐẠT] Nút ở dòng bạn đang tìm trận (hoa) → KHÔNG gửi INVITE, báo lý do
+         toast: hoa đang tìm trận.
+  [ĐẠT] Nút ở dòng bạn rảnh (minh) → gửi INVITE|F001
+         INVITE|F001
+  [ĐẠT] Đang chờ lời mời → mời người thứ hai (hoa) KHÔNG gửi; 2 nút tìm trận bị khóa
+         toast: Bạn đang chờ minh trả lời. Hủy lời mời đó trước.
+  [ĐẠT] INVITE_EXPIRED|F001|TIMEOUT → hết chờ, nút tìm trận mở lại
+         toast: Lời mời tới minh đã hết 30 giây.
+  [ĐẠT] Nhận 2 lời mời cùng lúc → thẻ lời mời có 2 dòng
+         2 lời mời
+  [ĐẠT] INVITE_EXPIRED|F003|CANCELLED → còn 1 lời mời
+         1 lời mời; toast: hoa đã hủy lời mời.
+  [ĐẠT] INVITE_EXPIRED cho người không mời mình (ZZZ9) → bỏ qua, ghi log
+         !! bỏ qua INVITE_EXPIRED: không có lời mời nào với ZZZ9
+  [ĐẠT] Bấm Đấu nhanh → gửi FIND_MATCH|RANDOM; FIND_MATCH_OK xóa hết lời mời đang nhận
+         FIND_MATCH|RANDOM; còn 0 lời mời
+  [ĐẠT] Đang tìm trận → nút mời/kết bạn KHÔNG gửi gì
+         không gửi INVITE / ADD_FRIEND
+  [ĐẠT] Đang tìm trận mà có INVITED → bỏ qua, ghi log (server chỉ mời người rảnh)
+         !! bỏ qua INVITED: không ở trạng thái rảnh
+  [ĐẠT] Dòng sai giao thức từ server (MOVED|abc) → ghi log, client vẫn chạy
+         !! dòng không đúng giao thức: MOVED needs 5 field(s), got 1
+  [ĐẠT] MOVED khi đang ở sảnh (không có ván) → bỏ qua, ghi log
+         !! bỏ qua MOVED: room X001-Y001 không phải ván đang mở
+  [ĐẠT] Hủy tìm → gửi CANCEL_MATCH
+         CANCEL_MATCH
+
+== C. Trong ván: 20/20 đạt
+  [ĐẠT] MATCH_FOUND → sang màn ván, mình cầm trắng
+         màn game, phòng T001-F001
+  [ĐẠT] Bấm quân đối thủ (e7) → không chọn được, KHÔNG gửi
+         không gửi
+  [ĐẠT] Nước sai luật (e2→e5) → client không cho đi, KHÔNG gửi MOVE
+         không gửi
+  [ĐẠT] Đi e2→e4 → gửi MOVE; bàn cờ CHƯA đổi tới khi server trả MOVED
+         MOVE|T001-F001|e2e4; bàn cờ vẫn là thế ban đầu
+  [ĐẠT] Đang chờ server → đi thêm nước d2→d4 bị khóa, KHÔNG gửi
+         bàn cờ khóa (waitingServer = true)
+  [ĐẠT] MOVED|room|e2e4|FEN → bàn cờ vẽ theo FEN của server, mở khóa, tới lượt đen
+         rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1
+  [ĐẠT] Chưa tới lượt mình → bấm quân trắng (d2→d4) KHÔNG gửi
+         không gửi
+  [ĐẠT] MOVED của phòng KHÁC → bỏ qua, bàn cờ không đổi, ghi log
+         !! bỏ qua MOVED: room X001-Y001 không phải ván đang mở (T001-F001)
+  [ĐẠT] MOVED đúng phòng của đen (e7e5) → tới lượt mình
+         rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2
+  [ĐẠT] Server trả MOVE_REJECTED → bàn cờ không đổi, mở khóa, báo lý do; đi lại được
+         báo: Chưa đến lượt bạn.; gửi lại: MOVE|T001-F001|g1f3
+  [ĐẠT] DRAW_OFFERED của phòng khác → bỏ qua, không hiện hộp hòa
+         !! bỏ qua DRAW_OFFERED: room X001-Y001 không phải ván đang mở (T001-F001)
+  [ĐẠT] GAME_OVER của phòng khác → bỏ qua, ván vẫn tiếp tục
+         !! bỏ qua GAME_OVER: room X001-Y001 không phải ván đang mở (T001-F001)
+  [ĐẠT] MATCH_FOUND khi đang chơi → bỏ qua, không mở ván thứ hai
+         !! bỏ qua MATCH_FOUND: đang chơi ván T001-F001
+  [ĐẠT] INVITED khi đang chơi → bỏ qua, ghi log
+         !! bỏ qua INVITED: không ở trạng thái rảnh
+  [ĐẠT] Đối thủ đề nghị hòa → hiện hộp hòa; bấm Không → gửi DECLINE_DRAW, hộp tắt
+         hộp hòa hiện; DECLINE_DRAW|T001-F001
+  [ĐẠT] Bấm ½ → gửi OFFER_DRAW; đang chờ trả lời thì nút ½ khóa, bấm lại KHÔNG gửi
+         OFFER_DRAW|T001-F001 (1 lần); DRAW_DECLINED → nút mở lại
+  [ĐẠT] Đề nghị hòa đủ 3 lần → nút ½ khóa hẳn, KHÔNG gửi lần 4
+         tooltip: Mỗi ván tối đa 3 lần, còn 0
+  [ĐẠT] Bấm cờ trắng → hỏi xác nhận; chọn Chơi tiếp → KHÔNG gửi RESIGN
+         có hỏi lại, không gửi
+  [ĐẠT] Xác nhận Xin thua → gửi RESIGN; GAME_OVER đúng phòng → hiện kết quả, bàn cờ khóa
+         RESIGN|T001-F001 → kết quả hiện, đi quân sau đó không gửi
+  [ĐẠT] Sau khi ván kết thúc, GAME_OVER đến lần nữa → không cộng điểm 2 lần
+         rating giữ 1500
+
+== D. Kết nối: 1/1 đạt
+  [ĐẠT] Server đóng kết nối → về màn đăng nhập, báo mất kết nối
+         | | | Mất kết nối với server.
+
+TỔNG: 46/46 trường hợp đạt
+

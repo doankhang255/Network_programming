@@ -1,0 +1,182 @@
+
+== A. Đăng ký, đăng nhập: 11/11 đạt
+  [ĐẠT] A1 REGISTER đúng → REGISTER_OK|id (4 ký tự A–Z0–9)
+         REGISTER_OK|2NWY cho t53113x2
+  [ĐẠT] A1 tên đã có → REGISTER_FAIL|USERNAME_TAKEN
+         REGISTER_FAIL|USERNAME_TAKEN
+  [ĐẠT] A1 tên trùng khác hoa thường (KHANG) → USERNAME_TAKEN
+         REGISTER_FAIL|USERNAME_TAKEN
+  [ĐẠT] A1 tên sai mẫu → REGISTER_FAIL|INVALID_USERNAME
+         REGISTER_FAIL|INVALID_USERNAME
+  [ĐẠT] A1 mật khẩu sai mẫu → REGISTER_FAIL|INVALID_PASSWORD
+         REGISTER_FAIL|INVALID_PASSWORD
+  [ĐẠT] A2 LOGIN đúng → LOGIN_OK|rating|id rồi ONLINE_LIST
+         LOGIN_OK|1500|1001
+  [ĐẠT] A2 tài khoản vừa đăng ký đăng nhập được, rating 1200
+         LOGIN_OK|1200|T9S5
+  [ĐẠT] A2 sai mật khẩu → LOGIN_FAIL|WRONG_CREDENTIALS
+         LOGIN_FAIL|WRONG_CREDENTIALS
+  [ĐẠT] A2 tên không tồn tại → LOGIN_FAIL|WRONG_CREDENTIALS (không lộ tên có hay không)
+         LOGIN_FAIL|WRONG_CREDENTIALS
+  [ĐẠT] A2 đăng nhập lần hai khi đang online → LOGIN_FAIL|ALREADY_ONLINE
+         LOGIN_FAIL|ALREADY_ONLINE
+  [ĐẠT] A2 LOGIN lần nữa khi đã đăng nhập → ERROR|INVALID_STATE
+         ERROR|INVALID_STATE|LOGIN
+
+== B. Online, bạn bè, xếp hạng: 8/8 đạt
+  [ĐẠT] B1 người khác đăng nhập → mọi người nhận ONLINE_LIST mới (IDLE, cờ bạn bè N)
+         ONLINE_LIST|1|GUWP:t53114x5:1200:IDLE:N
+  [ĐẠT] B2 ADD_FRIEND đúng → ADD_FRIEND_OK|id|tên, ONLINE_LIST có cờ Y
+         ADD_FRIEND_OK|SP81|t53115x7
+  [ĐẠT] B2 id viết thường vẫn nhận (server chuẩn hóa hoa)
+         gửi ADD_FRIEND|fw61 → ADD_FRIEND_OK|FW61|t53115x9
+  [ĐẠT] B2 id không tồn tại → ADD_FRIEND_FAIL|USER_NOT_FOUND
+         ADD_FRIEND_FAIL|USER_NOT_FOUND
+  [ĐẠT] B2 tự thêm mình → ADD_FRIEND_FAIL|SELF_TARGET
+         ADD_FRIEND_FAIL|SELF_TARGET
+  [ĐẠT] B2 thêm lần hai → ADD_FRIEND_FAIL|ALREADY_FRIEND
+         ADD_FRIEND_FAIL|ALREADY_FRIEND
+  [ĐẠT] B2 thêm bạn đang offline → vẫn OK (lưu lại)
+         ADD_FRIEND_OK|1004|anh
+  [ĐẠT] B3 LEADERBOARD → LEADERBOARD|hạng mình|số dòng|hạng:id:tên:rating…
+         LEADERBOARD|2|18|1:1005:binh:1610|2:1001:khang:1500|3:1002:minh:1450|4:1004:anh:1320|5:1003:lan:1200|6:3KO1:t5…
+
+== C. Tìm trận: 7/7 đạt
+  [ĐẠT] C1 FIND_MATCH|RANDOM → FIND_MATCH_OK|RANDOM, trạng thái SEARCHING
+         FIND_MATCH_OK|RANDOM
+  [ĐẠT] C1+C2 hai người cùng RANDOM → MATCH_FOUND cho cả hai, room = trắng-đen, mode RANDOM
+         MATCH_FOUND|0JH8-KH03|WHITE|t53117x17|1200|RANDOM|600  /  MATCH_FOUND|0JH8-KH03|BLACK|t53117x16|1200|RANDOM|600
+  [ĐẠT] C1+C2 RANKED trong khoảng rating → MATCH_FOUND mode RANKED
+         MATCH_FOUND|DNMK-ENF7|BLACK|t53118x19|1200|RANKED|600
+  [ĐẠT] C1 RANKED chênh rating quá xa, hết giờ chờ → MATCH_TIMEOUT
+         MATCH_TIMEOUT|RANKED (cả hai)
+  [ĐẠT] C3 CANCEL_MATCH khi đang tìm → CANCEL_MATCH_OK
+         CANCEL_MATCH_OK
+  [ĐẠT] C3 CANCEL_MATCH khi không tìm → ERROR|INVALID_STATE
+         ERROR|INVALID_STATE|CANCEL_MATCH
+  [ĐẠT] C1 FIND_MATCH khi đang tìm → ERROR|INVALID_STATE
+         ERROR|INVALID_STATE|FIND_MATCH
+
+== D. Mời chơi: 22/22 đạt
+  [ĐẠT] D1 mời người chưa kết bạn → INVITE_FAIL|NOT_FRIEND
+         INVITE_FAIL|NOT_FRIEND
+  [ĐẠT] D1 id không tồn tại → INVITE_FAIL|USER_NOT_FOUND
+         INVITE_FAIL|USER_NOT_FOUND
+  [ĐẠT] D1 tự mời mình → INVITE_FAIL|SELF_TARGET
+         INVITE_FAIL|SELF_TARGET
+  [ĐẠT] D1 bạn đang offline → INVITE_FAIL|OFFLINE
+         INVITE_FAIL|OFFLINE
+  [ĐẠT] D1 INVITE đúng → INVITE_OK cho người mời, INVITED|id|tên cho người được mời
+         INVITE_OK|0TOQ  /  INVITED|WDD6|t53124x29
+  [ĐẠT] D1 đã có lời mời đang chờ → INVITE_FAIL|INVITE_PENDING
+         INVITE_FAIL|INVITE_PENDING
+  [ĐẠT] D1 người kia đang tìm trận → INVITE_FAIL|BUSY
+         INVITE_FAIL|BUSY
+  [ĐẠT] D1 người kia đang chơi → INVITE_FAIL|BUSY
+         INVITE_FAIL|BUSY
+  [ĐẠT] D1 người kia đang có lời mời khác vẫn nhận thêm được (không BUSY)
+         INVITE_OK|NB2N
+  [ĐẠT] D2 ACCEPT_INVITE → MATCH_FOUND cho cả hai, mode INVITE
+         room 1JU2-YP4C, trắng t53130x43, đen t53130x42
+  [ĐẠT] D2 ACCEPT khi không có lời mời → ERROR|INVALID_STATE
+         ERROR|INVALID_STATE|ACCEPT_INVITE
+  [ĐẠT] D3 DECLINE_INVITE → người mời nhận INVITE_DECLINED|id, người từ chối không nhận gì
+         INVITE_DECLINED|XUGH
+  [ĐẠT] D4 hết 30 giây (server test: 3 giây) → INVITE_EXPIRED|id|TIMEOUT cho cả hai
+         INVITE_EXPIRED|XUO5|TIMEOUT  /  INVITE_EXPIRED|0XCK|TIMEOUT
+  [ĐẠT] D5 CANCEL_INVITE → CANCEL_INVITE_OK cho người mời, INVITE_EXPIRED|id|CANCELLED cho người được mời
+         CANCEL_INVITE_OK|Z06G  /  INVITE_EXPIRED|HPQW|CANCELLED
+  [ĐẠT] D5 CANCEL_INVITE khi không mời ai → ERROR|INVALID_STATE
+         ERROR|INVALID_STATE|CANCEL_INVITE
+  [ĐẠT] D4 3 người cùng mời, nhận 1 → 2 người kia nhận INVITE_EXPIRED|id|ACCEPTED_OTHER
+         INVITE_EXPIRED|9FLF|ACCEPTED_OTHER  /  INVITE_EXPIRED|9FLF|ACCEPTED_OTHER
+  [ĐẠT] D4 X đang mời Y, rồi X nhận lời mời của Q → Y nhận INVITE_EXPIRED|X|ACCEPTED_OTHER
+         INVITE_EXPIRED|CUH3|ACCEPTED_OTHER
+  [ĐẠT] D4 Z đang mời Q, Q mời X và X nhận → Z nhận INVITE_EXPIRED|Q|ACCEPTED_OTHER
+         INVITE_EXPIRED|6YLO|ACCEPTED_OTHER
+  [ĐẠT] D4 người được mời bấm tìm trận → người mời nhận INVITE_EXPIRED|id|SEARCHING
+         INVITE_EXPIRED|TSLU|SEARCHING
+  [ĐẠT] D4 người mời đăng xuất → người được mời nhận INVITE_EXPIRED|id|LEFT
+         INVITE_EXPIRED|Q3HS|LEFT
+  [ĐẠT] D4 người được mời mất kết nối → người mời nhận INVITE_EXPIRED|id|LEFT
+         INVITE_EXPIRED|8NG3|LEFT
+  [ĐẠT] D1 hai người mời nhau cùng lúc → vào ván luôn (MATCH_FOUND, không INVITE_OK)
+         MATCH_FOUND|JRP6-9CT5|WHITE|t53146x68|1200|INVITE|600
+
+== E. Rời đi: 3/3 đạt
+  [ĐẠT] E1 LOGOUT → server đóng kết nối, người khác nhận ONLINE_LIST không còn người đó
+         ONLINE_LIST|0
+  [ĐẠT] E1 LOGOUT giữa ván → ERROR|INVALID_STATE (phải xin thua trước)
+         ERROR|INVALID_STATE|LOGOUT
+  [ĐẠT] E1 đang tìm trận rồi mất kết nối → bị bỏ khỏi hàng đợi (người khác tìm không ghép nhầm)
+         không có MATCH_FOUND với người đã rời đi
+
+== F. Trong ván: 25/25 đạt
+  [ĐẠT] F1 MOVE đúng → MOVED|room|move|FEN|whiteMs|blackMs cho cả hai (FEN báo lượt b)
+         MOVED|405A-MVRE|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|600000|600000
+  [ĐẠT] F1 chưa tới lượt → MOVE_REJECTED|room|NOT_YOUR_TURN
+         MOVE_REJECTED|S25L-6ZPX|NOT_YOUR_TURN
+  [ĐẠT] F1 nước không hợp lệ → MOVE_REJECTED|room|ILLEGAL_MOVE, bàn cờ không đổi
+         MOVE_REJECTED|QB3R-NAL2|ILLEGAL_MOVE
+  [ĐẠT] F1 nước sai định dạng (z9) → ERROR|BAD_FORMAT|MOVE
+         ERROR|BAD_FORMAT|MOVE
+  [ĐẠT] F1 gửi MOVE cho phòng khác (nhiều phòng song song) → ERROR|INVALID_STATE, phòng kia không bị ảnh hưởng
+         ERROR|INVALID_STATE|MOVE (phòng QXAR-R3HG gửi vào QSEC-VXXJ)
+  [ĐẠT] F1 phong cấp (e7e8q) → MOVED có move e7e8q, FEN có hậu mới
+         MOVED|BH5B-O0QP|b7a8q|Qnbqkb1r/p4ppp/4pn2/8/8/8/PPPP1PPP/RNBQKBNR b KQk - 0 5|599998|599998
+  [ĐẠT] F1 nhập thành (e1g1) → FEN có xe ở f1, mất quyền nhập thành trắng
+         MOVED|LNT6-ZR0E|e1g1|r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 5 4|599997|599998
+  [ĐẠT] F3 OFFER_DRAW → DRAW_OFFERED|room cho đối thủ
+         DRAW_OFFERED|J6FN-7LDG
+  [ĐẠT] F5 DECLINE_DRAW → DRAW_DECLINED|room cho người đề nghị
+         DRAW_DECLINED|4K8T-CXQX
+  [ĐẠT] F5 đối thủ đi quân thay vì trả lời → đề nghị hòa tự hết, người đề nghị nhận DRAW_DECLINED
+         DRAW_DECLINED|AF9R-BLUH
+  [ĐẠT] F3 đề nghị hòa lần 2 khi lần 1 còn chờ → ERROR|INVALID_STATE
+         ERROR|INVALID_STATE|OFFER_DRAW
+  [ĐẠT] F3 quá 3 lần đề nghị hòa trong một ván → ERROR|INVALID_STATE
+         ERROR|INVALID_STATE|OFFER_DRAW
+  [ĐẠT] F4/F5 trả lời khi không có đề nghị → ERROR|INVALID_STATE
+         ERROR|INVALID_STATE|ACCEPT_DRAW
+  [ĐẠT] F4 ACCEPT_DRAW → GAME_OVER|room|DRAW|AGREED|0 cho cả hai
+         GAME_OVER|G4PA-6XVD|DRAW|AGREED|0
+  [ĐẠT] F6 RESIGN → GAME_OVER|room|<bên kia thắng>|RESIGN|0 (ván mời không tính Elo)
+         GAME_OVER|FUV9-WMV2|WHITE_WIN|RESIGN|0
+  [ĐẠT] F2 chiếu hết (Fool's mate) → GAME_OVER|room|BLACK_WIN|CHECKMATE
+         GAME_OVER|0ORZ-S333|BLACK_WIN|CHECKMATE|0
+  [ĐẠT] F2 hết nước đi (stalemate 10 nước của Sam Loyd) → GAME_OVER|room|DRAW|STALEMATE
+         GAME_OVER|T4W3-VZDX|DRAW|STALEMATE|0
+  [ĐẠT] F2 lặp lại thế cờ 3 lần → GAME_OVER|room|DRAW|DRAW_RULE
+         GAME_OVER|1OCQ-78OP|DRAW|DRAW_RULE|0
+  [ĐẠT] F2 không đủ quân chiếu hết (164 nửa nước) → GAME_OVER|room|DRAW|DRAW_RULE
+         GAME_OVER|OYT6-TXR1|DRAW|DRAW_RULE|0  (thế cuối: 8/4k3/8/8/7K/8/8/8)
+  [ĐẠT] F2 luật 50 nước không ăn quân, không đi tốt (244 nửa nước) → GAME_OVER|room|DRAW|DRAW_RULE
+         GAME_OVER|5PUL-XV60|DRAW|DRAW_RULE|0  (FEN cuối có bộ đếm nửa nước = 100: 8/2B5/8/8/B7/6K1/4k3/8 w - - 100 123)
+  [ĐẠT] F2 ván xếp hạng → GAME_OVER có điểm Elo ±, đăng nhập lại thấy rating mới
+         GAME_OVER|WXTP-QRPX|WHITE_WIN|RESIGN|+16  /  GAME_OVER|WXTP-QRPX|WHITE_WIN|RESIGN|-16  /  LOGIN_OK|1216|WXTP
+  [ĐẠT] F2 đối thủ mất kết nối giữa ván → GAME_OVER|room|<mình thắng>|DISCONNECT
+         GAME_OVER|XQ38-ZUO4|WHITE_WIN|DISCONNECT|0
+  [ĐẠT] F2 hết giờ (server test: đồng hồ 3 giây) → GAME_OVER|room|<bên kia thắng>|TIMEOUT
+         GAME_OVER|MSPF-XLYB|BLACK_WIN|TIMEOUT|0
+  [ĐẠT] F2 trắng không đi nước đầu (server test: 3 giây) → GAME_OVER|room|ABORTED|NO_FIRST_MOVE
+         GAME_OVER|XGEJ-R5ML|ABORTED|NO_FIRST_MOVE|0
+  [ĐẠT] Sau khi ván kết thúc, gửi MOVE → ERROR|INVALID_STATE; người chơi về IDLE
+         ERROR|INVALID_STATE|MOVE
+
+== G. Lỗi định dạng, trạng thái: 7/7 đạt
+  [ĐẠT] Kiểu message không tồn tại → ERROR|BAD_FORMAT|<type>
+         ERROR|BAD_FORMAT|HELLO
+  [ĐẠT] Sai số trường → ERROR|BAD_FORMAT
+         ERROR|BAD_FORMAT|LOGIN
+  [ĐẠT] Trường sai mẫu (id 2 ký tự) → ERROR|BAD_FORMAT
+         ERROR|BAD_FORMAT|INVITE
+  [ĐẠT] Message hợp lệ nhưng sai trạng thái (MOVE khi chưa đăng nhập) → ERROR|INVALID_STATE
+         ERROR|INVALID_STATE|MOVE
+  [ĐẠT] FIND_MATCH khi chưa đăng nhập → ERROR|INVALID_STATE
+         ERROR|INVALID_STATE|FIND_MATCH
+  [ĐẠT] Server gửi message của server (LOGIN_OK) lên server → ERROR|BAD_FORMAT
+         ERROR|BAD_FORMAT|LOGIN_OK
+  [ĐẠT] Sau lỗi định dạng, kết nối vẫn dùng tiếp được
+         REGISTER_FAIL|INVALID_USERNAME
+
+TỔNG: 83/83 trường hợp đạt  (70 giây)
