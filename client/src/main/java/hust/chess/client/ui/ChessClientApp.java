@@ -140,8 +140,8 @@ public final class ChessClientApp {
                 quit();
             }
         });
-        frame.setMinimumSize(new Dimension(1000, 700));
-        frame.setSize(new Dimension(1180, 820));
+        frame.setMinimumSize(new Dimension(1000, 740));
+        frame.setSize(new Dimension(1150, 880)); // a little taller than before: the board gets about 2/3 of the width
         frame.setLocationRelativeTo(null);
         show(LOGIN);
         frame.setVisible(true);
@@ -278,7 +278,7 @@ public final class ChessClientApp {
     private void show(String name) {
         screen = name;
         cards.show(screens, name);
-        appBar.setVisible(!name.equals(LOGIN));
+        appBar.setVisible(name.equals(LOBBY)); // the game screen gives the height to the board
         appBar.leaderboard.setEnabled(name.equals(LOBBY));
         appBar.logout.setEnabled(name.equals(LOBBY));
         if (myId != null) {

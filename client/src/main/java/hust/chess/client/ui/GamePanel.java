@@ -86,33 +86,34 @@ final class GamePanel extends JPanel {
     private int moveCount;
 
     GamePanel(ChessClientApp app) {
-        super(new BorderLayout(20, 0));
+        super(new BorderLayout(18, 0));
         this.app = app;
         setBackground(Theme.BACKGROUND);
-        setBorder(BorderFactory.createEmptyBorder(16, 20, 18, 20));
+        setBorder(BorderFactory.createEmptyBorder(8, 12, 6, 12));
         view = new BoardView(board, this::sendMove);
 
-        JPanel boardColumn = Widgets.clear(new BoardColumnLayout());
-        boardColumn.add(opponentBar);
-        boardColumn.add(view);
-        boardColumn.add(myBar);
-        add(boardColumn, BorderLayout.CENTER);
+        // the board takes the whole height (about 2/3 of the width); names and clocks sit in the side column,
+        // the opponent above the moves and me below them, in the same order as on the board
+        add(view, BorderLayout.CENTER);
         add(sidebar(), BorderLayout.EAST);
 
         ticker = new Timer(100, e -> updateClocks());
     }
 
     private JComponent sidebar() {
-        Card side = new Card(new BorderLayout(0, 14), Theme.SURFACE, 18);
-        side.setBorder(BorderFactory.createEmptyBorder(18, 18, 18, 18));
-        side.setPreferredSize(new Dimension(320, 10));
+        Card side = new Card(new BorderLayout(0, 12), Theme.SURFACE, 18);
+        side.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
+        side.setPreferredSize(new Dimension(310, 10));
         offerDraw.setToolTipText("Đề nghị hòa");
         offerDraw.setFont(Theme.font(Font.BOLD, 28));
 
         JPanel header = Widgets.clear(new GridLayout(2, 1, 0, 2));
         header.add(modeLabel);
         header.add(roomLabel);
-        side.add(header, BorderLayout.NORTH);
+        JPanel top = Widgets.clear(new BorderLayout(0, 12));
+        top.add(header, BorderLayout.NORTH);
+        top.add(opponentBar, BorderLayout.CENTER);
+        side.add(top, BorderLayout.NORTH);
 
         moveList.setCellRenderer(new MoveRenderer());
         moveList.setBackground(Theme.SURFACE);
@@ -166,7 +167,10 @@ final class GamePanel extends JPanel {
         actionsPanel = actions;
         resultPanel = result;
         showBottom(ACTIONS);
-        south.add(bottom, BorderLayout.SOUTH);
+        JPanel lower = Widgets.clear(new BorderLayout(0, 12));
+        lower.add(bottom, BorderLayout.NORTH);
+        lower.add(myBar, BorderLayout.SOUTH);
+        south.add(lower, BorderLayout.SOUTH);
         side.add(south, BorderLayout.SOUTH);
 
         offerDraw.addActionListener(e -> {
@@ -404,8 +408,8 @@ final class GamePanel extends JPanel {
     private void updateTurn() {
         boolean playing = myColour != null && !finished && room != null;
         boolean mine = playing && board.sideToMove() == myColour;
-        myBar.setTurn(mine ? (waitingServer ? "Đã gửi, chờ server…" : "Lượt của bạn") : null);
-        opponentBar.setTurn(playing && !mine ? "Đối thủ đang nghĩ…" : null);
+        myBar.setTurn(mine ? (waitingServer ? "Đã gửi…" : "Lượt bạn") : null);
+        opponentBar.setTurn(playing && !mine ? "Đang nghĩ…" : null);
         view.setMyTurn(mine && !waitingServer);
     }
 
@@ -492,7 +496,7 @@ final class GamePanel extends JPanel {
         private final TurnTag turn = new TurnTag();
 
         PlayerBar() {
-            super(new BorderLayout(12, 0));
+            super(new BorderLayout(0, 8));
             setOpaque(false);
             JPanel who = Widgets.clear(new BorderLayout(12, 0)); // never wraps to a second line
             JPanel text = Widgets.clear(new GridLayout(2, 1, 0, 0));
@@ -502,11 +506,11 @@ final class GamePanel extends JPanel {
             avatarBox.add(avatar);
             who.add(avatarBox, BorderLayout.WEST);
             who.add(text, BorderLayout.CENTER);
-            add(who, BorderLayout.CENTER);
-            JPanel right = Widgets.clear(new FlowLayout(FlowLayout.RIGHT, 10, 0));
-            right.add(turn);
-            right.add(clock);
-            add(right, BorderLayout.EAST);
+            add(who, BorderLayout.NORTH);
+            JPanel row = Widgets.clear(new BorderLayout(10, 0));
+            row.add(turn, BorderLayout.CENTER);
+            row.add(clock, BorderLayout.EAST);
+            add(row, BorderLayout.SOUTH);
         }
 
         /** @param text "Lượt của bạn", "Đối thủ đang nghĩ…", or null for nothing */
@@ -550,7 +554,7 @@ final class GamePanel extends JPanel {
             FontMetrics fm = g2.getFontMetrics();
             int w = fm.stringWidth(text) + 28;
             int h = 34;
-            int x = getWidth() - w;
+            int x = 0;
             int y = (getHeight() - h) / 2;
             boolean mine = text.startsWith("Lượt") || text.startsWith("Đã gửi");
             g2.setColor(mine ? Theme.LIME : Theme.SURFACE_2);
@@ -567,7 +571,7 @@ final class GamePanel extends JPanel {
         private boolean running;
 
         Clock() {
-            setPreferredSize(new Dimension(156, 54));
+            setPreferredSize(new Dimension(150, 54));
         }
 
         void set(long newMillis, boolean newRunning) {
