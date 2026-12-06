@@ -18,7 +18,7 @@ import java.util.Set;
  * Which request is accepted in which state: column "Gửi khi" of the short message list.
  * Anything else gets {@code ERROR|INVALID_STATE|type}. Server-only types are never accepted.
  *
- * <p>Some rows also need a condition the table cannot see (ACCEPT_INVITE: "đang có lời mời";
+ * <p>Some rows also need a condition the table cannot see (ACCEPT_INVITE: "đang có lời mời"; CANCEL_INVITE: "đang mời người đó";
  * ACCEPT_DRAW: "đối thủ đang đề nghị"; game messages: the room must be the sender's room).
  * The Lobby / game room checks those and answers INVALID_STATE as well.
  */
@@ -40,12 +40,12 @@ public final class StateTable {
             ALLOWED.put(state, EnumSet.noneOf(MessageType.class));
         }
         allow(CONNECTED, REGISTER, LOGIN);
-        allow(IDLE, ADD_FRIEND, LEADERBOARD, FIND_MATCH, INVITE, ACCEPT_INVITE, DECLINE_INVITE, LOGOUT);
+        allow(IDLE, ADD_FRIEND, LEADERBOARD, FIND_MATCH, INVITE, ACCEPT_INVITE, DECLINE_INVITE, CANCEL_INVITE, LOGOUT);
         allow(SEARCHING, CANCEL_MATCH, LOGOUT);
         allow(PLAYING, MOVE, OFFER_DRAW, ACCEPT_DRAW, DECLINE_DRAW, RESIGN);
 
         for (MessageType type : new MessageType[] {REGISTER, LOGIN, ADD_FRIEND, LEADERBOARD, FIND_MATCH,
-                CANCEL_MATCH, INVITE, ACCEPT_INVITE, DECLINE_INVITE, LOGOUT}) {
+                CANCEL_MATCH, INVITE, ACCEPT_INVITE, DECLINE_INVITE, CANCEL_INVITE, LOGOUT}) {
             ROUTES.put(type, Route.LOBBY);
         }
         for (MessageType type : new MessageType[] {MOVE, OFFER_DRAW, ACCEPT_DRAW, DECLINE_DRAW, RESIGN}) {

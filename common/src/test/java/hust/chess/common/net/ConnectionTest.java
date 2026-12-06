@@ -134,7 +134,7 @@ class ConnectionTest {
         log.sent("client-3", "LOGIN_OK|1200|1001");
         log.received("client-3", "LOGIN|alice|secret1");
         String[] lines = bytes.toString(Protocol.CHARSET).split("\\R");
-        assertTrue(lines[0].matches("\\d\\d:\\d\\d:\\d\\d\\.\\d{3} \\[client-3] SEND LOGIN_OK\\|1200\\|1001"), lines[0]);
-        assertTrue(lines[1].endsWith("[client-3] RECV LOGIN|alice|secret1"), lines[1]);
+        assertTrue(lines[0].matches("\\d\\d:\\d\\d:\\d\\d\\.\\d{3} SEND to   \\[client-3] LOGIN_OK\\|1200\\|1001"), lines[0]);
+        assertTrue(lines[1].endsWith("RECV from [client-3] LOGIN|alice|secret1"), lines[1]);
     }
 }

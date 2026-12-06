@@ -105,7 +105,7 @@ class MySqlEndToEndTest {
         minh.clear();
 
         send(alice, "MOVE|1009-1002|e2e4");
-        assertEquals("MOVED|1009-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|BLACK|600000|600000",
+        assertEquals("MOVED|1009-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|600000|600000",
                 minh.lines().get(0));
         send(minh, "RESIGN|1009-1002");
         assertTrue(alice.lines().contains("GAME_OVER|1009-1002|WHITE_WIN|RESIGN|0")); // INVITE: no Elo

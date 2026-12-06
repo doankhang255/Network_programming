@@ -23,7 +23,7 @@ class StateTableTest {
 
     private static final Map<SessionState, Set<MessageType>> EXPECTED = Map.of(
             SessionState.CONNECTED, EnumSet.of(REGISTER, LOGIN),
-            SessionState.IDLE, EnumSet.of(ADD_FRIEND, LEADERBOARD, FIND_MATCH, INVITE, ACCEPT_INVITE, DECLINE_INVITE, LOGOUT),
+            SessionState.IDLE, EnumSet.of(ADD_FRIEND, LEADERBOARD, FIND_MATCH, INVITE, ACCEPT_INVITE, DECLINE_INVITE, CANCEL_INVITE, LOGOUT),
             SessionState.SEARCHING, EnumSet.of(CANCEL_MATCH, LOGOUT),
             SessionState.PLAYING, EnumSet.of(MOVE, OFFER_DRAW, ACCEPT_DRAW, DECLINE_DRAW, RESIGN),
             SessionState.DISCONNECTED, EnumSet.noneOf(MessageType.class));

@@ -162,7 +162,8 @@ public final class GameRoom {
      * F1: (1) right turn, else MOVE_REJECTED|room|NOT_YOUR_TURN; the mover's time is up → GAME_OVER TIMEOUT
      * instead of the move; (2) legal move, else MOVE_REJECTED|room|ILLEGAL_MOVE (board and turn unchanged,
      * the clock keeps running); (3) take the time used off the mover's clock (not for white's first move),
-     * start the opponent's clock; (4) MOVED|room|move|board|turn|whiteMs|blackMs to both; (5) a pending draw
+     * start the opponent's clock; (4) MOVED|room|move|board|whiteMs|blackMs to both (the board is the FEN after the move;
+     * the clients only draw it, they never apply a move by themselves); (5) a pending draw
      * offer of the opponent ends: the player who offered gets DRAW_DECLINED; (6) checkmate, stalemate or a
      * draw rule → GAME_OVER.
      */
@@ -191,7 +192,7 @@ public final class GameRoom {
         turnStartedAt = now;
         setTimer(Duration.ofMillis(stored(side.opposite())), this::flagFall);
 
-        Message moved = Messages.moved(id, uci, outcome.get().fen(), outcome.get().turn(), whiteMs, blackMs);
+        Message moved = Messages.moved(id, uci, outcome.get().fen(), whiteMs, blackMs);
         white.send(moved);
         black.send(moved);
         Session opponent = opponentOf(from);

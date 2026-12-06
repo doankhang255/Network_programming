@@ -278,14 +278,14 @@ class MessageCodecTest {
     @ParameterizedTest
     @ValueSource(strings = {
             "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|b|600000|600000",
-            "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P4/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|BLACK|600000|600000",
-            "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|BLACK|600000|600000",
-            "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR x KQkq - 0 1|BLACK|600000|600000",
-            "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b  - 0 1|BLACK|600000|600000",
-            "MOVED|1001-1002|e2e4|startpos|BLACK|600000|600000",
+            "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P4/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|600000|600000",
+            "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|600000|600000",
+            "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR x KQkq - 0 1|600000|600000",
+            "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b  - 0 1|600000|600000",
+            "MOVED|1001-1002|e2e4|startpos|600000|600000",
             "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|BLACK",
-            "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|BLACK|-1|600000",
-            "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|BLACK|600000|1.5"})
+            "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|-1|600000",
+            "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|600000|1.5"})
     void movedChecksBoardAndTurn(String line) {
         assertThrows(ProtocolException.class, () -> MessageCodec.parseServerMessage(line));
     }

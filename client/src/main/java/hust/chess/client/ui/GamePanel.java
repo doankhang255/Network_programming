@@ -70,6 +70,8 @@ final class GamePanel extends JPanel {
     private Colour myColour;
     private GameMode mode;
     private boolean finished;
+    /** MOVE sent, no MOVED / MOVE_REJECTED yet: the board stays locked (the board itself only changes on MOVED). */
+    private boolean waitingServer;
     private int myOffers;
     private boolean myOfferPending;
     private boolean opponentOffering;
@@ -85,7 +87,7 @@ final class GamePanel extends JPanel {
         this.app = app;
         setBackground(Theme.BACKGROUND);
         setBorder(BorderFactory.createEmptyBorder(16, 20, 18, 20));
-        view = new BoardView(board, uci -> app.move(room, uci));
+        view = new BoardView(board, this::sendMove);
 
         JPanel boardColumn = Widgets.clear(new BoardColumnLayout());
         boardColumn.add(opponentBar);
@@ -215,6 +217,8 @@ final class GamePanel extends JPanel {
         myColour = colour;
         mode = newMode;
         finished = false;
+        waitingServer = false;
+        view.setWaiting(false);
         myOffers = 0;
         myOfferPending = false;
         opponentOffering = false;
@@ -240,9 +244,31 @@ final class GamePanel extends JPanel {
         updateButtons();
     }
 
-    /** F1 MOVED: new board, times, side to move. */
-    void moved(String uci, String fen, Colour turn, long newWhiteMs, long newBlackMs) {
+    /**
+     * F1: the player made a move on the board. Only sent; the board does not change until the server answers
+     * MOVED (the server is the referee: turn, legality, clock). Locked until then, so no second move is sent.
+     */
+    private void sendMove(String uci) {
+        if (!isPlaying() || waitingServer) {
+            return;
+        }
+        waitingServer = true;
+        view.setWaiting(true);
+        info("Đã gửi nước đi, chờ server xác nhận…", false);
+        app.move(room, uci);
+    }
+
+    /** MOVE_REJECTED or an ERROR for MOVE: the board is unlocked again. */
+    void moveAnswered() {
+        waitingServer = false;
+        view.setWaiting(false);
+    }
+
+    /** F1 MOVED: the board (FEN) the server accepted, times; the side to move is read from the FEN. */
+    void moved(String uci, String fen, long newWhiteMs, long newBlackMs) {
+        moveAnswered();
         board.load(fen);
+        Colour turn = board.sideToMove();
         whiteMs = newWhiteMs;
         blackMs = newBlackMs;
         clockRunning = true;
@@ -266,6 +292,7 @@ final class GamePanel extends JPanel {
     }
 
     void moveRejected(String reason) {
+        moveAnswered();
         info(Texts.moveRejected(reason), true);
         view.clearSelection();
     }
@@ -299,6 +326,7 @@ final class GamePanel extends JPanel {
     /** F2 GAME_OVER: the result replaces the buttons, and a dialog tells it once. */
     void gameOver(GameResult result, EndReason reason, int ratingChange) {
         finished = true;
+        moveAnswered();
         clockRunning = false;
         ticker.stop();
         if (reason == EndReason.TIMEOUT) {

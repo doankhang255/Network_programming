@@ -75,8 +75,11 @@ public enum MessageType {
     DECLINE_INVITE(request(ID), null),
     /** {@code INVITE_DECLINED|inviteeId}, to the inviter. */
     INVITE_DECLINED(null, reply(ID)),
-    /** D4 {@code INVITE_EXPIRED|otherId}: one copy each, with the id of the other player. */
-    INVITE_EXPIRED(null, reply(ID)),
+    /** D4 {@code INVITE_EXPIRED|otherId|reason}: the invitation with otherId ended; reason = why (see Values). */
+    INVITE_EXPIRED(null, reply(ID, FieldKind.INVITE_EXPIRED)),
+    /** D5 {@code CANCEL_INVITE|inviteeId}: the inviter takes the invitation back. */
+    CANCEL_INVITE(request(ID), null),
+    CANCEL_INVITE_OK(null, reply(ID)),
 
     // ---- E. leaving ----
     /** E1 {@code LOGOUT}. No answer. */
@@ -85,8 +88,11 @@ public enum MessageType {
     // ---- F. game ----
     /** F1 {@code MOVE|room|move}. */
     MOVE(request(ROOM, FieldKind.MOVE), null),
-    /** {@code MOVED|room|move|board|turn|whiteMs|blackMs}, board = FEN, turn = side to move next. */
-    MOVED(null, reply(ROOM, FieldKind.MOVE, FEN, COLOUR, NUMBER, NUMBER)),
+    /**
+     * {@code MOVED|room|move|board|whiteMs|blackMs}, to both players: the move the server accepted and the board
+     * (FEN) after it. The side to move next is the 2nd field of the FEN (w/b).
+     */
+    MOVED(null, reply(ROOM, FieldKind.MOVE, FEN, NUMBER, NUMBER)),
     MOVE_REJECTED(null, reply(ROOM, FieldKind.MOVE_REJECTED)),
     /** F2 {@code GAME_OVER|room|result|reason|ratingChange}. */
     GAME_OVER(null, reply(ROOM, GAME_RESULT, END_REASON, RATING_CHANGE)),

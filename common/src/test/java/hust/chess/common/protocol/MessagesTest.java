@@ -8,6 +8,7 @@ import hust.chess.common.protocol.Values.Colour;
 import hust.chess.common.protocol.Values.EndReason;
 import hust.chess.common.protocol.Values.GameMode;
 import hust.chess.common.protocol.Values.GameResult;
+import hust.chess.common.protocol.Values.InviteExpired;
 import hust.chess.common.protocol.Values.InviteFail;
 import hust.chess.common.protocol.Values.LoginFail;
 import hust.chess.common.protocol.Values.MatchMode;
@@ -75,9 +76,13 @@ class MessagesTest {
         assertEquals("INVITE_FAIL|BUSY", server(Messages.inviteFail(InviteFail.BUSY)));
         assertEquals("INVITED|1001|alice", server(Messages.invited("1001", "alice")));
         assertEquals("INVITE_DECLINED|1002", server(Messages.inviteDeclined("1002")));
-        assertEquals("INVITE_EXPIRED|1002", server(Messages.inviteExpired("1002")));
-        assertEquals("MOVED|1001-1002|e2e4|" + Examples.FEN_AFTER_E4 + "|BLACK|600000|600000",
-                server(Messages.moved(room, "e2e4", Examples.FEN_AFTER_E4, Colour.BLACK, 600000, 600000)));
+        assertEquals("INVITE_EXPIRED|1002|TIMEOUT", server(Messages.inviteExpired("1002", InviteExpired.TIMEOUT)));
+        assertEquals("INVITE_EXPIRED|1002|ACCEPTED_OTHER",
+                server(Messages.inviteExpired("1002", InviteExpired.ACCEPTED_OTHER)));
+        assertEquals("CANCEL_INVITE|1002", client(Messages.cancelInvite("1002")));
+        assertEquals("CANCEL_INVITE_OK|1002", server(Messages.cancelInviteOk("1002")));
+        assertEquals("MOVED|1001-1002|e2e4|" + Examples.FEN_AFTER_E4 + "|600000|600000",
+                server(Messages.moved(room, "e2e4", Examples.FEN_AFTER_E4, 600000, 600000)));
         assertEquals("MOVE_REJECTED|1001-1002|NOT_YOUR_TURN", server(Messages.moveRejected(room, MoveRejected.NOT_YOUR_TURN)));
         assertEquals("GAME_OVER|1001-1002|WHITE_WIN|DISCONNECT|+26",
                 server(Messages.gameOver(room, GameResult.WHITE_WIN, EndReason.DISCONNECT, 26)));

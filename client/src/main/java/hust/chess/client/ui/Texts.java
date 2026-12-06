@@ -42,10 +42,27 @@ final class Texts {
         return switch (reason) {
             case "USER_NOT_FOUND" -> "Không có người chơi nào có id này.";
             case "SELF_TARGET" -> "Không thể tự mời mình.";
+            case "NOT_FRIEND" -> "Chỉ mời được người bạn đã thêm làm bạn. Hãy bấm Kết bạn trước.";
             case "OFFLINE" -> "Người này đang offline.";
-            case "INVITE_PENDING" -> "Bạn đang có một lời mời chờ trả lời.";
-            case "BUSY" -> "Người này đang bận (đang tìm trận, đang chơi hoặc đang có lời mời khác).";
+            case "INVITE_PENDING" -> "Bạn đang có một lời mời chờ trả lời. Hủy lời mời đó trước.";
+            case "BUSY" -> "Người này đang bận (đang tìm trận hoặc đang chơi).";
             default -> "Mời thất bại: " + reason;
+        };
+    }
+
+    /**
+     * D4 INVITE_EXPIRED|otherId|reason. {@code received} = it was an invitation {@code name} sent to me;
+     * otherwise it was mine, sent to {@code name}.
+     */
+    static String inviteExpired(String name, String reason, boolean received) {
+        String which = received ? "Lời mời của " + name : "Lời mời tới " + name;
+        return switch (reason) {
+            case "TIMEOUT" -> which + " đã hết 30 giây.";
+            case "ACCEPTED_OTHER" -> which + " đã kết thúc: " + name + " đã vào ván khác.";
+            case "CANCELLED" -> name + " đã hủy lời mời.";
+            case "SEARCHING" -> which + " đã kết thúc: " + name + " đang tìm trận.";
+            case "LEFT" -> which + " đã kết thúc: " + name + " đã rời đi.";
+            default -> which + " đã kết thúc (" + reason + ").";
         };
     }
 

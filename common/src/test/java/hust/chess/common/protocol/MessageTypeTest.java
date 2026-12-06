@@ -15,7 +15,7 @@ class MessageTypeTest {
             Map.entry("REGISTER", 2), Map.entry("LOGIN", 2),
             Map.entry("ADD_FRIEND", 1), Map.entry("LEADERBOARD", 0),
             Map.entry("FIND_MATCH", 1), Map.entry("CANCEL_MATCH", 0),
-            Map.entry("INVITE", 1), Map.entry("ACCEPT_INVITE", 1), Map.entry("DECLINE_INVITE", 1),
+            Map.entry("INVITE", 1), Map.entry("ACCEPT_INVITE", 1), Map.entry("DECLINE_INVITE", 1), Map.entry("CANCEL_INVITE", 1),
             Map.entry("LOGOUT", 0),
             Map.entry("MOVE", 2), Map.entry("OFFER_DRAW", 1), Map.entry("ACCEPT_DRAW", 1),
             Map.entry("DECLINE_DRAW", 1), Map.entry("RESIGN", 1)));
@@ -30,8 +30,8 @@ class MessageTypeTest {
             Map.entry("FIND_MATCH_OK", 1), Map.entry("MATCH_TIMEOUT", 1), Map.entry("MATCH_FOUND", 6),
             Map.entry("CANCEL_MATCH_OK", 0),
             Map.entry("INVITE_OK", 1), Map.entry("INVITE_FAIL", 1), Map.entry("INVITED", 2),
-            Map.entry("INVITE_DECLINED", 1), Map.entry("INVITE_EXPIRED", 1),
-            Map.entry("MOVED", 6), Map.entry("MOVE_REJECTED", 2), Map.entry("GAME_OVER", 4),
+            Map.entry("INVITE_DECLINED", 1), Map.entry("INVITE_EXPIRED", 2), Map.entry("CANCEL_INVITE_OK", 1),
+            Map.entry("MOVED", 5), Map.entry("MOVE_REJECTED", 2), Map.entry("GAME_OVER", 4),
             Map.entry("DRAW_OFFERED", 1), Map.entry("DRAW_DECLINED", 1),
             Map.entry("ERROR", 2)));
 

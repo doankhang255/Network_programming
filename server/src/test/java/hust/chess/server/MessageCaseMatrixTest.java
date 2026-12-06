@@ -52,6 +52,7 @@ class MessageCaseMatrixTest {
             Map.entry(MessageType.INVITE, "INVITE|K7X2"),
             Map.entry(MessageType.ACCEPT_INVITE, "ACCEPT_INVITE|K7X2"),
             Map.entry(MessageType.DECLINE_INVITE, "DECLINE_INVITE|K7X2"),
+            Map.entry(MessageType.CANCEL_INVITE, "CANCEL_INVITE|K7X2"),
             Map.entry(MessageType.LOGOUT, "LOGOUT"),
             Map.entry(MessageType.MOVE, "MOVE|1001-1002|e2e4"),
             Map.entry(MessageType.OFFER_DRAW, "OFFER_DRAW|1001-1002"),
@@ -70,6 +71,7 @@ class MessageCaseMatrixTest {
             Map.entry(MessageType.INVITE, EnumSet.of(SessionState.IDLE)),
             Map.entry(MessageType.ACCEPT_INVITE, EnumSet.of(SessionState.IDLE)),
             Map.entry(MessageType.DECLINE_INVITE, EnumSet.of(SessionState.IDLE)),
+            Map.entry(MessageType.CANCEL_INVITE, EnumSet.of(SessionState.IDLE)),
             Map.entry(MessageType.LOGOUT, EnumSet.of(SessionState.IDLE, SessionState.SEARCHING)),
             Map.entry(MessageType.MOVE, EnumSet.of(SessionState.PLAYING)),
             Map.entry(MessageType.OFFER_DRAW, EnumSet.of(SessionState.PLAYING)),
@@ -118,7 +120,7 @@ class MessageCaseMatrixTest {
                 }
             }
         }
-        assertEquals(15 * 4 - 16, cases.size(), "16 allowed (request, state) pairs in the spec");
+        assertEquals(16 * 4 - 17, cases.size(), "17 allowed (request, state) pairs in the spec");
         return cases.stream();
     }
 
@@ -150,6 +152,7 @@ class MessageCaseMatrixTest {
         world.send(players[0], SAMPLE.get(type));
         String error = "ERROR|INVALID_STATE|" + type;
         boolean conditional = type == MessageType.ACCEPT_INVITE || type == MessageType.DECLINE_INVITE
+                || type == MessageType.CANCEL_INVITE
                 || type == MessageType.ACCEPT_DRAW || type == MessageType.DECLINE_DRAW;
         if (conditional) { // "đang có lời mời" / "đối thủ đang đề nghị": not true here, so the condition refuses it
             assertEquals(List.of(error), players[0].lines());
@@ -170,7 +173,7 @@ class MessageCaseMatrixTest {
                 cases.add(Arguments.of(line.substring(0, bar), e.getKey().name())); // one field missing
             }
         }
-        for (String type : new String[] {"ADD_FRIEND", "INVITE", "ACCEPT_INVITE", "DECLINE_INVITE"}) {
+        for (String type : new String[] {"ADD_FRIEND", "INVITE", "ACCEPT_INVITE", "DECLINE_INVITE", "CANCEL_INVITE"}) {
             for (String id : new String[] {"", "12", "12345", "ab!c", "10 2"}) {
                 cases.add(Arguments.of(type + "|" + id, type));                   // id: 4 letters or digits
             }
@@ -254,10 +257,14 @@ class MessageCaseMatrixTest {
         FakeSink bob = w.login("bob", "secret2");
         FakeSink carol = w.login("carol", "secret3");
         for (String line : new String[] {"ADD_FRIEND|9999", "ADD_FRIEND|3001", "ADD_FRIEND|1002", "ADD_FRIEND|1002",
-                "LEADERBOARD", "INVITE|9999", "INVITE|3001", "INVITE|1001", "INVITE|K7X2", "INVITE|K7X2"}) {
-            w.send(x, line);
+                "ADD_FRIEND|1001", "ADD_FRIEND|K7X2", "LEADERBOARD", "INVITE|9999", "INVITE|3001", "INVITE|2001",
+                "INVITE|1001", "INVITE|K7X2", "INVITE|K7X2", "CANCEL_INVITE|K7X2"}) {
+            w.send(x, line);                        // ... NOT_FRIEND (dung), OFFLINE (alice), OK, INVITE_PENDING, cancel
         }
-        w.send(bob, "INVITE|K7X2");                 // carol already has an invitation: BUSY
+        w.send(bob, "FIND_MATCH|RANKED");
+        w.send(x, "INVITE|1002");                   // bob is SEARCHING: BUSY
+        w.send(bob, "CANCEL_MATCH");
+        w.send(x, "INVITE|K7X2");
         w.send(carol, "DECLINE_INVITE|3001");
         w.send(x, "INVITE|K7X2");
         w.clock.advanceSeconds(30);                 // INVITE_EXPIRED
@@ -323,6 +330,9 @@ class MessageCaseMatrixTest {
         expectReasons(missing, "LOGIN_FAIL", Values.LoginFail.class);
         expectReasons(missing, "ADD_FRIEND_FAIL", Values.AddFriendFail.class);
         expectReasons(missing, "INVITE_FAIL", Values.InviteFail.class);
+        for (Values.InviteExpired r : new Values.InviteExpired[] {Values.InviteExpired.CANCELLED, Values.InviteExpired.TIMEOUT}) {
+            expect(missing, "INVITE_EXPIRED|3001|" + r);
+        }
         for (Values.MoveRejected r : Values.MoveRejected.values()) {
             expect(missing, "MOVE_REJECTED|1001-1002|" + r);
         }
@@ -427,7 +437,7 @@ class MessageCaseMatrixTest {
         room.handle(white, Messages.move("1001-1002", "e2e4"));
         clock.now += 599_999;
         room.handle(black, Messages.move("1001-1002", "e7e5"));
-        assertTrue(bs.last().endsWith("|WHITE|600000|1"), bs.last());
+        assertTrue(bs.last().endsWith(" w KQkq - 0 2|600000|1"), bs.last());
     }
 
     @Test

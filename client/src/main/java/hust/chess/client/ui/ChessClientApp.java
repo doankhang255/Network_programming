@@ -20,6 +20,8 @@ import java.awt.Font;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import javax.swing.BorderFactory;
@@ -74,7 +76,8 @@ public final class ChessClientApp {
     private boolean loggingOut;
     /** Username of the last LOGIN sent: the server does not send the player's own name back. */
     private String pendingUsername = "";
-    private InviteDialog inviteDialog;
+    /** One window per invitation received (several can be open at once), by inviter id. */
+    private final Map<String, InviteDialog> inviteDialogs = new LinkedHashMap<>();
 
     private ChessClientApp(String host, int port) {
         this.host = host;
@@ -193,12 +196,12 @@ public final class ChessClientApp {
         return new MessageLog() {
             @Override
             public void sent(String peer, String line) {
-                SwingUtilities.invokeLater(() -> appendLog(stamp() + " SEND " + line));
+                SwingUtilities.invokeLater(() -> appendLog(stamp() + " SEND to   [" + peer + "] " + line));
             }
 
             @Override
             public void received(String peer, String line) {
-                SwingUtilities.invokeLater(() -> appendLog(stamp() + " RECV " + line));
+                SwingUtilities.invokeLater(() -> appendLog(stamp() + " RECV from [" + peer + "] " + line));
             }
         };
     }
@@ -230,7 +233,7 @@ public final class ChessClientApp {
 
     private void disconnected() {
         connection = null;
-        closeInviteDialog();
+        closeInviteDialogs();
         gamePanel.leave();
         lobbyPanel.reset();
         myId = null;
@@ -321,6 +324,10 @@ public final class ChessClientApp {
         send(Messages.invite(id));
     }
 
+    void cancelInvite(String id) {
+        send(Messages.cancelInvite(id));
+    }
+
     void logout() {
         loggingOut = true;
         send(Messages.logout()); // no answer: the server closes the connection
@@ -382,7 +389,8 @@ public final class ChessClientApp {
                 Messages.Leaderboard board = Messages.readLeaderboard(m);
                 lobbyPanel.showLeaderboard(board.myRank(), board.rows(), myId);
             }
-            case FIND_MATCH_OK -> {
+            case FIND_MATCH_OK -> { // the server ended all my invitations (C1)
+                closeInviteDialogs();
                 lobbyPanel.inviteEnded(null);
                 lobbyPanel.searchStarted(m.enumField(0, MatchMode.class));
             }
@@ -393,27 +401,69 @@ public final class ChessClientApp {
             case INVITE_FAIL -> lobbyPanel.info(Texts.inviteFail(m.field(0)), true);
             case INVITED -> invited(m.field(0), m.field(1));
             case INVITE_DECLINED -> lobbyPanel.inviteEnded(lobbyPanel.nameOf(m.field(0)) + " đã từ chối lời mời.");
-            case INVITE_EXPIRED -> inviteExpired(m.field(0));
-            case MOVED -> {
-                if (m.field(0).equals(gamePanel.room())) {
-                    gamePanel.moved(m.field(1), m.field(2), m.enumField(3, Colour.class), m.intField(4), m.intField(5));
+            case INVITE_EXPIRED -> inviteExpired(m.field(0), m.field(1));
+            case CANCEL_INVITE_OK -> {
+                if (m.field(0).equals(lobbyPanel.pendingInviteTo())) {
+                    lobbyPanel.inviteEnded("Đã hủy lời mời tới " + lobbyPanel.nameOf(m.field(0)) + ".");
                 }
             }
-            case MOVE_REJECTED -> gamePanel.moveRejected(m.field(1));
-            case DRAW_OFFERED -> gamePanel.drawOffered();
-            case DRAW_DECLINED -> gamePanel.drawDeclined();
+            // F: only for the game on the screen. A message of another room (an old game, arriving late) is ignored.
+            case MOVED -> {
+                if (forMyGame(m)) {
+                    gamePanel.moved(m.field(1), m.field(2), m.intField(3), m.intField(4));
+                }
+            }
+            case MOVE_REJECTED -> {
+                if (forMyGame(m)) {
+                    gamePanel.moveRejected(m.field(1));
+                }
+            }
+            case DRAW_OFFERED -> {
+                if (forMyGame(m)) {
+                    gamePanel.drawOffered();
+                }
+            }
+            case DRAW_DECLINED -> {
+                if (forMyGame(m)) {
+                    gamePanel.drawDeclined();
+                }
+            }
             case GAME_OVER -> {
-                int change = m.intField(3);
-                myRating += change;
-                gamePanel.gameOver(m.enumField(1, GameResult.class), m.enumField(2, EndReason.class), change);
+                if (forMyGame(m) && gamePanel.isPlaying()) {
+                    int change = m.intField(3);
+                    myRating += change;
+                    gamePanel.gameOver(m.enumField(1, GameResult.class), m.enumField(2, EndReason.class), change);
+                }
             }
             case ERROR -> error(m.field(0), m.field(1));
             default -> appendLog("!! message không dùng ở client: " + m.type());
         }
     }
 
+    /**
+     * Client-side check of a game message (F): its room must be the game on the screen. Otherwise it is ignored
+     * and written to the log (the server already checks everything the client sends; this protects the screen
+     * from a late message of an old game).
+     */
+    private boolean forMyGame(Message m) {
+        if (gamePanel.room() != null && m.field(0).equals(gamePanel.room())) {
+            return true;
+        }
+        ignored(m, "room " + m.field(0) + " không phải ván đang mở"
+                + (gamePanel.room() == null ? "" : " (" + gamePanel.room() + ")"));
+        return false;
+    }
+
+    private void ignored(Message m, String why) {
+        appendLog("!! bỏ qua " + m.type() + ": " + why);
+    }
+
     private void matchFound(Message m) {
-        closeInviteDialog();
+        if (gamePanel.isPlaying()) { // the server never starts a second game for a player who is playing
+            ignored(m, "đang chơi ván " + gamePanel.room());
+            return;
+        }
+        closeInviteDialogs();
         lobbyPanel.searchEnded(null);
         lobbyPanel.inviteEnded(null);
         Colour colour = m.enumField(1, Colour.class);
@@ -422,27 +472,43 @@ public final class ChessClientApp {
         show(GAME);
     }
 
-    /** D1 for the invitee: a small window with Accept / Decline that closes itself on INVITE_EXPIRED. */
+    /**
+     * D1 for the invitee: one small window per invitation, with Accept / Decline, stacked under each other;
+     * each closes itself on its INVITE_EXPIRED, and all close on MATCH_FOUND or FIND_MATCH_OK.
+     */
     private void invited(String inviterId, String inviterName) {
-        closeInviteDialog();
-        inviteDialog = new InviteDialog(inviterId, inviterName);
-        inviteDialog.setVisible(true);
+        if (gamePanel.isPlaying() || lobbyPanel.isSearching()) { // the server only invites IDLE players
+            appendLog("!! bỏ qua INVITED: không ở trạng thái rảnh");
+            return;
+        }
+        InviteDialog old = inviteDialogs.get(inviterId);
+        if (old != null) {
+            old.close();
+        }
+        InviteDialog dialog = new InviteDialog(inviterId, inviterName, inviteDialogs.size());
+        inviteDialogs.put(inviterId, dialog);
+        dialog.setVisible(true);
     }
 
-    private void inviteExpired(String otherId) {
-        if (inviteDialog != null && inviteDialog.inviterId.equals(otherId)) {
-            closeInviteDialog();
-            lobbyPanel.info("Lời mời của " + lobbyPanel.nameOf(otherId) + " đã bị hủy.", false);
+    /** D4: closes the window of that invitation (received), or ends my own invitation (sent). */
+    private void inviteExpired(String otherId, String reason) {
+        String name = lobbyPanel.nameOf(otherId);
+        InviteDialog dialog = inviteDialogs.get(otherId);
+        if (dialog != null) {
+            dialog.close();
+            lobbyPanel.info(Texts.inviteExpired(name, reason, true), false);
+        } else if (otherId.equals(lobbyPanel.pendingInviteTo())) {
+            lobbyPanel.inviteEnded(Texts.inviteExpired(name, reason, false));
         } else {
-            lobbyPanel.inviteEnded("Lời mời tới " + lobbyPanel.nameOf(otherId) + " đã hết hạn hoặc bị hủy.");
+            appendLog("!! bỏ qua INVITE_EXPIRED: không có lời mời nào với " + otherId);
         }
     }
 
-    private void closeInviteDialog() {
-        if (inviteDialog != null) {
-            inviteDialog.close();
-            inviteDialog = null;
+    private void closeInviteDialogs() {
+        for (InviteDialog dialog : inviteDialogs.values().toArray(new InviteDialog[0])) {
+            dialog.close();
         }
+        inviteDialogs.clear();
     }
 
     /** G1. Late answers (a cancel after MATCH_FOUND, a draw answer after the game ended) are expected and harmless. */
@@ -453,7 +519,12 @@ public final class ChessClientApp {
             }
             case "OFFER_DRAW", "ACCEPT_DRAW", "DECLINE_DRAW" -> gamePanel.drawError(type.equals("OFFER_DRAW"));
             case "ACCEPT_INVITE", "DECLINE_INVITE" -> lobbyPanel.info("Lời mời không còn nữa.", true);
-            case "MOVE", "RESIGN" -> gamePanel.info("Ván đã kết thúc.", true);
+            case "CANCEL_INVITE" -> lobbyPanel.inviteEnded(null); // accepted, declined or expired just before
+            case "MOVE" -> {
+                gamePanel.moveAnswered();
+                gamePanel.info("Ván đã kết thúc.", true);
+            }
+            case "RESIGN" -> gamePanel.info("Ván đã kết thúc.", true);
             default -> {
                 String text = "Lỗi " + code + (type.isEmpty() ? "" : " cho " + type);
                 if (screen.equals(LOGIN)) {
@@ -473,7 +544,7 @@ public final class ChessClientApp {
         private final Timer countdown;
         private int secondsLeft = hust.chess.common.protocol.Protocol.INVITE_TIMEOUT_SECONDS;
 
-        InviteDialog(String inviterId, String inviterName) {
+        InviteDialog(String inviterId, String inviterName, int slot) {
             super(frame, "Lời mời chơi", false);
             this.inviterId = inviterId;
             setUndecorated(true);
@@ -517,15 +588,13 @@ public final class ChessClientApp {
             pack();
             setSize(Math.max(getWidth(), 420), getHeight());
             Point p = frame.getLocationOnScreen();
-            setLocation(p.x + frame.getWidth() - getWidth() - 30, p.y + 90);
+            setLocation(p.x + frame.getWidth() - getWidth() - 30, p.y + 90 + slot * (getHeight() + 10));
         }
 
         void close() {
             countdown.stop();
             dispose();
-            if (inviteDialog == this) {
-                inviteDialog = null;
-            }
+            inviteDialogs.remove(inviterId, this);
         }
     }
 

@@ -9,6 +9,7 @@ import hust.chess.common.protocol.Protocol;
 import hust.chess.common.protocol.Values.AddFriendFail;
 import hust.chess.common.protocol.Values.Colour;
 import hust.chess.common.protocol.Values.GameMode;
+import hust.chess.common.protocol.Values.InviteExpired;
 import hust.chess.common.protocol.Values.InviteFail;
 import hust.chess.common.protocol.Values.LoginFail;
 import hust.chess.common.protocol.Values.MatchMode;
@@ -24,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -44,7 +46,7 @@ import java.util.logging.Logger;
  * at a time, taken from a queue. Reader threads and timers only put tasks into that queue
  * ({@link #submit}). Only this thread sends ONLINE_LIST.
  *
- * <p>Handles A1, A2, B1–B3, C1–C3, D1–D4, E1 and lost connections. Game messages (F) go to the
+ * <p>Handles A1, A2, B1–B3, C1–C3, D1–D5, E1 and lost connections. Game messages (F) go to the
  * player's {@link GameRoom}, which tells the Lobby when the game is over.
  *
  * <p>Every method except {@link #submit} must run on the Lobby thread.
@@ -53,7 +55,7 @@ public final class Lobby implements GameRoom.Listener {
 
     private static final Logger LOG = Logger.getLogger(Lobby.class.getName());
 
-    /** A pending invitation (D). At most one per player, sent or received. */
+    /** A pending invitation (D). A player has at most one invitation out, and may receive several. */
     private static final class Invitation {
         final Session inviter;
         final Session invitee;
@@ -81,7 +83,10 @@ public final class Lobby implements GameRoom.Listener {
     private final Map<String, Set<String>> friendsOfOnline = new HashMap<>();
     private final Matchmaker matchmaker;
     private final Map<Session, Scheduler.Timer> matchTimers = new HashMap<>();
-    private final Map<String, Invitation> invitations = new HashMap<>(); // by inviter id and by invitee id
+    /** The invitation each player has out, by inviter id (at most one). */
+    private final Map<String, Invitation> outgoing = new HashMap<>();
+    /** The invitations each player has received, by invitee id, then by inviter id in the order they came. */
+    private final Map<String, Map<String, Invitation>> incoming = new HashMap<>();
     private final Map<String, GameRoom> rooms = new HashMap<>();
     private Scheduler.Timer scanTimer;
     private ExecutorService ownThread;
@@ -177,13 +182,14 @@ public final class Lobby implements GameRoom.Listener {
             case INVITE -> invite(player, message.field(0));
             case ACCEPT_INVITE -> acceptInvite(player, message.field(0));
             case DECLINE_INVITE -> declineInvite(player, message.field(0));
+            case CANCEL_INVITE -> cancelInvite(player, message.field(0));
             default -> invalidState(player, type);
         }
     }
 
     /**
      * The connection is gone. While PLAYING the player loses (F2, reason DISCONNECT, under the room's lock);
-     * in any case: leave the queue, cancel the invitation (the other player gets INVITE_EXPIRED),
+     * in any case: leave the queue, end all invitations (the other players get INVITE_EXPIRED|id|LEFT),
      * leave the online list and send ONLINE_LIST to everybody (E1 steps 1, 2, 3, 5). Safe to call twice.
      */
     public void disconnected(Session player) {
@@ -272,7 +278,7 @@ public final class Lobby implements GameRoom.Listener {
         broadcastOnlineList();
     }
 
-    /** E1: no answer. Leave the queue, cancel the invitation, leave the online list, close, ONLINE_LIST to all. */
+    /** E1: no answer. Leave the queue, end the invitations (LEFT), leave the online list, close, ONLINE_LIST to all. */
     private void logout(Session player) {
         player.setState(SessionState.DISCONNECTED);
         boolean wasOnline = leave(player);
@@ -287,7 +293,7 @@ public final class Lobby implements GameRoom.Listener {
         if (matchmaker.remove(player)) {
             cancelMatchTimer(player);
         }
-        cancelInvitation(player, false);
+        endInvitations(player, InviteExpired.LEFT);
         String id = player.id();
         if (id != null && online.remove(id, player)) {
             friendsOfOnline.remove(id);
@@ -392,9 +398,12 @@ public final class Lobby implements GameRoom.Listener {
 
     // =========================== C. matchmaking ===========================
 
-    /** C1: cancel the pending invitation (both get INVITE_EXPIRED), join the queue, start the 60 s timer, SEARCHING. */
+    /**
+     * C1: end all invitations of the player (sent and received; the other players get INVITE_EXPIRED|id|SEARCHING,
+     * the player himself knows from FIND_MATCH_OK), join the queue, start the 60 s timer, SEARCHING.
+     */
     private void findMatch(Session player, MatchMode mode) {
-        cancelInvitation(player, true);
+        endInvitations(player, InviteExpired.SEARCHING);
         player.send(Messages.findMatchOk(mode));
         Matchmaker.Entry entry = matchmaker.add(player, mode, player.rating(), scheduler.now());
         matchTimers.put(player, scheduler.schedule(config.matchTimeout(), () -> submit(() -> matchTimedOut(entry))));
@@ -444,6 +453,7 @@ public final class Lobby implements GameRoom.Listener {
 
     /**
      * C2: random colours, room {@code <white id>-<black id>}, both PLAYING, MATCH_FOUND to each (with the clock),
+     * every other invitation of the two players ends (the other players get INVITE_EXPIRED|id|ACCEPTED_OTHER),
      * white's first-move timer starts, then one ONLINE_LIST to everybody after both changed state.
      */
     private void startGame(Session first, Session second, GameMode mode) {
@@ -457,6 +467,8 @@ public final class Lobby implements GameRoom.Listener {
         int clock = config.clockSeconds();
         white.send(Messages.matchFound(room.id(), Colour.WHITE, black.username(), black.rating(), mode, clock));
         black.send(Messages.matchFound(room.id(), Colour.BLACK, white.username(), white.rating(), mode, clock));
+        endInvitations(white, InviteExpired.ACCEPTED_OTHER);
+        endInvitations(black, InviteExpired.ACCEPTED_OTHER);
         room.start();
         broadcastOnlineList();
     }
@@ -464,9 +476,12 @@ public final class Lobby implements GameRoom.Listener {
     // =========================== D. invitations ===========================
 
     /**
-     * D1. No need to be friends. Checks, in the order of the spec, first failure wins: USER_NOT_FOUND,
-     * SELF_TARGET, OFFLINE, INVITE_PENDING (the inviter already has a pending invitation, even to the same
-     * player), BUSY (the invitee is not IDLE or has another invitation). Both players stay IDLE.
+     * D1: only a player the inviter has added as a friend (B2), online and not SEARCHING / PLAYING.
+     * Checks in this order, first failure wins: USER_NOT_FOUND, SELF_TARGET, NOT_FRIEND, OFFLINE,
+     * INVITE_PENDING (the inviter already has an invitation out, even to the same player), BUSY (the invitee is
+     * SEARCHING or PLAYING). A player may receive several invitations at once, each with its own 30 s timer.
+     * If the invitee has already invited the inviter, the two invitations meet: the game starts at once
+     * (MATCH_FOUND to both, no INVITE_OK).
      */
     private void invite(Session inviter, String inviteeId) {
         InviteFail fail = null;
@@ -475,28 +490,40 @@ public final class Lobby implements GameRoom.Listener {
             fail = InviteFail.USER_NOT_FOUND;
         } else if (inviteeId.equals(inviter.id())) {
             fail = InviteFail.SELF_TARGET;
+        } else if (!friends.isFriend(inviter.id(), inviteeId)) {
+            fail = InviteFail.NOT_FRIEND;
         } else if (invitee == null) {
             fail = InviteFail.OFFLINE;
-        } else if (invitations.containsKey(inviter.id())) {
+        } else if (outgoing.containsKey(inviter.id())) {
             fail = InviteFail.INVITE_PENDING;
-        } else if (invitee.state() != SessionState.IDLE || invitations.containsKey(inviteeId)) {
+        } else if (invitee.state() != SessionState.IDLE) {
             fail = InviteFail.BUSY;
         }
         if (fail != null) {
             inviter.send(Messages.inviteFail(fail));
             return;
         }
+        Invitation reverse = received(inviter).get(inviteeId);
+        if (reverse != null) { // the invitee invited the inviter first: both want this game
+            removeInvitation(reverse);
+            startGame(invitee, inviter, GameMode.INVITE);
+            return;
+        }
         Invitation invitation = new Invitation(inviter, invitee);
-        invitations.put(inviter.id(), invitation);
-        invitations.put(inviteeId, invitation);
+        outgoing.put(inviter.id(), invitation);
+        incoming.computeIfAbsent(inviteeId, k -> new LinkedHashMap<>()).put(inviter.id(), invitation);
         invitation.timer = scheduler.schedule(config.inviteTimeout(), () -> submit(() -> inviteTimedOut(invitation)));
         inviter.send(Messages.inviteOk(inviteeId));
         invitee.send(Messages.invited(inviter.id(), inviter.username()));
     }
 
-    /** D2: the invitee accepts → MATCH_FOUND (mode INVITE) for both. No such invitation → ERROR|INVALID_STATE. */
+    /**
+     * D2: the invitee accepts one of the invitations he received → MATCH_FOUND (mode INVITE) for both; every other
+     * invitation of the two players ends with ACCEPTED_OTHER (in {@link #startGame}).
+     * No such invitation (expired, cancelled, never sent) → ERROR|INVALID_STATE.
+     */
     private void acceptInvite(Session invitee, String inviterId) {
-        Invitation invitation = invitationFrom(inviterId, invitee);
+        Invitation invitation = received(invitee).get(inviterId);
         if (invitation == null) {
             invalidState(invitee, MessageType.ACCEPT_INVITE);
             return;
@@ -505,9 +532,9 @@ public final class Lobby implements GameRoom.Listener {
         startGame(invitation.inviter, invitee, GameMode.INVITE);
     }
 
-    /** D3: the inviter gets INVITE_DECLINED|inviteeId; the invitee gets nothing. */
+    /** D3: the inviter gets INVITE_DECLINED|inviteeId; the invitee gets nothing. Other invitations stay. */
     private void declineInvite(Session invitee, String inviterId) {
-        Invitation invitation = invitationFrom(inviterId, invitee);
+        Invitation invitation = received(invitee).get(inviterId);
         if (invitation == null) {
             invalidState(invitee, MessageType.DECLINE_INVITE);
             return;
@@ -516,44 +543,66 @@ public final class Lobby implements GameRoom.Listener {
         invitation.inviter.send(Messages.inviteDeclined(invitee.id()));
     }
 
-    /** D4 timer task: 30 s without answer → INVITE_EXPIRED to both. Ignored if the invitation already ended. */
-    private void inviteTimedOut(Invitation invitation) {
-        if (invitations.get(invitation.inviter.id()) != invitation) {
+    /**
+     * D5: the inviter takes his invitation back → CANCEL_INVITE_OK|inviteeId to him, INVITE_EXPIRED|inviterId|CANCELLED
+     * to the invitee. No invitation out to that player (already accepted, declined or expired) → ERROR|INVALID_STATE.
+     */
+    private void cancelInvite(Session inviter, String inviteeId) {
+        Invitation invitation = outgoing.get(inviter.id());
+        if (invitation == null || !invitation.invitee.id().equals(inviteeId)) {
+            invalidState(inviter, MessageType.CANCEL_INVITE);
             return;
         }
         removeInvitation(invitation);
-        invitation.inviter.send(Messages.inviteExpired(invitation.invitee.id()));
-        invitation.invitee.send(Messages.inviteExpired(invitation.inviter.id()));
+        inviter.send(Messages.cancelInviteOk(inviteeId));
+        invitation.invitee.send(Messages.inviteExpired(inviter.id(), InviteExpired.CANCELLED));
+    }
+
+    /** D4 timer task: 30 s without answer → INVITE_EXPIRED|otherId|TIMEOUT to both. Ignored if it already ended. */
+    private void inviteTimedOut(Invitation invitation) {
+        if (outgoing.get(invitation.inviter.id()) != invitation) {
+            return;
+        }
+        removeInvitation(invitation);
+        invitation.inviter.send(Messages.inviteExpired(invitation.invitee.id(), InviteExpired.TIMEOUT));
+        invitation.invitee.send(Messages.inviteExpired(invitation.inviter.id(), InviteExpired.TIMEOUT));
     }
 
     /**
-     * D4 because of LOGOUT, a lost connection or FIND_MATCH: the other player gets INVITE_EXPIRED|thisId;
-     * {@code notifySelf} (FIND_MATCH) also tells this player.
+     * D4 because this player starts a game, sends FIND_MATCH, logs out or loses the connection: every invitation he
+     * sent or received ends, and each other player gets INVITE_EXPIRED|thisId|reason. This player gets nothing
+     * (he caused it: MATCH_FOUND / FIND_MATCH_OK tell him, or he is gone).
      */
-    private void cancelInvitation(Session player, boolean notifySelf) {
-        Invitation invitation = player.id() == null ? null : invitations.get(player.id());
-        if (invitation == null) {
+    private void endInvitations(Session player, InviteExpired reason) {
+        if (player.id() == null) {
             return;
         }
-        removeInvitation(invitation);
-        Session other = invitation.other(player);
-        other.send(Messages.inviteExpired(player.id()));
-        if (notifySelf) {
-            player.send(Messages.inviteExpired(other.id()));
+        List<Invitation> all = new ArrayList<>(received(player).values());
+        Invitation sent = outgoing.get(player.id());
+        if (sent != null) {
+            all.add(0, sent);
+        }
+        for (Invitation invitation : all) {
+            removeInvitation(invitation);
+            invitation.other(player).send(Messages.inviteExpired(player.id(), reason));
         }
     }
 
-    private Invitation invitationFrom(String inviterId, Session invitee) {
-        Invitation invitation = invitations.get(invitee.id());
-        if (invitation == null || invitation.invitee != invitee || !invitation.inviter.id().equals(inviterId)) {
-            return null;
-        }
-        return invitation;
+    /** The invitations the player has received, by inviter id (read-only view, may be empty). */
+    private Map<String, Invitation> received(Session player) {
+        Map<String, Invitation> map = player.id() == null ? null : incoming.get(player.id());
+        return map == null ? Map.of() : map;
     }
 
     private void removeInvitation(Invitation invitation) {
-        invitations.remove(invitation.inviter.id(), invitation);
-        invitations.remove(invitation.invitee.id(), invitation);
+        outgoing.remove(invitation.inviter.id(), invitation);
+        Map<String, Invitation> map = incoming.get(invitation.invitee.id());
+        if (map != null) {
+            map.remove(invitation.inviter.id(), invitation);
+            if (map.isEmpty()) {
+                incoming.remove(invitation.invitee.id());
+            }
+        }
         if (invitation.timer != null) {
             invitation.timer.cancel();
         }
@@ -577,7 +626,13 @@ public final class Lobby implements GameRoom.Listener {
         return rooms.size();
     }
 
+    /** Whether the player has an invitation out or has received one. */
     public boolean hasInvitation(String playerId) {
-        return invitations.containsKey(playerId);
+        return outgoing.containsKey(playerId) || incoming.containsKey(playerId);
+    }
+
+    /** How many invitations the player has received and not yet answered. */
+    public int receivedCount(String playerId) {
+        return incoming.getOrDefault(playerId, Map.of()).size();
     }
 }

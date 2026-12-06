@@ -853,8 +853,7 @@ class MessageBenchmark {
         Message list = Messages.onlineList(hundred);
         String listLine = MessageCodec.encodeServerMessage(list);
         Message moved = Messages.moved("1001-1002", "e2e4",
-                "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1", hust.chess.common.protocol.Values.Colour.BLACK,
-                600000, 600000);
+                "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1", 600000, 600000);
         Map<String, Round> cases = new LinkedHashMap<>();
         cases.put("parse MOVE (client gửi)", i -> {
             MessageCodec.parseRequest("MOVE|1001-1002|e2e4");

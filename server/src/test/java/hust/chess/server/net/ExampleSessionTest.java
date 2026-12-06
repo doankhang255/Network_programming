@@ -112,7 +112,7 @@ class ExampleSessionTest {
             a.expect("ONLINE_LIST|1|1002:bob:1450:PLAYING:Y");
             b.expect("ONLINE_LIST|1|1001:alice:1200:PLAYING:N");
             a.send("MOVE|1001-1002|e2e4");
-            String moved = "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|BLACK|600000|600000";
+            String moved = "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|600000|600000";
             a.expect(moved);
             b.expect(moved);
             a.send("MOVE|1001-1002|d2d4");

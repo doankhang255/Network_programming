@@ -104,7 +104,7 @@ class TestGuideScenarioTest {
         // ---------------- 6. D – Mời chơi
         step("D1", t3, "INVITE|9999", "INVITE_FAIL|USER_NOT_FOUND");
         step("D2", t3, "INVITE|NQ1M", "INVITE_FAIL|SELF_TARGET");
-        step("D3", t3, "INVITE|1002", "INVITE_FAIL|OFFLINE");
+        step("D3", t3, "INVITE|1002", "INVITE_FAIL|NOT_FRIEND"); // minh: not added by alice
         step("D4", t3, "INVITE|1004", "INVITE_FAIL|OFFLINE");
         step("D5", t3, "INVITE|1001", "INVITE_OK|1001");
         assertEquals(List.of("INVITED|NQ1M|alice"), t2.lines(), "D5 T2");
@@ -116,8 +116,8 @@ class TestGuideScenarioTest {
         world.clock.advanceSeconds(5);
         assertEquals(List.of("INVITE_OK|1001"), t3.lines(), "D8: not expired after 5 s");
         world.clock.advanceSeconds(1);
-        assertEquals(List.of("INVITE_OK|1001", "INVITE_EXPIRED|1001"), t3.lines(), "D8 T3");
-        assertEquals(List.of("INVITED|NQ1M|alice", "INVITE_EXPIRED|NQ1M"), t2.lines(), "D8 T2");
+        assertEquals(List.of("INVITE_OK|1001", "INVITE_EXPIRED|1001|TIMEOUT"), t3.lines(), "D8 T3");
+        assertEquals(List.of("INVITED|NQ1M|alice", "INVITE_EXPIRED|NQ1M|TIMEOUT"), t2.lines(), "D8 T2");
         step("D9", t2, "ACCEPT_INVITE|NQ1M", "ERROR|INVALID_STATE|ACCEPT_INVITE");
         clear();
         world.send(t3, "INVITE|1001");
@@ -131,7 +131,7 @@ class TestGuideScenarioTest {
         // ---------------- 7. F – Ván cờ (W = alice / T3, B = khang / T2)
         FakeSink w = t3;
         FakeSink b = t2;
-        String moved1 = "MOVED|" + room + "|e2e4|" + E4 + "|BLACK|600000|600000";
+        String moved1 = "MOVED|" + room + "|e2e4|" + E4 + "|600000|600000";
         step("F1", w, "MOVE|" + room + "|e2e4", moved1);
         assertEquals(List.of(moved1), b.lines(), "F1 B");
         step("F2", w, "MOVE|" + room + "|d2d4", "MOVE_REJECTED|" + room + "|NOT_YOUR_TURN");
@@ -141,7 +141,7 @@ class TestGuideScenarioTest {
         world.clock.advance(Duration.ofMillis(7_250)); // black thinks from F1 to F5
         clear();
         world.send(b, "MOVE|" + room + "|e7e5");
-        assertTrue(b.last().endsWith("|WHITE|600000|592750"), "F5: black's time is taken off: " + b.last());
+        assertTrue(b.last().endsWith(" w KQkq - 0 2|600000|592750"), "F5: black's time is taken off: " + b.last());
         step("F6", w, "OFFER_DRAW|" + room);
         assertEquals(List.of("DRAW_OFFERED|" + room), b.lines(), "F6 B");
         step("F7", w, "OFFER_DRAW|" + room, "ERROR|INVALID_STATE|OFFER_DRAW");
@@ -189,6 +189,8 @@ class TestGuideScenarioTest {
         world.send(t4, "FIND_MATCH|RANKED");
         assertEquals("MATCH_FOUND|1001-1002|WHITE|minh|1450|RANKED|600", t2.lastOf("MATCH_FOUND"), "C5 T2 at once");
         assertEquals("MATCH_FOUND|1001-1002|BLACK|khang|1500|RANKED|600", t4.lastOf("MATCH_FOUND"), "C5 T4");
+        world.send(t5, "ADD_FRIEND|1001"); // INVITE needs a friend (NOT_FRIEND is checked before BUSY)
+        t5.clear();
         step("C5b", t5, "INVITE|1001", "INVITE_FAIL|BUSY");
         clear();
         world.send(t2, "OFFER_DRAW|1001-1002");
@@ -230,7 +232,7 @@ class TestGuideScenarioTest {
         clear();
         world.send(t3, "INVITE|1001");
         world.send(t3, "LOGOUT");
-        assertEquals(List.of("INVITED|NQ1M|alice", "INVITE_EXPIRED|NQ1M"), t2.withoutOnlineLists(), "E4 T2");
+        assertEquals(List.of("INVITED|NQ1M|alice", "INVITE_EXPIRED|NQ1M|LEFT"), t2.withoutOnlineLists(), "E4 T2");
     }
 
     /** One game started by FIND_MATCH|RANDOM (T3 first: white), the moves in turn, then the last line. */
@@ -261,7 +263,7 @@ class TestGuideScenarioTest {
         world.clock.advanceSeconds(10);
         TestWorld.clearAll(t2, t4);
         world.send(t2, "MOVE|1001-1002|e2e4");
-        assertEquals(List.of("MOVED|1001-1002|e2e4|" + E4 + "|BLACK|20000|20000"), t4.lines(), "K2: first move not timed");
+        assertEquals(List.of("MOVED|1001-1002|e2e4|" + E4 + "|20000|20000"), t4.lines(), "K2: first move not timed");
         world.clock.advance(Duration.ofMillis(19_999));
         assertEquals(List.of(), t4.linesOf("GAME_OVER"), "K3: 1 ms left");
         world.clock.advance(Duration.ofMillis(1));

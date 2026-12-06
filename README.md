@@ -72,8 +72,8 @@ Khi demo có thể rút ngắn thời gian chờ: `java -jar server/target/chess
 Server và client dòng lệnh in **mọi message** gửi và nhận, nguyên văn (kể cả mật khẩu, demo dùng mật khẩu giả):
 
 ```
-15:10:50.022 [server] SEND LOGIN|alice|secret1
-15:10:50.024 [server] RECV LOGIN_OK|1200|NQ1M
+15:10:50.022 SEND to   [server] LOGIN|alice|secret1
+15:10:50.024 RECV from [server] LOGIN_OK|1200|NQ1M
 ```
 
 Demo dòng lệnh: chạy server ở một terminal, mở 2 terminal chạy client `--console` (hoặc `nc localhost 5050`) rồi gõ, ví dụ:

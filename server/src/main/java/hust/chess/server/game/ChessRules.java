@@ -15,7 +15,7 @@ public interface ChessRules {
      * Result of a legal move.
      *
      * @param fen    the board after the move (the {@code board} field of MOVED)
-     * @param turn   side to move next (the {@code turn} field of MOVED)
+     * @param turn   side to move next (also the 2nd field of the FEN; not sent separately)
      * @param ending CHECKMATE, STALEMATE or DRAW_RULE if this move ends the game
      */
     record Outcome(String fen, Colour turn, Optional<EndReason> ending) {

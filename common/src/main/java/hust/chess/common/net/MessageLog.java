@@ -19,19 +19,20 @@ public interface MessageLog {
     DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss.SSS");
 
     /**
-     * One line per message: {@code 19:12:03.123 [client-3] RECV LOGIN|alice|secret1}.
+     * One line per message: {@code 19:12:03.123 RECV from [client-3] LOGIN|alice|secret1}
+     * ("SEND to [x]" = this side sends to x, "RECV from [x]" = this side received from x).
      * The message is printed exactly as on the wire, after a fixed prefix.
      */
     static MessageLog to(PrintStream out) {
         return new MessageLog() {
             @Override
             public void sent(String peer, String line) {
-                out.println(LocalTime.now().format(TIME) + " [" + peer + "] SEND " + line);
+                out.println(LocalTime.now().format(TIME) + " SEND to   [" + peer + "] " + line);
             }
 
             @Override
             public void received(String peer, String line) {
-                out.println(LocalTime.now().format(TIME) + " [" + peer + "] RECV " + line);
+                out.println(LocalTime.now().format(TIME) + " RECV from [" + peer + "] " + line);
             }
         };
     }

@@ -15,7 +15,7 @@ public final class Values {
     /** Last field of {@code MATCH_FOUND}: how the game was started. Only RANKED changes ratings. */
     public enum GameMode { RANKED, RANDOM, INVITE }
 
-    /** {@code colour} in MATCH_FOUND and {@code turn} in MOVED. */
+    /** {@code colour} in MATCH_FOUND. */
     public enum Colour {
         WHITE, BLACK;
 
@@ -83,8 +83,20 @@ public final class Values {
     /** {@code ADD_FRIEND_FAIL|reason}. */
     public enum AddFriendFail { USER_NOT_FOUND, SELF_TARGET, ALREADY_FRIEND }
 
-    /** {@code INVITE_FAIL|reason}, in the order the server checks them (D1). */
-    public enum InviteFail { USER_NOT_FOUND, SELF_TARGET, OFFLINE, INVITE_PENDING, BUSY }
+    /**
+     * {@code INVITE_FAIL|reason}, in the order the server checks them (D1). NOT_FRIEND = the inviter has not added
+     * the invitee (B2); INVITE_PENDING = the inviter already has an invitation out; BUSY = the invitee is SEARCHING or
+     * PLAYING (a player who already has invitations can still receive more).
+     */
+    public enum InviteFail { USER_NOT_FOUND, SELF_TARGET, NOT_FRIEND, OFFLINE, INVITE_PENDING, BUSY }
+
+    /**
+     * {@code INVITE_EXPIRED|otherId|reason} (D4): why an invitation ended without a game between its two players.
+     * TIMEOUT = 30 s without an answer (both get it); ACCEPTED_OTHER = the other player started another game
+     * (accepted another invitation); CANCELLED = the inviter sent CANCEL_INVITE; SEARCHING = the other player sent
+     * FIND_MATCH; LEFT = the other player logged out or lost the connection.
+     */
+    public enum InviteExpired { TIMEOUT, ACCEPTED_OTHER, CANCELLED, SEARCHING, LEFT }
 
     /** {@code MOVE_REJECTED|room|reason}. */
     public enum MoveRejected { NOT_YOUR_TURN, ILLEGAL_MOVE }

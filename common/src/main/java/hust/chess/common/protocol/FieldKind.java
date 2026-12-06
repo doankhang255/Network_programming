@@ -49,6 +49,7 @@ public enum FieldKind {
     LOGIN_FAIL("a LOGIN_FAIL reason", oneOf(Values.LoginFail.class)),
     ADD_FRIEND_FAIL("an ADD_FRIEND_FAIL reason", oneOf(Values.AddFriendFail.class)),
     INVITE_FAIL("an INVITE_FAIL reason", oneOf(Values.InviteFail.class)),
+    INVITE_EXPIRED("an INVITE_EXPIRED reason", oneOf(Values.InviteExpired.class)),
     MOVE_REJECTED("a MOVE_REJECTED reason", oneOf(Values.MoveRejected.class)),
     ERROR_CODE("BAD_FORMAT or INVALID_STATE", oneOf(ErrorCode.class)),
 

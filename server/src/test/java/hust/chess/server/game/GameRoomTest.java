@@ -224,7 +224,7 @@ class GameRoomTest {
     void movesLikeTheExampleSession() {
         startGame("RANDOM");
         world.send(alice, "MOVE|" + ROOM + "|e2e4");
-        String moved = "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|BLACK|600000|600000";
+        String moved = "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|600000|600000";
         assertEquals(List.of(moved), alice.lines());
         assertEquals(List.of(moved), bob.lines());
 
@@ -236,7 +236,7 @@ class GameRoomTest {
         assertEquals("MOVE_REJECTED|1001-1002|ILLEGAL_MOVE", bob.last());
         world.clock.advance(java.time.Duration.ofMillis(4_321)); // black thinks 4.321 s
         world.send(bob, "MOVE|" + ROOM + "|e7e5");
-        assertEquals("MOVED|1001-1002|e7e5|rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2|WHITE|600000|595679",
+        assertEquals("MOVED|1001-1002|e7e5|rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2|600000|595679",
                 alice.last(), "black's time is taken off black's clock");
         assertEquals(SessionState.PLAYING, world.state(alice));
     }
@@ -293,7 +293,7 @@ class GameRoomTest {
         TestWorld.clearAll(alice, bob);
         world.send(alice, "MOVE|" + ROOM + "|e2e4");
         assertEquals(List.of(
-                "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|BLACK|600000|600000",
+                "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|600000|600000",
                 "DRAW_DECLINED|1001-1002"), bob.lines());
         assertEquals(1, alice.lines().size());
         world.send(alice, "ACCEPT_DRAW|" + ROOM);
@@ -330,7 +330,7 @@ class GameRoomTest {
         startGame("RANDOM");
         world.clock.advanceSeconds(10);
         play(alice, "e2e4");
-        assertEquals(List.of("MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|BLACK|600000|600000"),
+        assertEquals(List.of("MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|600000|600000"),
                 alice.lines());
         world.clock.advanceSeconds(7);
         assertEquals(593_000, world.session(alice).room().millisLeft(hust.chess.common.protocol.Values.Colour.BLACK));
@@ -428,7 +428,7 @@ class GameRoomTest {
         assertEquals("MATCH_FOUND|1001-1002|WHITE|bob|1450|RANDOM|20", alice.lastOf("MATCH_FOUND"));
         world.clock.advanceSeconds(10);
         play(alice, "e2e4");
-        assertEquals("MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|BLACK|20000|20000",
+        assertEquals("MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|20000|20000",
                 bob.last());
         world.clock.advanceSeconds(20);
         assertEquals("GAME_OVER|1001-1002|WHITE_WIN|TIMEOUT|0", bob.lastOf("GAME_OVER"));

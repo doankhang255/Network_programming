@@ -32,6 +32,8 @@ final class BoardView extends JComponent {
     private Colour bottom = Colour.WHITE;
     private Colour myColour;
     private boolean interactive;
+    /** A move was sent and the server has not answered yet (MOVED / MOVE_REJECTED): no second move. */
+    private boolean waiting;
     private int[] selected;
     private List<int[]> targets = new ArrayList<>();
     private int[] lastFrom;
@@ -66,6 +68,15 @@ final class BoardView extends JComponent {
     void setInteractive(boolean interactive) {
         this.interactive = interactive;
         if (!interactive) {
+            clearSelection();
+        }
+        repaint();
+    }
+
+    /** Locks the board between sending MOVE and the server's answer (client-side check: one move at a time). */
+    void setWaiting(boolean waiting) {
+        this.waiting = waiting;
+        if (waiting) {
             clearSelection();
         }
         repaint();
@@ -110,7 +121,7 @@ final class BoardView extends JComponent {
     }
 
     private void clicked(int x, int y) {
-        if (!interactive || myColour == null || board.sideToMove() != myColour) {
+        if (!interactive || waiting || myColour == null || board.sideToMove() != myColour) {
             return;
         }
         int c = cell();

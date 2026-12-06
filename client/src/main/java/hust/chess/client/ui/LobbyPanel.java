@@ -98,9 +98,13 @@ final class LobbyPanel extends JPanel {
         friendId.addActionListener(e -> addById());
         random.addActionListener(e -> app.findMatch(MatchMode.RANDOM));
         ranked.addActionListener(e -> app.findMatch(MatchMode.RANKED));
-        cancel.addActionListener(e -> {
+        cancel.addActionListener(e -> { // C3 while searching, D5 while my invitation is waiting
             cancel.setEnabled(false);
-            app.cancelMatch();
+            if (searching != null) {
+                app.cancelMatch();
+            } else if (pendingInviteTo != null) {
+                app.cancelInvite(pendingInviteTo);
+            }
         });
         waitTimer = new Timer(250, e -> updateWait());
         updateButtons();
@@ -292,7 +296,7 @@ final class LobbyPanel extends JPanel {
     void inviteSent(String id) {
         pendingInviteTo = id;
         startWaiting("Đã mời " + nameOf(id), "Đang chờ trả lời (tối đa " + Protocol.INVITE_TIMEOUT_SECONDS + " giây)",
-                false);
+                true);
     }
 
     void inviteEnded(String text) {
@@ -354,7 +358,10 @@ final class LobbyPanel extends JPanel {
     private void updateButtons() {
         boolean free = searching == null && pendingInviteTo == null;
         OnlinePlayer p = selected();
-        invite.setEnabled(free && p != null && p.status() == PlayerStatus.IDLE);
+        // client-side checks before INVITE (the server checks them again): a friend (NOT_FRIEND), IDLE (BUSY),
+        // and no invitation of mine already waiting (INVITE_PENDING)
+        invite.setEnabled(free && p != null && p.status() == PlayerStatus.IDLE && p.friend());
+        invite.setToolTipText(p != null && !p.friend() ? "Chỉ mời được người bạn đã thêm làm bạn" : null);
         addFriend.setEnabled(p != null && !p.friend());
         addFriendById.setEnabled(searching == null);
         friendId.setEnabled(searching == null);

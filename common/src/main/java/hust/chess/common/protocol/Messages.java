@@ -7,6 +7,7 @@ import hust.chess.common.protocol.Values.Colour;
 import hust.chess.common.protocol.Values.EndReason;
 import hust.chess.common.protocol.Values.GameMode;
 import hust.chess.common.protocol.Values.GameResult;
+import hust.chess.common.protocol.Values.InviteExpired;
 import hust.chess.common.protocol.Values.InviteFail;
 import hust.chess.common.protocol.Values.LoginFail;
 import hust.chess.common.protocol.Values.MatchMode;
@@ -69,6 +70,11 @@ public final class Messages {
     /** D3 */
     public static Message declineInvite(String inviterId) {
         return Message.of(DECLINE_INVITE, inviterId);
+    }
+
+    /** D5 {@code CANCEL_INVITE|inviteeId}. */
+    public static Message cancelInvite(String inviteeId) {
+        return Message.of(CANCEL_INVITE, inviteeId);
     }
 
     /** E1 */
@@ -183,14 +189,18 @@ public final class Messages {
         return Message.of(INVITE_DECLINED, Protocol.normalizeId(inviteeId));
     }
 
-    /** D4, one copy per player, with the id of the other player of the invitation. */
-    public static Message inviteExpired(String otherId) {
-        return Message.of(INVITE_EXPIRED, Protocol.normalizeId(otherId));
+    /** D4, with the id of the other player of the invitation and why it ended. */
+    public static Message inviteExpired(String otherId, InviteExpired reason) {
+        return Message.of(INVITE_EXPIRED, Protocol.normalizeId(otherId), reason);
     }
 
-    /** F1 to both players: the board after the move, side to move, milliseconds left for white and black. */
-    public static Message moved(String room, String uci, String fen, Colour turn, long whiteMs, long blackMs) {
-        return Message.of(MOVED, room, uci, fen, turn, whiteMs, blackMs);
+    public static Message cancelInviteOk(String inviteeId) {
+        return Message.of(CANCEL_INVITE_OK, Protocol.normalizeId(inviteeId));
+    }
+
+    /** F1 to both players: the move, the board after it (FEN), milliseconds left for white and black. */
+    public static Message moved(String room, String uci, String fen, long whiteMs, long blackMs) {
+        return Message.of(MOVED, room, uci, fen, whiteMs, blackMs);
     }
 
     public static Message moveRejected(String room, MoveRejected reason) {
