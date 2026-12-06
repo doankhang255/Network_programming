@@ -24,30 +24,58 @@ public final class Values {
         }
     }
 
-    /** {@code status} of a friend in ONLINE_LIST. */
+    /** {@code status} of a player in ONLINE_LIST. */
     public enum PlayerStatus { IDLE, SEARCHING, PLAYING }
 
-    /** {@code result} in GAME_OVER. */
-    public enum GameResult { WHITE_WIN, BLACK_WIN, DRAW }
+    /** {@code friend} of a player in ONLINE_LIST: Y = the receiver added this player (B2). */
+    public enum FriendFlag { Y, N }
 
-    /** {@code reason} in GAME_OVER. The first three go with a win, the last three with a draw. */
+    /** {@code result} in GAME_OVER. ABORTED = the game was cancelled (white made no first move). */
+    public enum GameResult {
+        WHITE_WIN(EndReason.Kind.WIN), BLACK_WIN(EndReason.Kind.WIN), DRAW(EndReason.Kind.DRAW),
+        ABORTED(EndReason.Kind.ABORT);
+
+        private final EndReason.Kind kind;
+
+        GameResult(EndReason.Kind kind) {
+            this.kind = kind;
+        }
+
+        /** Which reasons go with this result. */
+        public EndReason.Kind kind() {
+            return kind;
+        }
+    }
+
+    /**
+     * {@code reason} in GAME_OVER. CHECKMATE, RESIGN, DISCONNECT, TIMEOUT go with a win;
+     * STALEMATE, AGREED, DRAW_RULE with a draw; NO_FIRST_MOVE with ABORTED.
+     */
     public enum EndReason {
-        CHECKMATE(false), RESIGN(false), DISCONNECT(false),
-        STALEMATE(true), AGREED(true), DRAW_RULE(true);
+        CHECKMATE(Kind.WIN), RESIGN(Kind.WIN), DISCONNECT(Kind.WIN), TIMEOUT(Kind.WIN),
+        STALEMATE(Kind.DRAW), AGREED(Kind.DRAW), DRAW_RULE(Kind.DRAW),
+        NO_FIRST_MOVE(Kind.ABORT);
 
-        private final boolean draw;
+        /** How a game can end: someone wins, a draw, or the game is cancelled. */
+        public enum Kind { WIN, DRAW, ABORT }
 
-        EndReason(boolean draw) {
-            this.draw = draw;
+        private final Kind kind;
+
+        EndReason(Kind kind) {
+            this.kind = kind;
+        }
+
+        public Kind kind() {
+            return kind;
         }
 
         public boolean isDraw() {
-            return draw;
+            return kind == Kind.DRAW;
         }
     }
 
     /** {@code REGISTER_FAIL|reason}. */
-    public enum RegisterFail { USERNAME_TAKEN, ID_TAKEN, INVALID_USERNAME, INVALID_PASSWORD, INVALID_ID }
+    public enum RegisterFail { USERNAME_TAKEN, INVALID_USERNAME, INVALID_PASSWORD }
 
     /** {@code LOGIN_FAIL|reason}. */
     public enum LoginFail { WRONG_CREDENTIALS, ALREADY_ONLINE }
@@ -55,8 +83,8 @@ public final class Values {
     /** {@code ADD_FRIEND_FAIL|reason}. */
     public enum AddFriendFail { USER_NOT_FOUND, SELF_TARGET, ALREADY_FRIEND }
 
-    /** {@code INVITE_FAIL|reason}. */
-    public enum InviteFail { USER_NOT_FOUND, SELF_TARGET, NOT_FRIEND, OFFLINE, BUSY, INVITE_PENDING }
+    /** {@code INVITE_FAIL|reason}, in the order the server checks them (D1). */
+    public enum InviteFail { USER_NOT_FOUND, SELF_TARGET, OFFLINE, INVITE_PENDING, BUSY }
 
     /** {@code MOVE_REJECTED|room|reason}. */
     public enum MoveRejected { NOT_YOUR_TURN, ILLEGAL_MOVE }

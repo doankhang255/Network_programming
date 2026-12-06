@@ -2,6 +2,7 @@ package hust.chess.server;
 
 import hust.chess.common.protocol.MessageCodec;
 import hust.chess.common.protocol.ProtocolException;
+import hust.chess.server.auth.IdGenerator;
 import hust.chess.server.auth.InMemoryUserStore;
 import hust.chess.server.dispatch.MessageDispatcher;
 import hust.chess.server.friend.InMemoryFriendStore;
@@ -17,7 +18,8 @@ import hust.chess.server.session.SessionState;
  */
 public final class TestWorld {
 
-    public final InMemoryUserStore users = new InMemoryUserStore();
+    /** New accounts get the ids 3001, 3002, ... (then random ones), so tests can expect them. */
+    public final InMemoryUserStore users;
     public final InMemoryFriendStore friends = new InMemoryFriendStore();
     public final FakeScheduler clock = new FakeScheduler();
     public final Lobby lobby;
@@ -28,6 +30,16 @@ public final class TestWorld {
     }
 
     public TestWorld(LobbyConfig config, boolean firstPlaysWhite) {
+        this(new InMemoryUserStore(IdGenerator.of("3001", "3002", "3003", "3004", "3005", "3006")), config, firstPlaysWhite);
+    }
+
+    /** A world with these accounts (e.g. the test accounts of the demo guide). */
+    public TestWorld(InMemoryUserStore users) {
+        this(users, LobbyConfig.standard(), true);
+    }
+
+    public TestWorld(InMemoryUserStore users, LobbyConfig config, boolean firstPlaysWhite) {
+        this.users = users;
         lobby = new Lobby(users, friends, config, clock, Runnable::run, () -> firstPlaysWhite);
         lobby.onTaskFailure(e -> {
             throw e; // a hidden bug (e.g. a malformed message) must fail the test

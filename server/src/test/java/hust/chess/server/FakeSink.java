@@ -43,6 +43,25 @@ public final class FakeSink implements MessageSink {
         return lines.get(lines.size() - 1);
     }
 
+    /** The last line of this type, e.g. {@code lastOf("MATCH_FOUND")}. */
+    public String lastOf(String type) {
+        List<String> found = linesOf(type);
+        if (found.isEmpty()) {
+            throw new AssertionError("no " + type + " in " + lines);
+        }
+        return found.get(found.size() - 1);
+    }
+
+    /** The lines of one type, in order. */
+    public List<String> linesOf(String type) {
+        return lines.stream().filter(l -> l.equals(type) || l.startsWith(type + "|")).toList();
+    }
+
+    /** Every line except ONLINE_LIST (which is now sent to everybody on every change). */
+    public List<String> withoutOnlineLists() {
+        return lines.stream().filter(l -> !l.startsWith("ONLINE_LIST|")).toList();
+    }
+
     public List<Message> ofType(MessageType type) {
         return sent.stream().filter(m -> m.type() == type).toList();
     }

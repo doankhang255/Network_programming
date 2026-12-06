@@ -27,34 +27,43 @@ class MessageDispatcherTest {
 
     @Test
     void registerThenLoginLikeThePdfSession() {
-        world.send(client, "REGISTER|eve|secret5|1002");
-        assertEquals("REGISTER_FAIL|ID_TAKEN", client.last());
-        world.send(client, "REGISTER|eve|secret5|3001");
-        assertEquals("REGISTER_OK", client.last());
+        world.send(client, "REGISTER|eve|secret5");
+        assertEquals("REGISTER_OK|3001", client.last(), "the server generates the id");
         assertEquals(SessionState.CONNECTED, world.state(client), "must still LOGIN after REGISTER");
 
         world.send(client, "LOGIN|eve|secret5");
-        assertEquals(List.of("REGISTER_FAIL|ID_TAKEN", "REGISTER_OK", "LOGIN_OK|1200|3001", "ONLINE_LIST|1|0"), client.lines());
+        assertEquals(List.of("REGISTER_OK|3001", "LOGIN_OK|1200|3001", "ONLINE_LIST|0"), client.lines());
         assertEquals(SessionState.IDLE, world.state(client));
         assertEquals("3001/eve", client.identity());
     }
 
     @Test
-    void registerChecksEveryRule() {
-        world.send(client, "REGISTER|al|pass1|1001");
+    void registerChecksEveryRule() { // test guide A2-A5b
+        world.send(client, "REGISTER|al|secret1");
         assertEquals("REGISTER_FAIL|INVALID_USERNAME", client.last());
-        world.send(client, "REGISTER|eve|abc|3001");
+        world.send(client, "REGISTER|" + "x".repeat(17) + "|secret1");
+        assertEquals("REGISTER_FAIL|INVALID_USERNAME", client.last());
+        world.send(client, "REGISTER|e-ve|secret1");
+        assertEquals("REGISTER_FAIL|INVALID_USERNAME", client.last());
+        world.send(client, "REGISTER|eve|abc");
         assertEquals("REGISTER_FAIL|INVALID_PASSWORD", client.last());
-        world.send(client, "REGISTER|eve|ab:cd|3001");
+        world.send(client, "REGISTER|eve|" + "x".repeat(33));
         assertEquals("REGISTER_FAIL|INVALID_PASSWORD", client.last());
-        world.send(client, "REGISTER|eve|" + "x".repeat(33) + "|3001");
-        assertEquals("REGISTER_FAIL|INVALID_PASSWORD", client.last());
-        world.send(client, "REGISTER|eve|secret5|30_1");
-        assertEquals("REGISTER_FAIL|INVALID_ID", client.last());
-        world.send(client, "REGISTER|bob|secret5|3001");
+        world.send(client, "REGISTER|alice|secret1|1009");
+        assertEquals("ERROR|BAD_FORMAT|REGISTER", client.last(), "no id field any more");
+        world.send(client, "REGISTER|bob|secret5");
         assertEquals("REGISTER_FAIL|USERNAME_TAKEN", client.last());
-        world.send(client, "REGISTER|eve|secret5|k7x2");
-        assertEquals("REGISTER_FAIL|ID_TAKEN", client.last(), "ids are not case-sensitive");
+        world.send(client, "REGISTER|BOB|secret5");
+        assertEquals("REGISTER_FAIL|USERNAME_TAKEN", client.last(), "usernames are not case-sensitive");
+        world.send(client, "REGISTER|eve|ab:cd");
+        assertEquals("REGISTER_OK|3001", client.last(), "':' is allowed in a password, only '|' is not");
+    }
+
+    @Test
+    void loginIgnoresTheCaseOfTheUsername() {
+        world.send(client, "LOGIN|ALICE|secret1");
+        assertEquals("LOGIN_OK|1200|1001", client.lines().get(0));
+        assertEquals("1001/alice", client.identity(), "the name keeps the case typed at REGISTER");
     }
 
     @Test
@@ -108,6 +117,8 @@ class MessageDispatcherTest {
     @Test
     void badLinesGetBadFormatWithTheirTypeBeforeAnyStateCheck() {
         world.send(client, "REGISTER|alice");
+        assertEquals("ERROR|BAD_FORMAT|REGISTER", client.last());
+        world.send(client, "REGISTER|alice|secret1|1009");
         assertEquals("ERROR|BAD_FORMAT|REGISTER", client.last());
         world.send(client, "HELLO");
         assertEquals("ERROR|BAD_FORMAT|HELLO", client.last());

@@ -7,7 +7,7 @@ import java.util.List;
  *
  * <p>Most messages have a fixed list of fields. A list message ({@code ONLINE_LIST}, {@code LEADERBOARD})
  * has fixed fields, one of which is a count, followed by exactly that many elements of one kind:
- * {@code ONLINE_LIST|total|count|friend|friend|...}.
+ * {@code ONLINE_LIST|count|player|player|...}.
  *
  * @param fields      the fixed fields, in order
  * @param element     kind of each list element, or null if the message has no list

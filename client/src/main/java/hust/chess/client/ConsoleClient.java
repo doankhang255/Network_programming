@@ -9,8 +9,8 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 
 /**
- * Text client for testing the server before the Swing UI exists.
- * Usage: {@code java -jar chess-client.jar [host] [port]}, then type protocol lines,
+ * Text client for testing the server message by message.
+ * Usage: {@code java -jar chess-client.jar --console [host] [port]}, then type protocol lines,
  * e.g. {@code LOGIN|khang|123456}. Type {@code quit} to exit.
  *
  * <p>Every line sent and received is printed by the shared Connection (SEND / RECV).
@@ -24,6 +24,10 @@ public final class ConsoleClient {
     public static void main(String[] args) throws IOException {
         String host = args.length > 0 ? args[0] : "localhost";
         int port = args.length > 1 ? Integer.parseInt(args[1]) : Protocol.DEFAULT_PORT;
+        run(host, port);
+    }
+
+    public static void run(String host, int port) throws IOException {
 
         ServerConnection connection = ServerConnection.connect(host, port, new ServerConnection.Listener() {
             @Override

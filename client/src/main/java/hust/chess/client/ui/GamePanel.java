@@ -1,0 +1,529 @@
+package hust.chess.client.ui;
+
+import hust.chess.client.game.LocalBoard;
+import hust.chess.client.ui.Widgets.Card;
+import hust.chess.client.ui.Widgets.FlatButton;
+import hust.chess.client.ui.Widgets.Kind;
+import hust.chess.common.protocol.Protocol;
+import hust.chess.common.protocol.Values.Colour;
+import hust.chess.common.protocol.Values.EndReason;
+import hust.chess.common.protocol.Values.GameMode;
+import hust.chess.common.protocol.Values.GameResult;
+import hust.chess.common.protocol.Values.MatchMode;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.GridLayout;
+import java.awt.Insets;
+import java.awt.LayoutManager;
+import javax.swing.BorderFactory;
+import javax.swing.DefaultListModel;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.ListCellRenderer;
+import javax.swing.Timer;
+
+/**
+ * One game (group F), laid out like chess.com: the opponent's bar above the board, yours below, each with its clock;
+ * on the right the moves, draw offers and the result. The clocks count down locally from the
+ * {@code whiteMs}/{@code blackMs} of the last MOVED; the server's clock decides (GAME_OVER TIMEOUT).
+ */
+final class GamePanel extends JPanel {
+
+    private static final String ACTIONS = "actions";
+    private static final String RESULT = "result";
+
+    private final ChessClientApp app;
+    private final LocalBoard board = new LocalBoard();
+    private final BoardView view;
+    private final PlayerBar opponentBar = new PlayerBar();
+    private final PlayerBar myBar = new PlayerBar();
+    private final JLabel modeLabel = Widgets.label(" ", Font.BOLD, 17, Theme.TEXT);
+    private final JLabel roomLabel = Widgets.label(" ", Font.PLAIN, 12, Theme.TEXT_3);
+    private final JLabel status = Widgets.label(" ", Font.PLAIN, 14, Theme.TEXT_2);
+    private final DefaultListModel<String[]> moves = new DefaultListModel<>();
+    private final JList<String[]> moveList = new JList<>(moves);
+    private final FlatButton offerDraw = Widgets.button("½  Đề nghị hòa", Kind.SECONDARY);
+    private final FlatButton resign = Widgets.button("Xin thua", Kind.DANGER);
+    private final Card drawBox = new Card(new BorderLayout(0, 8), new Color(0x4A3F22), Theme.RADIUS);
+    private final JPanel bottom = Widgets.clear(new BorderLayout());
+    private JComponent actionsPanel;
+    private JComponent resultPanel;
+    private final JLabel resultTitle = Widgets.label(" ", Font.BOLD, 24, Theme.TEXT);
+    private final JLabel resultReason = Widgets.label(" ", Font.PLAIN, 14, Theme.TEXT_2);
+    private final JLabel resultRating = Widgets.label(" ", Font.BOLD, 16, Theme.GREEN);
+    private final Timer ticker;
+
+    private String room;
+    private Colour myColour;
+    private GameMode mode;
+    private boolean finished;
+    private int myOffers;
+    private boolean myOfferPending;
+    private boolean opponentOffering;
+    private long whiteMs;
+    private long blackMs;
+    private boolean clockRunning;
+    private long turnStartedNanos;
+    private long matchFoundNanos;
+    private int moveCount;
+
+    GamePanel(ChessClientApp app) {
+        super(new BorderLayout(20, 0));
+        this.app = app;
+        setBackground(Theme.BACKGROUND);
+        setBorder(BorderFactory.createEmptyBorder(16, 20, 18, 20));
+        view = new BoardView(board, uci -> app.move(room, uci));
+
+        JPanel boardColumn = Widgets.clear(new BoardColumnLayout());
+        boardColumn.add(opponentBar);
+        boardColumn.add(view);
+        boardColumn.add(myBar);
+        add(boardColumn, BorderLayout.CENTER);
+        add(sidebar(), BorderLayout.EAST);
+
+        ticker = new Timer(100, e -> updateClocks());
+    }
+
+    private JComponent sidebar() {
+        Card side = new Card(new BorderLayout(0, 12));
+        side.setBorder(BorderFactory.createEmptyBorder(18, 18, 18, 18));
+        side.setPreferredSize(new Dimension(340, 10));
+
+        JPanel header = Widgets.clear(new GridLayout(2, 1, 0, 2));
+        header.add(modeLabel);
+        header.add(roomLabel);
+        side.add(header, BorderLayout.NORTH);
+
+        moveList.setCellRenderer(new MoveRenderer());
+        moveList.setBackground(Theme.SURFACE);
+        moveList.setFocusable(false);
+        JScrollPane scroll = new JScrollPane(moveList);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.getViewport().setBackground(Theme.SURFACE);
+        JPanel movesBox = Widgets.clear(new BorderLayout(0, 6));
+        movesBox.add(Widgets.label("Nước đi", Font.BOLD, 13, Theme.TEXT_3), BorderLayout.NORTH);
+        movesBox.add(scroll, BorderLayout.CENTER);
+        side.add(movesBox, BorderLayout.CENTER);
+
+        JPanel south = Widgets.clear(new BorderLayout(0, 10));
+        south.add(status, BorderLayout.NORTH);
+
+        drawBox.setBorder(BorderFactory.createEmptyBorder(12, 14, 12, 14));
+        drawBox.add(Widgets.label("Đối thủ đề nghị hòa", Font.BOLD, 15, Theme.GOLD), BorderLayout.NORTH);
+        FlatButton accept = Widgets.button("Đồng ý", Kind.PRIMARY);
+        FlatButton decline = Widgets.button("Từ chối", Kind.SECONDARY);
+        JPanel offerButtons = Widgets.clear(new GridLayout(1, 2, 8, 0));
+        offerButtons.add(decline);
+        offerButtons.add(accept);
+        drawBox.add(offerButtons, BorderLayout.CENTER);
+        drawBox.setVisible(false);
+        south.add(drawBox, BorderLayout.CENTER);
+
+        JPanel actions = Widgets.clear(new GridLayout(1, 2, 8, 0));
+        actions.add(offerDraw);
+        actions.add(resign);
+
+        Card result = new Card(new GridBagLayout(), Theme.SURFACE_2, Theme.RADIUS);
+        result.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridx = 0;
+        c.insets = new Insets(2, 0, 2, 0);
+        result.add(resultTitle, c);
+        result.add(resultReason, c);
+        result.add(resultRating, c);
+        c.fill = GridBagConstraints.HORIZONTAL;
+        c.weightx = 1;
+        c.insets = new Insets(12, 0, 0, 0);
+        JPanel resultButtons = Widgets.clear(new GridLayout(1, 2, 8, 0));
+        FlatButton back = Widgets.button("Về sảnh", Kind.SECONDARY);
+        FlatButton again = Widgets.button("Ván mới", Kind.PRIMARY);
+        resultButtons.add(back);
+        resultButtons.add(again);
+        result.add(resultButtons, c);
+
+        actionsPanel = actions;
+        resultPanel = result;
+        showBottom(ACTIONS);
+        south.add(bottom, BorderLayout.SOUTH);
+        side.add(south, BorderLayout.SOUTH);
+
+        offerDraw.addActionListener(e -> {
+            myOffers++;
+            myOfferPending = true;
+            info("Đã đề nghị hòa, chờ đối thủ trả lời.", false);
+            updateButtons();
+            app.offerDraw(room);
+        });
+        accept.addActionListener(e -> {
+            opponentOffering = false;
+            drawBox.setVisible(false);
+            app.acceptDraw(room);
+        });
+        decline.addActionListener(e -> {
+            opponentOffering = false;
+            drawBox.setVisible(false);
+            updateButtons();
+            app.declineDraw(room);
+        });
+        resign.addActionListener(e -> {
+            if (Dialogs.confirm(this, "Xin thua?", "Ván sẽ kết thúc và đối thủ thắng.", "Xin thua", "Chơi tiếp", true)
+                    && !finished) {
+                app.resign(room);
+            }
+        });
+        back.addActionListener(e -> app.backToLobby());
+        again.addActionListener(e -> {
+            app.backToLobby();
+            app.findMatch(mode == GameMode.RANKED ? MatchMode.RANKED : MatchMode.RANDOM);
+        });
+        return side;
+    }
+
+    /** The action buttons during the game, the result card after it (only one is in the layout, at its own height). */
+    private void showBottom(String which) {
+        bottom.removeAll();
+        bottom.add(which.equals(RESULT) ? resultPanel : actionsPanel, BorderLayout.CENTER);
+        bottom.revalidate();
+        bottom.repaint();
+    }
+
+    String room() {
+        return room;
+    }
+
+    boolean isPlaying() {
+        return room != null && !finished;
+    }
+
+    /** C2 MATCH_FOUND: a new game from the starting position. */
+    void start(String newRoom, Colour colour, String opponentName, int opponentRating, GameMode newMode,
+               int clockSeconds, String myName, int myRating) {
+        room = newRoom;
+        myColour = colour;
+        mode = newMode;
+        finished = false;
+        myOffers = 0;
+        myOfferPending = false;
+        opponentOffering = false;
+        moveCount = 0;
+        whiteMs = clockSeconds * 1000L;
+        blackMs = clockSeconds * 1000L;
+        clockRunning = false;
+        matchFoundNanos = System.nanoTime();
+        board.load(LocalBoard.START_FEN);
+        moves.clear();
+        view.setPlayer(colour);
+        view.setLastMove(null);
+        view.setInteractive(true);
+        drawBox.setVisible(false);
+        showBottom(ACTIONS);
+        opponentBar.setPlayer(opponentName, opponentRating, colour.opposite());
+        myBar.setPlayer(myName, myRating, colour);
+        String clock = clockSeconds % 60 == 0 ? clockSeconds / 60 + " phút" : clockSeconds + " giây";
+        modeLabel.setText(Texts.mode(newMode) + " · " + clock);
+        roomLabel.setText("Phòng " + newRoom);
+        ticker.start();
+        updateClocks();
+        updateButtons();
+    }
+
+    /** F1 MOVED: new board, times, side to move. */
+    void moved(String uci, String fen, Colour turn, long newWhiteMs, long newBlackMs) {
+        board.load(fen);
+        whiteMs = newWhiteMs;
+        blackMs = newBlackMs;
+        clockRunning = true;
+        turnStartedNanos = System.nanoTime();
+        moveCount++;
+        if (moveCount % 2 == 1) {
+            moves.addElement(new String[] {String.valueOf((moveCount + 1) / 2), uci, ""});
+        } else {
+            String[] last = moves.get(moves.size() - 1);
+            moves.set(moves.size() - 1, new String[] {last[0], last[1], uci});
+        }
+        moveList.ensureIndexIsVisible(moves.size() - 1);
+        view.setLastMove(uci);
+        if (board.checkedKing() != null) {
+            info(turn == myColour ? "Bạn đang bị chiếu!" : "Chiếu!", turn == myColour);
+        } else {
+            info(turn == myColour ? "Đến lượt bạn." : "Chờ đối thủ đi…", false);
+        }
+        updateClocks();
+        updateButtons();
+    }
+
+    void moveRejected(String reason) {
+        info(Texts.moveRejected(reason), true);
+        view.clearSelection();
+    }
+
+    /** F3: the opponent offers a draw. */
+    void drawOffered() {
+        opponentOffering = true;
+        drawBox.setVisible(true);
+        updateButtons();
+        revalidate();
+    }
+
+    /** F5: my offer was declined (by the button, or because the opponent moved). */
+    void drawDeclined() {
+        myOfferPending = false;
+        info("Đối thủ không đồng ý hòa.", false);
+        updateButtons();
+    }
+
+    /** An ERROR answer to one of my draw messages: the offer is gone or not allowed (an ERROR is not counted). */
+    void drawError(boolean wasMyOffer) {
+        if (wasMyOffer && myOfferPending) {
+            myOffers--;
+        }
+        myOfferPending = false;
+        opponentOffering = false;
+        drawBox.setVisible(false);
+        updateButtons();
+    }
+
+    /** F2 GAME_OVER: the result replaces the buttons, and a dialog tells it once. */
+    void gameOver(GameResult result, EndReason reason, int ratingChange) {
+        finished = true;
+        clockRunning = false;
+        ticker.stop();
+        if (reason == EndReason.TIMEOUT) {
+            if (board.sideToMove() == Colour.WHITE) {
+                whiteMs = 0;
+            } else {
+                blackMs = 0;
+            }
+        }
+        updateClocks();
+        view.setInteractive(false);
+        drawBox.setVisible(false);
+        String title = Texts.result(result, myColour);
+        String why = "Lý do: " + Texts.reason(reason);
+        resultTitle.setText(title);
+        resultTitle.setForeground(title.startsWith("Bạn thắng") ? Theme.GREEN : title.startsWith("Bạn thua")
+                ? new Color(0xFF6B6B) : Theme.TEXT);
+        resultReason.setText(why);
+        if (mode == GameMode.RANKED && result != GameResult.ABORTED) {
+            resultRating.setText("Rating " + (ratingChange > 0 ? "+" : "") + ratingChange);
+            resultRating.setForeground(ratingChange > 0 ? Theme.GREEN : ratingChange < 0 ? new Color(0xFF6B6B) : Theme.TEXT_2);
+        } else {
+            resultRating.setText("Không tính Elo");
+            resultRating.setForeground(Theme.TEXT_3);
+        }
+        showBottom(RESULT);
+        info(" ", false);
+        updateButtons();
+        app.toast(title + " · " + Texts.reason(reason), title.startsWith("Bạn thắng")
+                ? Widgets.Toast.Type.SUCCESS : Widgets.Toast.Type.INFO);
+    }
+
+    void leave() {
+        room = null;
+        finished = true;
+        ticker.stop();
+        view.setInteractive(false);
+    }
+
+    private void updateButtons() {
+        boolean playing = isPlaying();
+        offerDraw.setEnabled(playing && !myOfferPending && !opponentOffering
+                && myOffers < Protocol.MAX_DRAW_OFFERS_PER_GAME);
+        offerDraw.setToolTipText("Mỗi ván tối đa " + Protocol.MAX_DRAW_OFFERS_PER_GAME + " lần, còn "
+                + (Protocol.MAX_DRAW_OFFERS_PER_GAME - myOffers));
+        resign.setEnabled(playing);
+    }
+
+    private void updateClocks() {
+        if (myColour == null) {
+            return;
+        }
+        long white = whiteMs;
+        long black = blackMs;
+        Colour turn = board.sideToMove();
+        if (clockRunning && !finished) {
+            long used = (System.nanoTime() - turnStartedNanos) / 1_000_000;
+            if (turn == Colour.WHITE) {
+                white -= used;
+            } else {
+                black -= used;
+            }
+        }
+        boolean running = clockRunning && !finished;
+        myBar.setClock(myColour == Colour.WHITE ? white : black, running && turn == myColour);
+        opponentBar.setClock(myColour == Colour.WHITE ? black : white, running && turn != myColour);
+        if (!clockRunning && !finished && moveCount == 0) {
+            long left = Protocol.FIRST_MOVE_SECONDS - (System.nanoTime() - matchFoundNanos) / 1_000_000_000L;
+            if (left >= 0) {
+                info(myColour == Colour.WHITE
+                        ? "Bạn cầm trắng: hãy đi nước đầu trong " + left + " giây, nếu không ván bị hủy."
+                        : "Bạn cầm đen. Trắng còn " + left + " giây để đi nước đầu.", false);
+            }
+        }
+    }
+
+    void info(String text, boolean error) {
+        status.setForeground(error ? new Color(0xFF6B6B) : Theme.TEXT_2);
+        status.setText("<html><div style='width:290px'>" + text + "</div></html>");
+    }
+
+    // ------------------------------------------------------------------ parts
+
+    /** Lays out [opponent bar, board, my bar] so the bars are exactly as wide as the square board. */
+    private static final class BoardColumnLayout implements LayoutManager {
+        private static final int BAR = 52;
+        private static final int GAP = 10;
+
+        @Override
+        public void layoutContainer(Container parent) {
+            Insets in = parent.getInsets();
+            int w = parent.getWidth() - in.left - in.right;
+            int h = parent.getHeight() - in.top - in.bottom;
+            int size = Math.max(200, Math.min(w, h - 2 * (BAR + GAP)));
+            size -= size % 8;
+            int x = in.left + (w - size) / 2;
+            int y = in.top + (h - size - 2 * (BAR + GAP)) / 2;
+            parent.getComponent(0).setBounds(x, y, size, BAR);
+            parent.getComponent(1).setBounds(x, y + BAR + GAP, size, size);
+            parent.getComponent(2).setBounds(x, y + BAR + GAP + size + GAP, size, BAR);
+        }
+
+        @Override
+        public Dimension preferredLayoutSize(Container parent) {
+            return new Dimension(600, 600 + 2 * (BAR + GAP));
+        }
+
+        @Override
+        public Dimension minimumLayoutSize(Container parent) {
+            return new Dimension(320, 320 + 2 * (BAR + GAP));
+        }
+
+        @Override
+        public void addLayoutComponent(String name, Component comp) {
+        }
+
+        @Override
+        public void removeLayoutComponent(Component comp) {
+        }
+    }
+
+    /** Avatar, name, rating and colour on the left; the clock on the right (white when it is running). */
+    private static final class PlayerBar extends JPanel {
+        private final Widgets.Avatar avatar = new Widgets.Avatar(40);
+        private final JLabel name = Widgets.label(" ", Font.BOLD, 16, Theme.TEXT);
+        private final JLabel detail = Widgets.label(" ", Font.PLAIN, 13, Theme.TEXT_3);
+        private final Clock clock = new Clock();
+
+        PlayerBar() {
+            super(new BorderLayout(12, 0));
+            setOpaque(false);
+            JPanel who = Widgets.clear(new FlowLayout(FlowLayout.LEFT, 10, 0));
+            JPanel text = Widgets.clear(new GridLayout(2, 1, 0, 0));
+            text.add(name);
+            text.add(detail);
+            who.add(avatar);
+            who.add(text);
+            add(who, BorderLayout.CENTER);
+            add(clock, BorderLayout.EAST);
+        }
+
+        void setPlayer(String playerName, int rating, Colour colour) {
+            avatar.setPlayerName(playerName);
+            name.setText(playerName);
+            detail.setText(rating + "  ·  " + Texts.colour(colour));
+        }
+
+        void setClock(long millis, boolean running) {
+            clock.set(millis, running);
+        }
+    }
+
+    /** Clock box: dark when waiting, white when running, red under 20 seconds. */
+    private static final class Clock extends JComponent {
+        private long millis;
+        private boolean running;
+
+        Clock() {
+            setPreferredSize(new Dimension(138, 48));
+        }
+
+        void set(long newMillis, boolean newRunning) {
+            if (newMillis != millis || newRunning != running) {
+                millis = newMillis;
+                running = newRunning;
+                repaint();
+            }
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = Widgets.smooth(g);
+            boolean low = running && millis < 20_000;
+            g2.setColor(low ? Theme.CLOCK_LOW_BG : running ? Theme.CLOCK_ACTIVE_BG : Theme.CLOCK_IDLE_BG);
+            g2.fillRoundRect(0, 2, getWidth(), getHeight() - 4, 8, 8);
+            String text = Texts.clock(millis);
+            g2.setFont(Theme.mono(Font.BOLD, 26));
+            FontMetrics fm = g2.getFontMetrics();
+            g2.setColor(low ? Color.WHITE : running ? Theme.CLOCK_ACTIVE_TEXT : Theme.CLOCK_IDLE_TEXT);
+            g2.drawString(text, getWidth() - fm.stringWidth(text) - 14, (getHeight() - fm.getHeight()) / 2 + fm.getAscent());
+            if (running) {
+                g2.setColor(low ? Color.WHITE : Theme.GREEN_DARK);
+                g2.fillOval(12, getHeight() / 2 - 4, 8, 8);
+            }
+            g2.dispose();
+        }
+    }
+
+    /** One line of the move list: number, white's move, black's move; every other line slightly lighter. */
+    private static final class MoveRenderer extends JComponent implements ListCellRenderer<String[]> {
+        private String[] row;
+        private int index;
+        private boolean lastRow;
+
+        MoveRenderer() {
+            setPreferredSize(new Dimension(200, 30));
+        }
+
+        @Override
+        public Component getListCellRendererComponent(JList<? extends String[]> list, String[] value, int i,
+                                                      boolean selected, boolean focus) {
+            row = value;
+            index = i;
+            lastRow = i == list.getModel().getSize() - 1;
+            return this;
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = Widgets.smooth(g);
+            g2.setColor(index % 2 == 0 ? Theme.SURFACE : new Color(0x2B2926));
+            g2.fillRect(0, 0, getWidth(), getHeight());
+            g2.setFont(Theme.font(Font.PLAIN, 14));
+            FontMetrics fm = g2.getFontMetrics();
+            int y = (getHeight() - fm.getHeight()) / 2 + fm.getAscent();
+            g2.setColor(Theme.TEXT_3);
+            g2.drawString(row[0] + ".", 12, y);
+            g2.setFont(Theme.font(Font.BOLD, 14));
+            int col = Math.max(110, getWidth() / 2 - 20);
+            boolean whiteIsLast = lastRow && row[2].isEmpty();
+            g2.setColor(whiteIsLast ? Theme.TEXT : Theme.TEXT_2);
+            g2.drawString(row[1], 52, y);
+            g2.setColor(lastRow && !row[2].isEmpty() ? Theme.TEXT : Theme.TEXT_2);
+            g2.drawString(row[2], 52 + col, y);
+            g2.dispose();
+        }
+    }
+}

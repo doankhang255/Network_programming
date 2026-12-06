@@ -165,7 +165,7 @@ class MessageCodecTest {
     @Test
     void serverMessageSentByClientIsBadFormat() {
         assertError("LOGIN_OK|1200|1001", ErrorCode.BAD_FORMAT, "LOGIN_OK");
-        assertError("ONLINE_LIST|1|0", ErrorCode.BAD_FORMAT, "ONLINE_LIST");
+        assertError("ONLINE_LIST|0", ErrorCode.BAD_FORMAT, "ONLINE_LIST");
     }
 
     @Test
@@ -226,20 +226,27 @@ class MessageCodecTest {
 
     @Test
     void registerAndLoginFieldsAreLeftToTheHandler() throws ProtocolException {
-        assertEquals(List.of("a", "", "x"), MessageCodec.parseRequest("REGISTER|a||x").fields());
+        assertEquals(List.of("a", ""), MessageCodec.parseRequest("REGISTER|a|").fields());
         assertEquals(List.of("", ""), MessageCodec.parseRequest("LOGIN||").fields());
+    }
+
+    @Test
+    void registerHasNoIdAnyMore() { // test guide A4: the player does not choose an id
+        assertError("REGISTER|alice|secret1|1009", ErrorCode.BAD_FORMAT, "REGISTER");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "ONLINE_LIST|12|3|1002:bob:1450:IDLE|K7X2:carol:1500:PLAYING",
-            "ONLINE_LIST|12|1|1002:bob:1450:IDLE|K7X2:carol:1500:PLAYING",
-            "ONLINE_LIST|1|2|1002:bob:1450:IDLE|K7X2:carol:1500:PLAYING",
-            "ONLINE_LIST|12|1|1002:bob:1450:AWAY",
-            "ONLINE_LIST|12|1|1002:bob:IDLE",
-            "ONLINE_LIST|12|1|1002:bob:1450:IDLE:x",
-            "ONLINE_LIST|12",
-            "ONLINE_LIST|x|0"})
+            "ONLINE_LIST|3|1002:bob:1450:IDLE:Y|K7X2:carol:1500:PLAYING:N",
+            "ONLINE_LIST|1|1002:bob:1450:IDLE:Y|K7X2:carol:1500:PLAYING:N",
+            "ONLINE_LIST|1|1002:bob:1450:AWAY:N",
+            "ONLINE_LIST|1|1002:bob:1450:IDLE",
+            "ONLINE_LIST|1|1002:bob:IDLE:N",
+            "ONLINE_LIST|1|1002:bob:1450:IDLE:x",
+            "ONLINE_LIST|1|1002:bob:1450:IDLE:y",
+            "ONLINE_LIST|12|0",
+            "ONLINE_LIST",
+            "ONLINE_LIST|x"})
     void onlineListCountAndElementsAreChecked(String line) {
         assertThrows(ProtocolException.class, () -> MessageCodec.parseServerMessage(line));
     }
@@ -259,19 +266,26 @@ class MessageCodecTest {
             "GAME_OVER|1001-1002|WHITE_WIN|AGREED|0",
             "GAME_OVER|1001-1002|WHITE_WIN|RESIGN|12",
             "GAME_OVER|1001-1002|WHITE_WIN|RESIGN|+0",
-            "GAME_OVER|1001-1002|WIN|RESIGN|0"})
+            "GAME_OVER|1001-1002|WIN|RESIGN|0",
+            "GAME_OVER|1001-1002|ABORTED|RESIGN|0",
+            "GAME_OVER|1001-1002|WHITE_WIN|NO_FIRST_MOVE|0",
+            "GAME_OVER|1001-1002|DRAW|TIMEOUT|0",
+            "GAME_OVER|1001-1002|ABORTED|NO_FIRST_MOVE|+5"})
     void gameOverResultReasonAndSignAreChecked(String line) {
         assertThrows(ProtocolException.class, () -> MessageCodec.parseServerMessage(line));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|b",
-            "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P4/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|BLACK",
-            "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|BLACK",
-            "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR x KQkq - 0 1|BLACK",
-            "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b  - 0 1|BLACK",
-            "MOVED|1001-1002|e2e4|startpos|BLACK"})
+            "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|b|600000|600000",
+            "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P4/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|BLACK|600000|600000",
+            "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|BLACK|600000|600000",
+            "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR x KQkq - 0 1|BLACK|600000|600000",
+            "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b  - 0 1|BLACK|600000|600000",
+            "MOVED|1001-1002|e2e4|startpos|BLACK|600000|600000",
+            "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|BLACK",
+            "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|BLACK|-1|600000",
+            "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|BLACK|600000|1.5"})
     void movedChecksBoardAndTurn(String line) {
         assertThrows(ProtocolException.class, () -> MessageCodec.parseServerMessage(line));
     }

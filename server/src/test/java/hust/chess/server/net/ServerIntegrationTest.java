@@ -102,25 +102,28 @@ class ServerIntegrationTest {
              RawClient minh = new RawClient(server.getPort())) {
             khang.send("LOGIN|khang|123456");
             assertEquals("LOGIN_OK|1500|1001", khang.read());
-            assertEquals("ONLINE_LIST|1|0", khang.read());
+            assertEquals("ONLINE_LIST|0", khang.read());
 
             minh.send("LOGIN|minh|123456\r"); // telnet-style line ending
             assertEquals("LOGIN_OK|1450|1002", minh.read());
-            assertEquals("ONLINE_LIST|2|0", minh.read());
+            assertEquals("ONLINE_LIST|1|1001:khang:1500:IDLE:N", minh.read());
 
-            assertEquals("ONLINE_LIST|2|0", khang.read(), "pushed without asking");
+            assertEquals("ONLINE_LIST|1|1002:minh:1450:IDLE:N", khang.read(), "pushed without asking");
         }
     }
 
     @Test
     void registerThenLogin() throws IOException {
         try (RawClient client = new RawClient(server.getPort())) {
-            client.send("REGISTER|alice|secret1|1002");
-            assertEquals("REGISTER_FAIL|ID_TAKEN", client.read());
             client.send("REGISTER|alice|secret1|1009");
-            assertEquals("REGISTER_OK", client.read());
+            assertEquals("ERROR|BAD_FORMAT|REGISTER", client.read(), "test guide A4: no id field");
+            client.send("REGISTER|KHANG|secret1");
+            assertEquals("REGISTER_FAIL|USERNAME_TAKEN", client.read(), "test guide A5b");
+            client.send("REGISTER|alice|secret1");
+            String ok = client.read();
+            assertTrue(ok.matches("REGISTER_OK\\|[A-Z0-9]{4}"), ok);
             client.send("LOGIN|alice|secret1");
-            assertEquals("LOGIN_OK|1200|1009", client.read());
+            assertEquals("LOGIN_OK|1200|" + ok.substring("REGISTER_OK|".length()), client.read());
         }
     }
 
@@ -152,7 +155,7 @@ class ServerIntegrationTest {
             client.read();
             client.send("MOVE|1001-1002|e2e4");
             assertEquals("ERROR|INVALID_STATE|MOVE", client.read());
-            client.send("REGISTER|x12|secret|X123");
+            client.send("REGISTER|x12|secret");
             assertEquals("ERROR|INVALID_STATE|REGISTER", client.read());
         }
     }
@@ -185,11 +188,11 @@ class ServerIntegrationTest {
             minh.send("LOGIN|minh|123456");
             minh.read();
             minh.read();
-            assertEquals("ONLINE_LIST|2|0", khang.read());
+            assertEquals("ONLINE_LIST|1|1002:minh:1450:IDLE:N", khang.read());
 
             khang.send("LOGOUT");
             khang.assertClosedByServer();
-            assertEquals("ONLINE_LIST|1|0", minh.read());
+            assertEquals("ONLINE_LIST|0", minh.read());
         }
     }
 
@@ -206,7 +209,7 @@ class ServerIntegrationTest {
 
             khang.close();
 
-            assertEquals("ONLINE_LIST|1|0", minh.read());
+            assertEquals("ONLINE_LIST|0", minh.read());
         }
     }
 

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 import hust.chess.common.net.MessageLog;
 import hust.chess.common.protocol.Protocol;
+import hust.chess.server.auth.IdGenerator;
 import hust.chess.server.auth.InMemoryUserStore;
 import hust.chess.server.dispatch.MessageDispatcher;
 import hust.chess.server.friend.InMemoryFriendStore;
@@ -22,8 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * "Ví dụ một phiên đầy đủ" of the full message list, over real sockets, line for line,
- * with the short list's fields for group D.
+ * "Ví dụ một phiên đầy đủ" of the full message list (28/11), over real sockets, line for line.
  */
 class ExampleSessionTest {
 
@@ -72,7 +72,7 @@ class ExampleSessionTest {
 
     @BeforeEach
     void start() throws IOException {
-        InMemoryUserStore users = new InMemoryUserStore();
+        InMemoryUserStore users = new InMemoryUserStore(IdGenerator.of("1001")); // the example's id
         users.add("bob", "secret2", "1002", 1450);
         // the inviter (first player) plays white, as in the example
         lobby = Lobby.start(users, new InMemoryFriendStore(), LobbyConfig.standard(), () -> true);
@@ -92,29 +92,29 @@ class ExampleSessionTest {
             // bob (1002, 1450) logged in before and has no friend
             b.send("LOGIN|bob|secret2");
             b.expect("LOGIN_OK|1450|1002");
-            b.expect("ONLINE_LIST|1|0");
+            b.expect("ONLINE_LIST|0");
 
-            a.send("REGISTER|alice|secret1|1002");
-            a.expect("REGISTER_FAIL|ID_TAKEN");
-            a.send("REGISTER|alice|secret1|1001");
-            a.expect("REGISTER_OK");
+            a.send("REGISTER|alice|secret1");
+            a.expect("REGISTER_OK|1001");
             a.send("LOGIN|alice|secret1");
             a.expect("LOGIN_OK|1200|1001");
-            a.expect("ONLINE_LIST|2|0");
-            b.expect("ONLINE_LIST|2|0");
+            a.expect("ONLINE_LIST|1|1002:bob:1450:IDLE:N");
+            b.expect("ONLINE_LIST|1|1001:alice:1200:IDLE:N");
             a.send("ADD_FRIEND|1002");
             a.expect("ADD_FRIEND_OK|1002|bob");
-            a.expect("ONLINE_LIST|2|1|1002:bob:1450:IDLE");
+            a.expect("ONLINE_LIST|1|1002:bob:1450:IDLE:Y");
             a.send("INVITE|1002");
             a.expect("INVITE_OK|1002");
             b.expect("INVITED|1001|alice");
             b.send("ACCEPT_INVITE|1001");
-            a.expect("MATCH_FOUND|1001-1002|WHITE|bob|1450|INVITE");
-            b.expect("MATCH_FOUND|1001-1002|BLACK|alice|1200|INVITE");
-            a.expect("ONLINE_LIST|2|1|1002:bob:1450:PLAYING");
+            a.expect("MATCH_FOUND|1001-1002|WHITE|bob|1450|INVITE|600");
+            b.expect("MATCH_FOUND|1001-1002|BLACK|alice|1200|INVITE|600");
+            a.expect("ONLINE_LIST|1|1002:bob:1450:PLAYING:Y");
+            b.expect("ONLINE_LIST|1|1001:alice:1200:PLAYING:N");
             a.send("MOVE|1001-1002|e2e4");
-            a.expect("MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|BLACK");
-            b.expect("MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|BLACK");
+            String moved = "MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|BLACK|600000|600000";
+            a.expect(moved);
+            b.expect(moved);
             a.send("MOVE|1001-1002|d2d4");
             a.expect("MOVE_REJECTED|1001-1002|NOT_YOUR_TURN");
             b.send("OFFER_DRAW|1001-1002");
@@ -124,10 +124,11 @@ class ExampleSessionTest {
             b.send("RESIGN|1001-1002");
             a.expect("GAME_OVER|1001-1002|WHITE_WIN|RESIGN|0");
             b.expect("GAME_OVER|1001-1002|WHITE_WIN|RESIGN|0");
-            a.expect("ONLINE_LIST|2|1|1002:bob:1450:IDLE");
+            a.expect("ONLINE_LIST|1|1002:bob:1450:IDLE:Y");
+            b.expect("ONLINE_LIST|1|1001:alice:1200:IDLE:N");
             a.send("LOGOUT");
             assertNull(a.in.readLine(), "LOGOUT: no answer, connection closed");
-            b.expect("ONLINE_LIST|1|0");
+            b.expect("ONLINE_LIST|0");
             b.expectNothing();
         }
     }

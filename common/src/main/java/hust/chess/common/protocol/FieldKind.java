@@ -24,7 +24,7 @@ public enum FieldKind {
     /** Username shown to players. */
     NAME("a username of 3-16 letters, digits or _", Protocol::isValidUsername),
 
-    /** 0, 1, 2, ... (rating, total, count). */
+    /** 0, 1, 2, ... (rating, count, milliseconds left). */
     NUMBER("a number", Pattern.compile("0|[1-9][0-9]{0,8}").asMatchPredicate()),
 
     /** 1, 2, 3, ... (rank). */
@@ -43,7 +43,7 @@ public enum FieldKind {
     GAME_MODE("RANKED, RANDOM or INVITE", oneOf(Values.GameMode.class)),
     COLOUR("WHITE or BLACK", oneOf(Values.Colour.class)),
     PLAYER_STATUS("IDLE, SEARCHING or PLAYING", oneOf(Values.PlayerStatus.class)),
-    GAME_RESULT("WHITE_WIN, BLACK_WIN or DRAW", oneOf(Values.GameResult.class)),
+    GAME_RESULT("WHITE_WIN, BLACK_WIN, DRAW or ABORTED", oneOf(Values.GameResult.class)),
     END_REASON("a game-over reason", oneOf(Values.EndReason.class)),
     REGISTER_FAIL("a REGISTER_FAIL reason", oneOf(Values.RegisterFail.class)),
     LOGIN_FAIL("a LOGIN_FAIL reason", oneOf(Values.LoginFail.class)),
@@ -55,8 +55,8 @@ public enum FieldKind {
     /** Type echoed in ERROR: the part before the first '|', or empty. */
     ERROR_TYPE("a message type or nothing", Pattern.compile("[A-Za-z0-9_]{0,32}").asMatchPredicate()),
 
-    /** One element of ONLINE_LIST: {@code id:name:rating:status}. */
-    ONLINE_FRIEND("id:name:rating:status", s -> OnlineFriend.tryParse(s) != null, s -> OnlineFriend.tryParse(s).encode()),
+    /** One element of ONLINE_LIST: {@code id:name:rating:status:friend}. */
+    ONLINE_PLAYER("id:name:rating:status:friend", s -> OnlinePlayer.tryParse(s) != null, s -> OnlinePlayer.tryParse(s).encode()),
 
     /** One element of LEADERBOARD: {@code rank:id:name:rating}. */
     LEADERBOARD_ROW("rank:id:name:rating", s -> LeaderboardRow.tryParse(s) != null, s -> LeaderboardRow.tryParse(s).encode());

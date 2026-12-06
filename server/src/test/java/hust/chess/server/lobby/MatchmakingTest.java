@@ -11,7 +11,7 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** C1–C3 with the fake clock (spec timings: scan 5 s, widen 10 s, timeout 60 s). */
+/** C1–C3 with the fake clock (spec timings: scan 5 s, widen 10 s, timeout 60 s, clock 600 s). */
 class MatchmakingTest {
 
     private TestWorld world;
@@ -42,15 +42,16 @@ class MatchmakingTest {
         TestWorld.clearAll(alice, bob, carol);
 
         world.send(alice, "FIND_MATCH|RANDOM");
-        assertEquals(List.of("FIND_MATCH_OK|RANDOM"), alice.lines());
+        assertEquals(List.of("FIND_MATCH_OK|RANDOM", "ONLINE_LIST|2|1002:bob:1450:IDLE:N|K7X2:carol:1500:IDLE:N"),
+                alice.lines());
         assertEquals(SessionState.SEARCHING, world.state(alice));
 
         world.clock.advanceSeconds(3);
         world.send(carol, "FIND_MATCH|RANDOM");
         world.send(bob, "FIND_MATCH|RANDOM");
 
-        assertEquals("MATCH_FOUND|1001-K7X2|WHITE|carol|1500|RANDOM", alice.last(), "alice waited longer: first player");
-        assertEquals("MATCH_FOUND|1001-K7X2|BLACK|alice|1200|RANDOM", carol.last());
+        assertEquals("MATCH_FOUND|1001-K7X2|WHITE|carol|1500|RANDOM|600", alice.lastOf("MATCH_FOUND"), "alice waited longer: first player");
+        assertEquals("MATCH_FOUND|1001-K7X2|BLACK|alice|1200|RANDOM|600", carol.lastOf("MATCH_FOUND"));
         assertEquals(SessionState.PLAYING, world.state(alice));
         assertEquals(SessionState.SEARCHING, world.state(bob), "bob waits for the next player");
         assertEquals(1, world.lobby.queueSize());
@@ -63,8 +64,8 @@ class MatchmakingTest {
         FakeSink bob = world.login("bob", "secret2");
         world.send(alice, "FIND_MATCH|RANDOM");
         world.send(bob, "FIND_MATCH|RANDOM");
-        assertEquals("MATCH_FOUND|1002-1001|WHITE|alice|1200|RANDOM", bob.last(), "room = <white id>-<black id>");
-        assertEquals("MATCH_FOUND|1002-1001|BLACK|bob|1450|RANDOM", alice.last());
+        assertEquals("MATCH_FOUND|1002-1001|WHITE|alice|1200|RANDOM|600", bob.lastOf("MATCH_FOUND"), "room = <white id>-<black id>");
+        assertEquals("MATCH_FOUND|1002-1001|BLACK|bob|1450|RANDOM|600", alice.lastOf("MATCH_FOUND"));
     }
 
     @Test
@@ -89,8 +90,8 @@ class MatchmakingTest {
         assertEquals(SessionState.SEARCHING, world.state(alice));
 
         world.clock.advanceSeconds(5);  // t = 30: range 250, found by the 5-second scan
-        assertEquals("MATCH_FOUND|1001-1002|WHITE|bob|1450|RANKED", alice.last());
-        assertEquals("MATCH_FOUND|1001-1002|BLACK|alice|1200|RANKED", bob.last());
+        assertEquals("MATCH_FOUND|1001-1002|WHITE|bob|1450|RANKED|600", alice.lastOf("MATCH_FOUND"));
+        assertEquals("MATCH_FOUND|1001-1002|BLACK|alice|1200|RANKED|600", bob.lastOf("MATCH_FOUND"));
     }
 
     @Test
@@ -102,7 +103,7 @@ class MatchmakingTest {
         world.clock.advanceSeconds(40); // an's range: 300
         world.send(bob, "FIND_MATCH|RANKED");
         // bob (range 100) and an: gap 250 ≤ an's 300 → matched, an waited longer
-        assertEquals("MATCH_FOUND|1004-1002|WHITE|bob|1450|RANKED", an.last());
+        assertEquals("MATCH_FOUND|1004-1002|WHITE|bob|1450|RANKED|600", an.lastOf("MATCH_FOUND"));
         world.send(carol, "FIND_MATCH|RANKED");
         assertEquals(SessionState.SEARCHING, world.state(carol));
     }
@@ -121,7 +122,7 @@ class MatchmakingTest {
         assertEquals(3, world.lobby.queueSize(), "range 100: nobody fits yet");
 
         world.clock.advanceSeconds(10); // xxx's range 150: both fit, bbb is closer
-        assertEquals("MATCH_FOUND|X001-B001|WHITE|bbb|1620|RANKED", x.last());
+        assertEquals("MATCH_FOUND|X001-B001|WHITE|bbb|1620|RANKED|600", x.lastOf("MATCH_FOUND"));
         assertEquals(SessionState.SEARCHING, world.state(a));
     }
 
@@ -137,9 +138,9 @@ class MatchmakingTest {
         assertEquals(List.of(), alice.lines());
         world.clock.advanceSeconds(1);
 
-        assertEquals(List.of("MATCH_TIMEOUT|RANKED"), alice.lines());
+        assertEquals(List.of("MATCH_TIMEOUT|RANKED", "ONLINE_LIST|1|1002:bob:1450:IDLE:N"), alice.lines());
         assertEquals(SessionState.IDLE, world.state(alice));
-        assertEquals(List.of("ONLINE_LIST|2|1|1001:alice:1200:IDLE"), bob.lines(), "followers see the status change");
+        assertEquals(List.of("ONLINE_LIST|1|1001:alice:1200:IDLE:Y"), bob.lines(), "everybody sees the status change");
         assertEquals(0, world.lobby.queueSize());
     }
 
@@ -148,10 +149,10 @@ class MatchmakingTest {
         FakeSink alice = world.login("alice", "secret1");
         world.send(alice, "FIND_MATCH|RANDOM");
         world.send(alice, "CANCEL_MATCH");
-        assertEquals(List.of("FIND_MATCH_OK|RANDOM", "CANCEL_MATCH_OK"), alice.lines());
+        assertEquals(List.of("FIND_MATCH_OK|RANDOM", "ONLINE_LIST|0", "CANCEL_MATCH_OK", "ONLINE_LIST|0"), alice.lines());
         assertEquals(SessionState.IDLE, world.state(alice));
         world.clock.advanceSeconds(120);
-        assertEquals(2, alice.lines().size(), "no MATCH_TIMEOUT after a cancel");
+        assertEquals(4, alice.lines().size(), "no MATCH_TIMEOUT after a cancel");
     }
 
     @Test
@@ -162,8 +163,8 @@ class MatchmakingTest {
         world.send(alice, "FIND_MATCH|RANDOM");
         world.send(bob, "FIND_MATCH|RANDOM");
         world.send(alice, "CANCEL_MATCH"); // arrives after MATCH_FOUND
-        assertEquals(List.of("FIND_MATCH_OK|RANDOM", "MATCH_FOUND|1001-1002|WHITE|bob|1450|RANDOM",
-                "ERROR|INVALID_STATE|CANCEL_MATCH"), alice.lines());
+        assertEquals(List.of("FIND_MATCH_OK|RANDOM", "MATCH_FOUND|1001-1002|WHITE|bob|1450|RANDOM|600",
+                "ERROR|INVALID_STATE|CANCEL_MATCH"), alice.withoutOnlineLists());
         assertEquals(SessionState.PLAYING, world.state(alice));
     }
 
@@ -173,7 +174,8 @@ class MatchmakingTest {
         world.send(alice, "FIND_MATCH|RANKED");
         world.clock.advanceSeconds(60);
         world.send(alice, "CANCEL_MATCH");
-        assertEquals(List.of("FIND_MATCH_OK|RANKED", "MATCH_TIMEOUT|RANKED", "ERROR|INVALID_STATE|CANCEL_MATCH"), alice.lines());
+        assertEquals(List.of("FIND_MATCH_OK|RANKED", "MATCH_TIMEOUT|RANKED", "ERROR|INVALID_STATE|CANCEL_MATCH"),
+                alice.withoutOnlineLists());
     }
 
     @Test
@@ -182,13 +184,12 @@ class MatchmakingTest {
         FakeSink bob = world.login("bob", "secret2");
         world.send(alice, "FIND_MATCH|RANDOM");
         world.send(bob, "FIND_MATCH|RANDOM");
-        int before = alice.lines().size();
         world.clock.advanceSeconds(120);
-        assertEquals(before, alice.lines().size());
+        assertEquals(List.of(), alice.linesOf("MATCH_TIMEOUT"));
     }
 
     @Test
-    void matchFoundSendsOneListToEachFollowerOfEitherPlayer() {
+    void matchFoundSendsOneListToEverybodyAfterBothChanged() {
         FakeSink alice = world.login("alice", "secret1");
         FakeSink bob = world.login("bob", "secret2");
         FakeSink carol = world.login("carol", "secret3");
@@ -198,8 +199,8 @@ class MatchmakingTest {
         carol.clear();
         world.send(bob, "FIND_MATCH|RANDOM");
         assertEquals(List.of(
-                "ONLINE_LIST|3|2|1001:alice:1200:SEARCHING|1002:bob:1450:SEARCHING", // bob → SEARCHING (C1 step 4)
-                "ONLINE_LIST|3|2|1001:alice:1200:PLAYING|1002:bob:1450:PLAYING"),    // both → PLAYING, one list (C2)
+                "ONLINE_LIST|2|1001:alice:1200:SEARCHING:Y|1002:bob:1450:SEARCHING:Y", // bob → SEARCHING (C1 step 4)
+                "ONLINE_LIST|2|1001:alice:1200:PLAYING:Y|1002:bob:1450:PLAYING:Y"),    // both → PLAYING, one list (C2)
                 carol.lines());
         assertSame(world.session(alice).room(), world.session(bob).room());
     }
@@ -214,6 +215,6 @@ class MatchmakingTest {
         world.clock.advanceSeconds(5);
         world.send(bob, "FIND_MATCH|RANKED");
         world.clock.advanceSeconds(1); // t = 6: range 100 + 50 × 3 = 250
-        assertEquals("MATCH_FOUND|1001-1002|WHITE|bob|1450|RANKED", alice.last());
+        assertEquals("MATCH_FOUND|1001-1002|WHITE|bob|1450|RANKED|600", alice.lastOf("MATCH_FOUND"));
     }
 }

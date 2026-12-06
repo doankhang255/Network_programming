@@ -3,3 +3,7 @@ target/
 *.iml
 .vscode/
 .DS_Store
+
+# local database settings (passwords)
+db.properties
+db-test.properties

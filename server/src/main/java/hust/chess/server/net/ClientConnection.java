@@ -13,6 +13,8 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -25,20 +27,47 @@ import java.util.logging.Logger;
  * </ul>
  * {@link #send} only checks the message and puts the line into the outbox, so the Lobby or a
  * game room is never blocked by a slow network.
+ *
+ * <p>The outbox is protected against a client that reads too slowly: an ONLINE_LIST still waiting is
+ * replaced by the newer one (it is always the whole list), and a client with more than
+ * {@link #MAX_QUEUED_BYTES} waiting is disconnected (like a lost connection).
  */
 public final class ClientConnection implements MessageSink {
 
     private static final Logger LOG = Logger.getLogger(ClientConnection.class.getName());
     private static final AtomicInteger NEXT_ID = new AtomicInteger(1);
+    /** A client that has not read this much of what was sent is disconnected. */
+    public static final long MAX_QUEUED_BYTES = 8L * 1024 * 1024;
+
+    /**
+     * One line waiting in the outbox. Either the writer claims it (to write it) or, for an ONLINE_LIST,
+     * a newer list claims it (to drop it); whoever claims first wins, so a line is never both.
+     */
+    private static final class Outgoing {
+        final String line;
+        private final AtomicBoolean claimed = new AtomicBoolean();
+
+        Outgoing(String line) {
+            this.line = line;
+        }
+
+        boolean claim() {
+            return claimed.compareAndSet(false, true);
+        }
+    }
+
     /** Put in the outbox by {@link #close()}: the writer stops when it reaches it. */
-    private static final String CLOSE_MARKER = new String("<close>");
+    private static final Outgoing CLOSE_MARKER = new Outgoing("<close>");
 
     private final int id = NEXT_ID.getAndIncrement();
     private final String name = "client-" + id;
     private final Socket socket;
     private final Connection connection;
     private final ConnectionListener listener;
-    private final BlockingQueue<String> outbox = new LinkedBlockingQueue<>();
+    private final BlockingQueue<Outgoing> outbox = new LinkedBlockingQueue<>();
+    private final AtomicReference<Outgoing> pendingList = new AtomicReference<>();
+    private final AtomicLong queuedBytes = new AtomicLong();
+    private final AtomicLong droppedLists = new AtomicLong();
     private final AtomicBoolean closed = new AtomicBoolean();
     private final AtomicBoolean disconnectReported = new AtomicBoolean();
 
@@ -59,10 +88,38 @@ public final class ClientConnection implements MessageSink {
 
     @Override
     public void send(Message message) {
-        String line = MessageCodec.encodeServerMessage(message); // throws on a malformed message (a bug)
-        if (!closed.get()) {
-            outbox.add(line);
+        enqueue(new Outgoing(MessageCodec.encodeServerMessage(message))); // throws on a malformed message (a bug)
+    }
+
+    /** B1: built by the Lobby from checked data; an older ONLINE_LIST still in the outbox is dropped. */
+    @Override
+    public void sendOnlineList(String line) {
+        Outgoing list = new Outgoing(line);
+        Outgoing older = pendingList.getAndSet(list);
+        if (older != null && older.claim()) { // not written yet: drop it
+            queuedBytes.addAndGet(-(older.line.length() + 1));
+            droppedLists.incrementAndGet();
         }
+        enqueue(list);
+    }
+
+    private void enqueue(Outgoing item) {
+        if (closed.get()) {
+            return;
+        }
+        long queued = queuedBytes.addAndGet(item.line.length() + 1);
+        if (queued > MAX_QUEUED_BYTES) {
+            LOG.warning(() -> name + " reads too slowly (" + queued + " bytes waiting): disconnected");
+            close();
+            connection.close(); // the reader sees the closed socket and reports a lost connection
+            return;
+        }
+        outbox.add(item);
+    }
+
+    /** Number of ONLINE_LIST lines replaced by a newer one before they were written (tests, benchmark). */
+    public long droppedOnlineLists() {
+        return droppedLists.get();
     }
 
     @Override
@@ -122,11 +179,16 @@ public final class ClientConnection implements MessageSink {
     private void writeLoop() {
         try {
             while (true) {
-                String line = outbox.take();
-                if (line == CLOSE_MARKER) {
+                Outgoing item = outbox.take();
+                if (item == CLOSE_MARKER) {
                     break;
                 }
-                connection.writeLine(line); // printed by Connection just before writing
+                pendingList.compareAndSet(item, null);
+                if (!item.claim()) {
+                    continue; // an ONLINE_LIST replaced by a newer one
+                }
+                queuedBytes.addAndGet(-(item.line.length() + 1));
+                connection.writeLine(item.line); // printed by Connection just before writing
             }
         } catch (IOException e) {
             LOG.fine(() -> name + " write failed: " + e.getMessage());

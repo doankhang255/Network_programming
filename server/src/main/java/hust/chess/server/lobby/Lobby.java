@@ -5,7 +5,6 @@ import hust.chess.common.protocol.LeaderboardRow;
 import hust.chess.common.protocol.Message;
 import hust.chess.common.protocol.MessageType;
 import hust.chess.common.protocol.Messages;
-import hust.chess.common.protocol.OnlineFriend;
 import hust.chess.common.protocol.Protocol;
 import hust.chess.common.protocol.Values.AddFriendFail;
 import hust.chess.common.protocol.Values.Colour;
@@ -24,8 +23,9 @@ import hust.chess.server.session.SessionState;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -77,6 +77,8 @@ public final class Lobby implements GameRoom.Listener {
     private final BooleanSupplier firstPlaysWhite;
 
     private final Map<String, Session> online = new HashMap<>();
+    /** Friends of each online player, read from the FriendStore once at LOGIN and kept up to date by ADD_FRIEND. */
+    private final Map<String, Set<String>> friendsOfOnline = new HashMap<>();
     private final Matchmaker matchmaker;
     private final Map<Session, Scheduler.Timer> matchTimers = new HashMap<>();
     private final Map<String, Invitation> invitations = new HashMap<>(); // by inviter id and by invitee id
@@ -139,13 +141,17 @@ public final class Lobby implements GameRoom.Listener {
 
     /** Puts a task into the Lobby queue. Safe to call from any thread. */
     public void submit(Runnable task) {
-        executor.execute(() -> {
-            try {
-                task.run();
-            } catch (RuntimeException e) {
-                onTaskFailure.accept(e);
-            }
-        });
+        try {
+            executor.execute(() -> {
+                try {
+                    task.run();
+                } catch (RuntimeException e) {
+                    onTaskFailure.accept(e);
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            LOG.fine("Lobby stopped: task ignored"); // the server is shutting down (connections closing)
+        }
     }
 
     // =========================== entry points ===========================
@@ -191,42 +197,66 @@ public final class Lobby implements GameRoom.Listener {
         }
     }
 
-    /** From a game room (any thread): the game is over. Drops the room and sends ONLINE_LIST to the followers. */
+    /** From a game room (any thread): the game is over. Drops the room and sends ONLINE_LIST to everybody (F2 step 5). */
     @Override
     public void gameEnded(GameRoom room) {
         submit(() -> {
             rooms.remove(room.id());
-            if (!room.endedByDisconnect()) { // after a lost connection everybody gets a list anyway (total changed)
-                notifyFollowers(room.white(), room.black());
+            if (!room.endedByDisconnect()) { // after a lost connection, disconnected() sends the list once
+                broadcastOnlineList();
             }
         });
     }
 
     // =========================== A. accounts ===========================
 
-    /** A1. Order of checks: username, password, id, username free, id free. Stays CONNECTED. */
+    /**
+     * A1. Order of checks: username, password, username free (not case-sensitive). The server generates
+     * a random id and returns it in REGISTER_OK|id. Stays CONNECTED: the player must LOGIN.
+     */
     private void register(Session player, Message message) {
-        String username = message.field(0);
-        String password = message.field(1);
-        String id = message.field(2);
-        if (!Protocol.isValidUsername(username)) {
-            player.send(Messages.registerFail(RegisterFail.INVALID_USERNAME));
-        } else if (!Protocol.isValidPassword(password)) {
-            player.send(Messages.registerFail(RegisterFail.INVALID_PASSWORD));
-        } else if (!Protocol.isValidId(id)) {
-            player.send(Messages.registerFail(RegisterFail.INVALID_ID));
-        } else {
-            player.send(switch (users.register(username, password, Protocol.normalizeId(id))) {
-                case OK -> Messages.registerOk();
-                case USERNAME_TAKEN -> Messages.registerFail(RegisterFail.USERNAME_TAKEN);
-                case ID_TAKEN -> Messages.registerFail(RegisterFail.ID_TAKEN);
-            });
-        }
+        player.send(registerAnswer(message));
     }
 
-    /** A2. An account already online → ALREADY_ONLINE (the first login stays). OK → IDLE, ONLINE_LIST to everybody. */
+    /**
+     * A1 without the Lobby's data: checks, hashes the password and saves the account (the store is thread-safe
+     * and the username UNIQUE), so it may run on the client's reader thread. Safe to call from any thread.
+     */
+    public Message registerAnswer(Message message) {
+        String username = message.field(0);
+        String password = message.field(1);
+        if (!Protocol.isValidUsername(username)) {
+            return Messages.registerFail(RegisterFail.INVALID_USERNAME);
+        }
+        if (!Protocol.isValidPassword(password)) {
+            return Messages.registerFail(RegisterFail.INVALID_PASSWORD);
+        }
+        UserStore.Registration registration = users.register(username, password);
+        return registration.result() == UserStore.RegisterResult.OK
+                ? Messages.registerOk(registration.id())
+                : Messages.registerFail(RegisterFail.USERNAME_TAKEN);
+    }
+
+    /** A2 first half: the password check (the slow hash). Safe to call from any thread. */
+    public Optional<UserAccount> authenticate(Message login) {
+        return users.authenticate(login.field(0), login.field(1));
+    }
+
+    /** A2 with the password checked here, on the Lobby thread (option "hash in the Lobby"). */
     private void login(Session player, Message message) {
-        Optional<UserAccount> account = users.authenticate(message.field(0), message.field(1));
+        completeLogin(player, authenticate(message));
+    }
+
+    /**
+     * A2 second half, on the Lobby thread, one at a time: the account already online → ALREADY_ONLINE (the first
+     * login stays); OK → IDLE, LOGIN_OK, ONLINE_LIST to everybody. The state is checked again here: the
+     * password was checked on another thread.
+     */
+    public void completeLogin(Session player, Optional<UserAccount> account) {
+        if (player.state() != SessionState.CONNECTED) {
+            invalidState(player, MessageType.LOGIN);
+            return;
+        }
         if (account.isEmpty()) {
             player.send(Messages.loginFail(LoginFail.WRONG_CREDENTIALS));
             return;
@@ -236,6 +266,7 @@ public final class Lobby implements GameRoom.Listener {
             return;
         }
         online.put(account.get().id(), player);
+        friendsOfOnline.put(account.get().id(), new HashSet<>(friends.friendsOf(account.get().id())));
         player.loggedIn(account.get());
         player.send(Messages.loginOk(account.get().rating(), account.get().id()));
         broadcastOnlineList();
@@ -258,7 +289,11 @@ public final class Lobby implements GameRoom.Listener {
         }
         cancelInvitation(player, false);
         String id = player.id();
-        return id != null && online.remove(id, player);
+        if (id != null && online.remove(id, player)) {
+            friendsOfOnline.remove(id);
+            return true;
+        }
+        return false;
     }
 
     // =========================== B. online list, friends, leaderboard ===========================
@@ -273,63 +308,85 @@ public final class Lobby implements GameRoom.Listener {
         } else if (!friends.add(player.id(), friendId)) {
             player.send(Messages.addFriendFail(AddFriendFail.ALREADY_FRIEND));
         } else {
+            friendsOfOnline.computeIfAbsent(player.id(), k -> new HashSet<>()).add(friendId);
             player.send(Messages.addFriendOk(friendId, friend.get().username()));
             if (online.containsKey(friendId)) {
-                player.send(onlineListFor(player));
+                sendOnlineList(snapshot(), player);
             }
         }
     }
 
     /** B3: top 20 and the player's own rank (may be above 20). */
     private void leaderboard(Session player) {
-        List<UserAccount> ranking = users.ranking();
+        UserStore.Leaderboard board = users.leaderboard(player.id(), Protocol.LEADERBOARD_SIZE);
         List<LeaderboardRow> rows = new ArrayList<>();
-        int myRank = 0;
-        for (int i = 0; i < ranking.size(); i++) {
-            UserAccount account = ranking.get(i);
-            if (i < Protocol.LEADERBOARD_SIZE) {
-                rows.add(new LeaderboardRow(i + 1, account.id(), account.username(), account.rating()));
-            }
-            if (account.id().equals(player.id())) {
-                myRank = i + 1;
-            }
+        for (int i = 0; i < board.top().size(); i++) {
+            UserAccount account = board.top().get(i);
+            rows.add(new LeaderboardRow(i + 1, account.id(), account.username(), account.rating()));
         }
-        player.send(Messages.leaderboard(Math.max(myRank, 1), rows));
+        player.send(Messages.leaderboard(Math.max(board.myRank(), 1), rows));
     }
 
-    /** B1 for one receiver: total online, then the receiver's friends who are online, sorted by id. */
-    private Message onlineListFor(Session receiver) {
-        List<OnlineFriend> list = new ArrayList<>();
-        for (String friendId : friends.friendsOf(receiver.id())) {
-            Session friend = online.get(friendId);
-            if (friend != null) {
-                list.add(new OnlineFriend(friendId, friend.username(), friend.rating(), friend.status()));
-            }
-        }
-        list.sort(Comparator.comparing(OnlineFriend::id));
-        return Messages.onlineList(online.size(), list);
+    /** Order of ONLINE_LIST inside each group (friends, others): name not case-sensitive, then id. */
+    private static final Comparator<Session> BY_NAME = Comparator
+            .comparing((Session p) -> p.username().toLowerCase(Locale.ROOT))
+            .thenComparing(Session::id);
+
+    /**
+     * Everybody online sorted by name, each with the start of their ONLINE_LIST element
+     * ({@code id:name:rating:status:}); only the friend flag differs from one receiver to another.
+     * Built once per change and shared by all receivers.
+     */
+    private record Snapshot(List<Session> players, String[] elements) {
     }
 
-    /** B1 cases (1) and (2): someone logged in or out, so the total changed. */
+    private Snapshot snapshot() {
+        List<Session> players = new ArrayList<>(online.values());
+        players.sort(BY_NAME);
+        String[] elements = new String[players.size()];
+        for (int i = 0; i < elements.length; i++) {
+            Session p = players.get(i);
+            elements[i] = p.id() + ':' + p.username() + ':' + p.rating() + ':' + p.status() + ':';
+        }
+        return new Snapshot(players, elements);
+    }
+
+    /**
+     * B1 for one receiver: everybody online except the receiver; friends (friend = Y) first, then the others,
+     * each group by name. The friend ids come from RAM (read at LOGIN), not from the database.
+     * One pass over the shared snapshot: O(N) per receiver.
+     */
+    private static String onlineListLine(Snapshot snapshot, Session receiver, Set<String> myFriends) {
+        int count = snapshot.players().size() - (snapshot.players().contains(receiver) ? 1 : 0);
+        StringBuilder friendsPart = new StringBuilder(32 * count + 16).append("ONLINE_LIST|").append(count);
+        StringBuilder othersPart = new StringBuilder(32 * count);
+        for (int i = 0; i < snapshot.elements().length; i++) {
+            Session p = snapshot.players().get(i);
+            if (p == receiver) {
+                continue;
+            }
+            if (myFriends.contains(p.id())) {
+                friendsPart.append('|').append(snapshot.elements()[i]).append('Y');
+            } else {
+                othersPart.append('|').append(snapshot.elements()[i]).append('N');
+            }
+        }
+        return friendsPart.append(othersPart).toString();
+    }
+
+    private void sendOnlineList(Snapshot snapshot, Session receiver) {
+        receiver.sendOnlineList(onlineListLine(snapshot, receiver,
+                friendsOfOnline.getOrDefault(receiver.id(), Set.of())));
+    }
+
+    /**
+     * B1 cases (1) and (2): someone logged in, logged out, lost the connection or changed status
+     * (IDLE, SEARCHING, PLAYING): everybody online gets the whole list again.
+     */
     private void broadcastOnlineList() {
-        for (Session session : online.values()) {
-            session.send(onlineListFor(session));
-        }
-    }
-
-    /** B1 case (3): these players changed status; each online follower gets one new list. */
-    private void notifyFollowers(Session... players) {
-        Set<Session> receivers = new LinkedHashSet<>();
-        for (Session player : players) {
-            for (String followerId : friends.followersOf(player.id())) {
-                Session follower = online.get(followerId);
-                if (follower != null) {
-                    receivers.add(follower);
-                }
-            }
-        }
-        for (Session receiver : receivers) {
-            receiver.send(onlineListFor(receiver));
+        Snapshot snapshot = snapshot();
+        for (Session session : snapshot.players()) {
+            sendOnlineList(snapshot, session);
         }
     }
 
@@ -342,7 +399,7 @@ public final class Lobby implements GameRoom.Listener {
         Matchmaker.Entry entry = matchmaker.add(player, mode, player.rating(), scheduler.now());
         matchTimers.put(player, scheduler.schedule(config.matchTimeout(), () -> submit(() -> matchTimedOut(entry))));
         player.setState(SessionState.SEARCHING);
-        notifyFollowers(player);
+        broadcastOnlineList();
         scan();
     }
 
@@ -356,7 +413,7 @@ public final class Lobby implements GameRoom.Listener {
         matchTimers.remove(player);
         player.send(Messages.matchTimeout(entry.mode()));
         player.setState(SessionState.IDLE);
-        notifyFollowers(player);
+        broadcastOnlineList();
     }
 
     /** C3. A late CANCEL_MATCH (already matched or timed out) is refused by the state check in {@link #handle}. */
@@ -365,7 +422,7 @@ public final class Lobby implements GameRoom.Listener {
         cancelMatchTimer(player);
         player.send(Messages.cancelMatchOk());
         player.setState(SessionState.IDLE);
-        notifyFollowers(player);
+        broadcastOnlineList();
     }
 
     /** Runs on every FIND_MATCH and every {@code scanInterval}. */
@@ -385,23 +442,32 @@ public final class Lobby implements GameRoom.Listener {
         }
     }
 
-    /** C2: random colours, room {@code <white id>-<black id>}, both PLAYING, MATCH_FOUND to each, ONLINE_LIST to followers. */
+    /**
+     * C2: random colours, room {@code <white id>-<black id>}, both PLAYING, MATCH_FOUND to each (with the clock),
+     * white's first-move timer starts, then one ONLINE_LIST to everybody after both changed state.
+     */
     private void startGame(Session first, Session second, GameMode mode) {
         boolean firstWhite = firstPlaysWhite.getAsBoolean();
         Session white = firstWhite ? first : second;
         Session black = firstWhite ? second : first;
-        GameRoom room = new GameRoom(white, black, mode, users, this);
+        GameRoom room = new GameRoom(white, black, mode, users, this, scheduler, config.clock(), config.firstMoveTimeout());
         rooms.put(room.id(), room);
         white.startGame(room);
         black.startGame(room);
-        white.send(Messages.matchFound(room.id(), Colour.WHITE, black.username(), black.rating(), mode));
-        black.send(Messages.matchFound(room.id(), Colour.BLACK, white.username(), white.rating(), mode));
-        notifyFollowers(white, black);
+        int clock = config.clockSeconds();
+        white.send(Messages.matchFound(room.id(), Colour.WHITE, black.username(), black.rating(), mode, clock));
+        black.send(Messages.matchFound(room.id(), Colour.BLACK, white.username(), white.rating(), mode, clock));
+        room.start();
+        broadcastOnlineList();
     }
 
     // =========================== D. invitations ===========================
 
-    /** D1. Checks, in the order of the spec: USER_NOT_FOUND, SELF_TARGET, NOT_FRIEND, OFFLINE, BUSY, INVITE_PENDING. */
+    /**
+     * D1. No need to be friends. Checks, in the order of the spec, first failure wins: USER_NOT_FOUND,
+     * SELF_TARGET, OFFLINE, INVITE_PENDING (the inviter already has a pending invitation, even to the same
+     * player), BUSY (the invitee is not IDLE or has another invitation). Both players stay IDLE.
+     */
     private void invite(Session inviter, String inviteeId) {
         InviteFail fail = null;
         Session invitee = online.get(inviteeId);
@@ -409,14 +475,12 @@ public final class Lobby implements GameRoom.Listener {
             fail = InviteFail.USER_NOT_FOUND;
         } else if (inviteeId.equals(inviter.id())) {
             fail = InviteFail.SELF_TARGET;
-        } else if (!friends.isFriend(inviter.id(), inviteeId)) {
-            fail = InviteFail.NOT_FRIEND;
         } else if (invitee == null) {
             fail = InviteFail.OFFLINE;
-        } else if (invitee.state() != SessionState.IDLE || invitations.containsKey(inviteeId)) {
-            fail = InviteFail.BUSY;
         } else if (invitations.containsKey(inviter.id())) {
             fail = InviteFail.INVITE_PENDING;
+        } else if (invitee.state() != SessionState.IDLE || invitations.containsKey(inviteeId)) {
+            fail = InviteFail.BUSY;
         }
         if (fail != null) {
             inviter.send(Messages.inviteFail(fail));

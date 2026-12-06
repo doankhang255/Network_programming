@@ -30,6 +30,11 @@ public final class Session {
         sink.send(message);
     }
 
+    /** A complete ONLINE_LIST line built by the Lobby (see {@link MessageSink#sendOnlineList}). */
+    public void sendOnlineList(String line) {
+        sink.sendOnlineList(line);
+    }
+
     public void close() {
         sink.close();
     }

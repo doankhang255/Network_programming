@@ -8,19 +8,29 @@ import hust.chess.common.protocol.Values.Colour;
 import hust.chess.common.protocol.Values.EndReason;
 import hust.chess.common.protocol.Values.GameMode;
 import hust.chess.common.protocol.Values.GameResult;
-import hust.chess.server.auth.UserStore;
-import hust.chess.server.session.Session;
 import hust.chess.common.protocol.Values.MoveRejected;
-import java.util.Map;
+import hust.chess.server.auth.UserStore;
+import hust.chess.server.lobby.Scheduler;
+import hust.chess.server.session.Session;
+import java.time.Duration;
 import java.util.Optional;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
- * One game (section F). Every message of the game and the handling of a lost connection run under
- * this room's lock (the {@code synchronized} methods), so two messages of the same room are handled
+ * One game (section F). Every message of the game, the handling of a lost connection and the chess clock
+ * run under this room's lock (the {@code synchronized} methods), so two events of the same room are handled
  * one after the other, while different rooms never wait for each other. A room never takes another
  * lock and never waits for the network ({@link Session#send} only queues the line).
+ *
+ * <p>Chess clock (C2, F1): each side has {@code clock} (10 min), no increment. White's first move is not timed;
+ * black's clock starts right after it. White must make the first move within {@code firstMoveTimeout} (30 s)
+ * of MATCH_FOUND, or the game is ABORTED (NO_FIRST_MOVE). When the side to move runs out of time the server
+ * ends the game at once (TIMEOUT), without waiting for a move.
  */
 public final class GameRoom {
+
+    private static final Logger LOG = Logger.getLogger(GameRoom.class.getName());
 
     /** Told when the game is over, after GAME_OVER was sent; the Lobby then sends ONLINE_LIST and drops the room. */
     public interface Listener {
@@ -34,6 +44,8 @@ public final class GameRoom {
     private final UserStore users;
     private final Listener listener;
     private final ChessRules rules;
+    private final Scheduler scheduler;
+    private final Duration firstMoveTimeout;
 
     private boolean finished;
     private boolean endedByDisconnect;
@@ -41,12 +53,26 @@ public final class GameRoom {
     private int whiteOffers;
     private int blackOffers;
 
+    private long startedAt;
+    private long whiteMs;
+    private long blackMs;
+    /** False until white's first move: until then no clock runs. */
+    private boolean clockRunning;
+    /** When the side to move started thinking (valid while the clock runs). */
+    private long turnStartedAt;
+    /** The running timer: first-move limit, or the flag of the side to move. */
+    private Scheduler.Timer timer;
+    /** Changes every time a timer is set, so an old timer that fires late does nothing. */
+    private int timerToken;
+
     /** A new game from the starting position, with the chesslib rules. */
-    public GameRoom(Session white, Session black, GameMode mode, UserStore users, Listener listener) {
-        this(white, black, mode, users, listener, new ChesslibRules());
+    public GameRoom(Session white, Session black, GameMode mode, UserStore users, Listener listener,
+                    Scheduler scheduler, Duration clock, Duration firstMoveTimeout) {
+        this(white, black, mode, users, listener, new ChesslibRules(), scheduler, clock, firstMoveTimeout);
     }
 
-    public GameRoom(Session white, Session black, GameMode mode, UserStore users, Listener listener, ChessRules rules) {
+    public GameRoom(Session white, Session black, GameMode mode, UserStore users, Listener listener, ChessRules rules,
+                    Scheduler scheduler, Duration clock, Duration firstMoveTimeout) {
         this.id = Protocol.roomId(white.id(), black.id());
         this.white = white;
         this.black = black;
@@ -54,6 +80,16 @@ public final class GameRoom {
         this.users = users;
         this.listener = listener;
         this.rules = rules;
+        this.scheduler = scheduler;
+        this.firstMoveTimeout = firstMoveTimeout;
+        this.whiteMs = clock.toMillis();
+        this.blackMs = clock.toMillis();
+    }
+
+    /** Called right after MATCH_FOUND was sent: white's 30 seconds for the first move start now. */
+    public synchronized void start() {
+        startedAt = scheduler.now();
+        setTimer(firstMoveTimeout, this::noFirstMove);
     }
 
     public String id() {
@@ -89,6 +125,11 @@ public final class GameRoom {
         return endedByDisconnect;
     }
 
+    /** Milliseconds left for a side now (the clock of the side to move keeps running). */
+    public synchronized long millisLeft(Colour side) {
+        return left(side, scheduler.now());
+    }
+
     /**
      * MOVE, OFFER_DRAW, ACCEPT_DRAW, DECLINE_DRAW, RESIGN from a player in state PLAYING.
      * Wrong room, or a message that arrives after the game ended → ERROR|INVALID_STATE|type.
@@ -118,15 +159,24 @@ public final class GameRoom {
     }
 
     /**
-     * F1: (1) right turn, else MOVE_REJECTED|room|NOT_YOUR_TURN; (2) legal move, else MOVE_REJECTED|room|ILLEGAL_MOVE
-     * (board and turn unchanged); (3)+(4) MOVED|room|move|board|turn to both; (5) a pending draw offer of the
-     * opponent ends: the player who offered gets DRAW_DECLINED (the mover's own offer stays); (6) checkmate,
-     * stalemate or a draw rule → GAME_OVER.
+     * F1: (1) right turn, else MOVE_REJECTED|room|NOT_YOUR_TURN; the mover's time is up → GAME_OVER TIMEOUT
+     * instead of the move; (2) legal move, else MOVE_REJECTED|room|ILLEGAL_MOVE (board and turn unchanged,
+     * the clock keeps running); (3) take the time used off the mover's clock (not for white's first move),
+     * start the opponent's clock; (4) MOVED|room|move|board|turn|whiteMs|blackMs to both; (5) a pending draw
+     * offer of the opponent ends: the player who offered gets DRAW_DECLINED; (6) checkmate, stalemate or a
+     * draw rule → GAME_OVER.
      */
     private void move(Session from, Message message) {
         String uci = message.field(1);
-        if (rules.turn() != colourOf(from)) {
+        Colour side = colourOf(from);
+        if (rules.turn() != side) {
             from.send(Messages.moveRejected(id, MoveRejected.NOT_YOUR_TURN));
+            return;
+        }
+        long now = scheduler.now();
+        long left = left(side, now);
+        if (clockRunning && left <= 0) {
+            finish(winnerIs(opponentOf(from)), EndReason.TIMEOUT);
             return;
         }
         Optional<ChessRules.Outcome> outcome = rules.play(uci);
@@ -134,7 +184,14 @@ public final class GameRoom {
             from.send(Messages.moveRejected(id, MoveRejected.ILLEGAL_MOVE));
             return;
         }
-        Message moved = Messages.moved(id, uci, outcome.get().fen(), outcome.get().turn());
+        if (clockRunning) {
+            setStored(side, left);
+        }
+        clockRunning = true;
+        turnStartedAt = now;
+        setTimer(Duration.ofMillis(stored(side.opposite())), this::flagFall);
+
+        Message moved = Messages.moved(id, uci, outcome.get().fen(), outcome.get().turn(), whiteMs, blackMs);
         white.send(moved);
         black.send(moved);
         Session opponent = opponentOf(from);
@@ -144,6 +201,29 @@ public final class GameRoom {
         }
         outcome.get().ending().ifPresent(reason -> finish(
                 reason == EndReason.CHECKMATE ? winnerIs(from) : GameResult.DRAW, reason));
+    }
+
+    /** Timer: the side to move may be out of time. A timer that fires a little early is set again. */
+    private void flagFall() {
+        if (finished || !clockRunning) {
+            return;
+        }
+        Colour side = rules.turn();
+        long left = left(side, scheduler.now());
+        if (left > 0) {
+            setTimer(Duration.ofMillis(left), this::flagFall);
+            return;
+        }
+        setStored(side, 0);
+        finish(side == Colour.WHITE ? GameResult.BLACK_WIN : GameResult.WHITE_WIN, EndReason.TIMEOUT);
+    }
+
+    /** Timer: white made no first move in time → ABORTED, NO_FIRST_MOVE, no Elo, not saved. */
+    private void noFirstMove() {
+        if (finished || clockRunning) {
+            return;
+        }
+        finish(GameResult.ABORTED, EndReason.NO_FIRST_MOVE);
     }
 
     /** F3: one offer at a time, at most 3 per player per game (refused ones count, ERRORs do not). */
@@ -183,8 +263,9 @@ public final class GameRoom {
     }
 
     /**
-     * F2: room FINISHED; RANKED → Elo for both, saved together; GAME_OVER to each player with their own
-     * rating change (RANDOM and INVITE: 0); both back to IDLE; then the Lobby is told. Never runs twice.
+     * F2: (1) room FINISHED, timers stopped; (2) except an aborted game: one row in games and, for RANKED,
+     * Elo for both, saved together; (3) both back to IDLE; (4) GAME_OVER to each player with their own rating
+     * change (RANDOM, INVITE, ABORTED: 0); then the Lobby is told (ONLINE_LIST, room dropped). Never runs twice.
      */
     private void finish(GameResult result, EndReason reason) {
         if (finished) {
@@ -192,21 +273,78 @@ public final class GameRoom {
         }
         finished = true;
         drawOfferBy = null;
+        cancelTimer();
         int whiteChange = 0;
-        if (mode == GameMode.RANKED) {
-            double whiteScore = result == GameResult.WHITE_WIN ? 1 : result == GameResult.DRAW ? 0.5 : 0;
+        if (result != GameResult.ABORTED) {
             int whiteRating = white.rating();
             int blackRating = black.rating();
-            whiteChange = Elo.change(whiteRating, blackRating, whiteScore);
-            users.updateRatings(Map.of(white.id(), whiteRating + whiteChange, black.id(), blackRating - whiteChange));
-            white.setRating(whiteRating + whiteChange);
-            black.setRating(blackRating - whiteChange);
+            if (mode == GameMode.RANKED) {
+                double whiteScore = result == GameResult.WHITE_WIN ? 1 : result == GameResult.DRAW ? 0.5 : 0;
+                whiteChange = Elo.change(whiteRating, blackRating, whiteScore);
+            }
+            GameRecord record = new GameRecord(id, white.id(), black.id(), mode, result, reason,
+                    whiteChange, -whiteChange, whiteRating + whiteChange, blackRating - whiteChange,
+                    startedAt, scheduler.now());
+            try {
+                users.saveGame(record);
+                white.setRating(whiteRating + whiteChange);
+                black.setRating(blackRating - whiteChange);
+            } catch (RuntimeException e) { // the transaction saved nothing: ratings stay as they were
+                LOG.log(Level.SEVERE, "could not save game " + id, e);
+                whiteChange = 0;
+            }
         }
-        white.send(Messages.gameOver(id, result, reason, whiteChange));
-        black.send(Messages.gameOver(id, result, reason, -whiteChange));
+        // both IDLE before GAME_OVER leaves: a client may answer GAME_OVER at once (FIND_MATCH, INVITE), and that
+        // request is checked on another thread; it must not find the player still PLAYING
         white.endGame();
         black.endGame();
+        white.send(Messages.gameOver(id, result, reason, whiteChange));
+        black.send(Messages.gameOver(id, result, reason, -whiteChange));
         listener.gameEnded(this);
+    }
+
+    // ----- clock helpers (under the lock) -----
+
+    private long stored(Colour side) {
+        return side == Colour.WHITE ? whiteMs : blackMs;
+    }
+
+    private void setStored(Colour side, long millis) {
+        if (side == Colour.WHITE) {
+            whiteMs = millis;
+        } else {
+            blackMs = millis;
+        }
+    }
+
+    /** Time left for a side at {@code now}: the side to move loses the time since its turn started. */
+    private long left(Colour side, long now) {
+        long stored = stored(side);
+        if (clockRunning && !finished && rules.turn() == side) {
+            return Math.max(0, stored - (now - turnStartedAt));
+        }
+        return stored;
+    }
+
+    private void setTimer(Duration delay, Runnable action) {
+        cancelTimer();
+        int token = ++timerToken;
+        timer = scheduler.schedule(delay, () -> fire(token, action));
+    }
+
+    /** A timer fired (timer thread): run its action under the room's lock, unless a newer timer replaced it. */
+    private synchronized void fire(int token, Runnable action) {
+        if (token == timerToken) {
+            action.run();
+        }
+    }
+
+    private void cancelTimer() {
+        timerToken++;
+        if (timer != null) {
+            timer.cancel();
+            timer = null;
+        }
     }
 
     private GameResult winnerIs(Session winner) {

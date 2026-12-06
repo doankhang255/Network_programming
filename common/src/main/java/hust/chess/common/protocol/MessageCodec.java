@@ -157,20 +157,19 @@ public final class MessageCodec {
     /** Rules that involve more than one field. */
     private static void crossCheck(MessageType type, List<String> fields) throws ProtocolException {
         switch (type) {
-            case ONLINE_LIST -> {
-                if (Integer.parseInt(fields.get(0)) < Integer.parseInt(fields.get(1))) {
-                    throw ProtocolException.badFormat(type.name(), "more friends online than players online");
-                }
-            }
             case LEADERBOARD -> {
                 if (fields.size() > 1 && Integer.parseInt(fields.get(1)) > Protocol.LEADERBOARD_SIZE) {
                     throw ProtocolException.badFormat(type.name(), "at most " + Protocol.LEADERBOARD_SIZE + " rows");
                 }
             }
             case GAME_OVER -> {
-                boolean draw = Values.GameResult.valueOf(fields.get(1)) == Values.GameResult.DRAW;
-                if (draw != Values.EndReason.valueOf(fields.get(2)).isDraw()) {
+                Values.GameResult result = Values.GameResult.valueOf(fields.get(1));
+                Values.EndReason reason = Values.EndReason.valueOf(fields.get(2));
+                if (result.kind() != reason.kind()) {
                     throw ProtocolException.badFormat(type.name(), "result " + fields.get(1) + " does not match reason " + fields.get(2));
+                }
+                if (result == Values.GameResult.ABORTED && !fields.get(3).equals("0")) {
+                    throw ProtocolException.badFormat(type.name(), "an aborted game changes no rating");
                 }
             }
             default -> {

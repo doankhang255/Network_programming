@@ -12,7 +12,7 @@ import static hust.chess.common.protocol.FieldKind.LEADERBOARD_ROW;
 import static hust.chess.common.protocol.FieldKind.MATCH_MODE;
 import static hust.chess.common.protocol.FieldKind.NAME;
 import static hust.chess.common.protocol.FieldKind.NUMBER;
-import static hust.chess.common.protocol.FieldKind.ONLINE_FRIEND;
+import static hust.chess.common.protocol.FieldKind.ONLINE_PLAYER;
 import static hust.chess.common.protocol.FieldKind.POSITIVE;
 import static hust.chess.common.protocol.FieldKind.RATING_CHANGE;
 import static hust.chess.common.protocol.FieldKind.ROOM;
@@ -24,25 +24,26 @@ import java.util.Optional;
 
 /**
  * Every message of the protocol, with its fields in each direction it is sent.
- * The code (A1, B2, ...) is the row in "Message list – Online Chess (bản ngắn)".
+ * The code (A1, B2, ...) is the row in "Message list – Online Chess" (28/11/2026).
  * {@code LEADERBOARD} is sent both ways: the request has no field, the answer has the table.
  */
 public enum MessageType {
 
     // ---- A. account ----
-    /** A1 {@code REGISTER|user|pass|id}. Fields are checked by the handler, which answers REGISTER_FAIL. */
-    REGISTER(request(TEXT, TEXT, TEXT), null),
-    REGISTER_OK(null, reply()),
+    /** A1 {@code REGISTER|user|pass}. Fields are checked by the handler, which answers REGISTER_FAIL. */
+    REGISTER(request(TEXT, TEXT), null),
+    /** {@code REGISTER_OK|id}: the id the server generated for the new account. */
+    REGISTER_OK(null, reply(ID)),
     REGISTER_FAIL(null, reply(FieldKind.REGISTER_FAIL)),
     /** A2 {@code LOGIN|user|pass}. */
     LOGIN(request(TEXT, TEXT), null),
-    /** {@code LOGIN_OK|rating|id}: the only message that sends the receiver's own id. */
+    /** {@code LOGIN_OK|rating|id}: with REGISTER_OK, the only messages that send the receiver's own id. */
     LOGIN_OK(null, reply(NUMBER, ID)),
     LOGIN_FAIL(null, reply(FieldKind.LOGIN_FAIL)),
 
     // ---- B. online list, friends, leaderboard ----
-    /** B1 {@code ONLINE_LIST|total|count|friend|...}, friend = {@code id:name:rating:status}. Server only. */
-    ONLINE_LIST(null, Signature.list(ONLINE_FRIEND, 1, NUMBER, NUMBER)),
+    /** B1 {@code ONLINE_LIST|count|player|...}, player = {@code id:name:rating:status:friend}. Server only. */
+    ONLINE_LIST(null, Signature.list(ONLINE_PLAYER, 0, NUMBER)),
     /** B2 {@code ADD_FRIEND|id}. */
     ADD_FRIEND(request(ID), null),
     ADD_FRIEND_OK(null, reply(ID, NAME)),
@@ -55,8 +56,8 @@ public enum MessageType {
     FIND_MATCH(request(MATCH_MODE), null),
     FIND_MATCH_OK(null, reply(MATCH_MODE)),
     MATCH_TIMEOUT(null, reply(MATCH_MODE)),
-    /** C2 {@code MATCH_FOUND|room|colour|opponentName|opponentRating|mode}. */
-    MATCH_FOUND(null, reply(ROOM, COLOUR, NAME, NUMBER, GAME_MODE)),
+    /** C2 {@code MATCH_FOUND|room|colour|opponentName|opponentRating|mode|clock}, clock = seconds per side. */
+    MATCH_FOUND(null, reply(ROOM, COLOUR, NAME, NUMBER, GAME_MODE, POSITIVE)),
     /** C3 {@code CANCEL_MATCH}. */
     CANCEL_MATCH(request(), null),
     CANCEL_MATCH_OK(null, reply()),
@@ -84,8 +85,8 @@ public enum MessageType {
     // ---- F. game ----
     /** F1 {@code MOVE|room|move}. */
     MOVE(request(ROOM, FieldKind.MOVE), null),
-    /** {@code MOVED|room|move|board|turn}, board = FEN, turn = side to move next. */
-    MOVED(null, reply(ROOM, FieldKind.MOVE, FEN, COLOUR)),
+    /** {@code MOVED|room|move|board|turn|whiteMs|blackMs}, board = FEN, turn = side to move next. */
+    MOVED(null, reply(ROOM, FieldKind.MOVE, FEN, COLOUR, NUMBER, NUMBER)),
     MOVE_REJECTED(null, reply(ROOM, FieldKind.MOVE_REJECTED)),
     /** F2 {@code GAME_OVER|room|result|reason|ratingChange}. */
     GAME_OVER(null, reply(ROOM, GAME_RESULT, END_REASON, RATING_CHANGE)),

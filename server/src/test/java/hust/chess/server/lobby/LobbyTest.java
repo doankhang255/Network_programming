@@ -10,7 +10,7 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** B1 (who gets ONLINE_LIST and what is in it), B2, B3, E1. */
+/** B1 (who gets ONLINE_LIST and what is in it), B2, B3, E1 of the message list (28/11). */
 class LobbyTest {
 
     private TestWorld world;
@@ -21,35 +21,43 @@ class LobbyTest {
     }
 
     @Test
-    void loginSendsTheNewTotalToEverybody() {
+    void loginSendsTheNewListToEverybody() { // A2, B1 (1) and (2)
         FakeSink bob = world.login("bob", "secret2");
         FakeSink alice = world.connect();
         world.send(alice, "LOGIN|alice|secret1");
-        assertEquals(List.of("LOGIN_OK|1200|1001", "ONLINE_LIST|2|0"), alice.lines());
-        assertEquals(List.of("ONLINE_LIST|2|0"), bob.lines());
+        assertEquals(List.of("LOGIN_OK|1200|1001", "ONLINE_LIST|1|1002:bob:1450:IDLE:N"), alice.lines());
+        assertEquals(List.of("ONLINE_LIST|1|1001:alice:1200:IDLE:N"), bob.lines());
     }
 
     @Test
-    void onlineListShowsOnlyTheReceiversOnlineFriendsSortedById() {
+    void firstPlayerOnlineGetsAnEmptyList() {
+        FakeSink alice = world.connect();
+        world.send(alice, "LOGIN|alice|secret1");
+        assertEquals(List.of("LOGIN_OK|1200|1001", "ONLINE_LIST|0"), alice.lines());
+    }
+
+    @Test
+    void onlineListHasEverybodyButMeFriendsFirstThenByName() {
         FakeSink alice = world.login("alice", "secret1");
         world.login("bob", "secret2");
         world.login("carol", "secret3");
         world.send(alice, "ADD_FRIEND|K7X2");
-        world.send(alice, "ADD_FRIEND|1002");
-        world.send(alice, "ADD_FRIEND|2001"); // dung is offline
+        world.send(alice, "ADD_FRIEND|5001"); // not an account: refused, nothing changes
         alice.clear();
         world.login("dung", "secret4");
-        assertEquals(List.of("ONLINE_LIST|4|3|1002:bob:1450:IDLE|2001:dung:1480:IDLE|K7X2:carol:1500:IDLE"), alice.lines());
+        assertEquals(List.of("ONLINE_LIST|3|K7X2:carol:1500:IDLE:Y|1002:bob:1450:IDLE:N|2001:dung:1480:IDLE:N"),
+                alice.lines());
     }
 
     @Test
-    void addFriendAnswersAndSendsAListOnlyIfTheFriendIsOnline() {
+    void addFriendAnswersAndSendsAListOnlyToMeIfTheFriendIsOnline() { // B1 (3)
         FakeSink alice = world.login("alice", "secret1");
-        world.login("bob", "secret2");
-        alice.clear();
+        FakeSink bob = world.login("bob", "secret2");
+        TestWorld.clearAll(alice, bob);
 
         world.send(alice, "ADD_FRIEND|1002");
-        assertEquals(List.of("ADD_FRIEND_OK|1002|bob", "ONLINE_LIST|2|1|1002:bob:1450:IDLE"), alice.lines());
+        assertEquals(List.of("ADD_FRIEND_OK|1002|bob", "ONLINE_LIST|1|1002:bob:1450:IDLE:Y"), alice.lines());
+        assertEquals(List.of(), bob.lines(), "only the player who added gets a new list");
 
         alice.clear();
         world.send(alice, "ADD_FRIEND|k7x2"); // offline, lower case
@@ -75,27 +83,27 @@ class LobbyTest {
         world.send(alice, "ADD_FRIEND|1002");
         TestWorld.clearAll(alice, bob);
         world.send(bob, "FIND_MATCH|RANKED");
-        assertEquals(List.of("ONLINE_LIST|2|1|1002:bob:1450:SEARCHING"), alice.lines(), "alice follows bob");
-        assertEquals(List.of("FIND_MATCH_OK|RANKED"), bob.lines(), "bob has no friend, so his list is not sent");
+        assertEquals(List.of("ONLINE_LIST|1|1002:bob:1450:SEARCHING:Y"), alice.lines(), "alice added bob");
+        assertEquals(List.of("FIND_MATCH_OK|RANKED", "ONLINE_LIST|1|1001:alice:1200:IDLE:N"), bob.lines(),
+                "bob did not add alice");
     }
 
     @Test
-    void statusChangeGoesOnlyToFollowers() {
+    void statusChangeGoesToEverybodyOnline() {
         FakeSink alice = world.login("alice", "secret1");
         FakeSink bob = world.login("bob", "secret2");
         FakeSink carol = world.login("carol", "secret3");
         world.send(alice, "ADD_FRIEND|K7X2");
-        world.send(bob, "ADD_FRIEND|K7X2");
         TestWorld.clearAll(alice, bob, carol);
 
         world.send(carol, "FIND_MATCH|RANKED");
-        assertEquals(List.of("ONLINE_LIST|3|1|K7X2:carol:1500:SEARCHING"), alice.lines());
-        assertEquals(List.of("ONLINE_LIST|3|1|K7X2:carol:1500:SEARCHING"), bob.lines());
+        assertEquals(List.of("ONLINE_LIST|2|K7X2:carol:1500:SEARCHING:Y|1002:bob:1450:IDLE:N"), alice.lines());
+        assertEquals(List.of("ONLINE_LIST|2|1001:alice:1200:IDLE:N|K7X2:carol:1500:SEARCHING:N"), bob.lines());
 
-        TestWorld.clearAll(alice, bob);
+        TestWorld.clearAll(alice, bob, carol);
         world.send(carol, "CANCEL_MATCH");
-        assertEquals(List.of("CANCEL_MATCH_OK"), carol.lines().subList(1, 2));
-        assertEquals(List.of("ONLINE_LIST|3|1|K7X2:carol:1500:IDLE"), alice.lines());
+        assertEquals("CANCEL_MATCH_OK", carol.lines().get(0));
+        assertEquals(List.of("ONLINE_LIST|2|K7X2:carol:1500:IDLE:Y|1002:bob:1450:IDLE:N"), alice.lines());
     }
 
     @Test
@@ -109,7 +117,7 @@ class LobbyTest {
 
         assertTrue(alice.isClosed());
         assertEquals(List.of(), alice.lines());
-        assertEquals(List.of("ONLINE_LIST|1|0"), bob.lines());
+        assertEquals(List.of("ONLINE_LIST|0"), bob.lines());
         assertEquals(1, world.lobby.onlineCount());
     }
 
@@ -119,7 +127,7 @@ class LobbyTest {
         FakeSink bob = world.login("bob", "secret2");
         bob.clear();
         world.disconnect(alice);
-        assertEquals(List.of("ONLINE_LIST|1|0"), bob.lines());
+        assertEquals(List.of("ONLINE_LIST|0"), bob.lines());
         FakeSink again = world.connect();
         world.send(again, "LOGIN|alice|secret1");
         assertEquals("LOGIN_OK|1200|1001", again.lines().get(0));
@@ -131,6 +139,19 @@ class LobbyTest {
             assertTrue(hust.chess.common.protocol.Protocol.isValidUsername(account.username()), account.username());
             assertTrue(hust.chess.common.protocol.Protocol.isValidId(account.id()), account.id());
         }
+    }
+
+    @Test
+    void leaderboardOfTheTestGuide() { // test guide B7: lan and alice both 1200, lan reached it first
+        hust.chess.server.auth.InMemoryUserStore store = hust.chess.server.auth.InMemoryUserStore.withTestAccounts();
+        TestWorld guide = new TestWorld(store);
+        FakeSink alice = guide.connect();
+        guide.send(alice, "REGISTER|alice|secret1");
+        String id = alice.last().substring("REGISTER_OK|".length());
+        guide.send(alice, "LOGIN|alice|secret1");
+        guide.send(alice, "LEADERBOARD");
+        assertEquals("LEADERBOARD|6|6|1:1005:binh:1610|2:1001:khang:1500|3:1002:minh:1450|4:1004:anh:1320"
+                + "|5:1003:lan:1200|6:" + id + ":alice:1200", alice.last());
     }
 
     @Test

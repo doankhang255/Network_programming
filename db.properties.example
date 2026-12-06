@@ -1,0 +1,15 @@
+# Copy to db.properties (not committed: .gitignore) and fill in, then start the server with
+#   java -jar server/target/chess-server.jar 5050 --db=db.properties
+# The server creates the tables itself (server/src/main/resources/db/schema.sql) and adds the
+# 5 test accounts of README.md if the users table is empty.
+
+db.url=jdbc:mysql://localhost:3306/chess?allowPublicKeyRetrieval=true&useSSL=false
+db.user=chess
+db.password=change-me
+
+# Connections kept open (default 4). 0 = a new connection for every query (slow, only for the benchmark).
+db.pool.size=4
+
+# PBKDF2 iterations for new passwords (default 100000, about 25–40 ms per LOGIN, see docs/benchmark.md).
+# Old hashes keep their own count, so changing this is safe.
+password.iterations=100000

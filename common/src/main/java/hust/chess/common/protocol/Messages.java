@@ -27,8 +27,8 @@ public final class Messages {
     // ===================== client -> server =====================
 
     /** A1 */
-    public static Message register(String username, String password, String id) {
-        return Message.of(REGISTER, username, password, id);
+    public static Message register(String username, String password) {
+        return Message.of(REGISTER, username, password);
     }
 
     /** A2 */
@@ -103,8 +103,9 @@ public final class Messages {
 
     // ===================== server -> client =====================
 
-    public static Message registerOk() {
-        return Message.of(REGISTER_OK);
+    /** {@code REGISTER_OK|id}: the id the server generated. */
+    public static Message registerOk(String id) {
+        return Message.of(REGISTER_OK, Protocol.normalizeId(id));
     }
 
     public static Message registerFail(RegisterFail reason) {
@@ -119,13 +120,12 @@ public final class Messages {
         return Message.of(LOGIN_FAIL, reason);
     }
 
-    /** B1 {@code ONLINE_LIST|total|count|friend|...}: total players online, then the receiver's online friends. */
-    public static Message onlineList(int total, List<OnlineFriend> friends) {
-        List<String> fields = new ArrayList<>(friends.size() + 2);
-        fields.add(String.valueOf(total));
-        fields.add(String.valueOf(friends.size()));
-        for (OnlineFriend friend : friends) {
-            fields.add(friend.encode());
+    /** B1 {@code ONLINE_LIST|count|player|...}: everybody online except the receiver, in the order given. */
+    public static Message onlineList(List<OnlinePlayer> players) {
+        List<String> fields = new ArrayList<>(players.size() + 1);
+        fields.add(String.valueOf(players.size()));
+        for (OnlinePlayer player : players) {
+            fields.add(player.encode());
         }
         return new Message(ONLINE_LIST, fields);
     }
@@ -157,9 +157,10 @@ public final class Messages {
         return Message.of(MATCH_TIMEOUT, mode);
     }
 
-    /** C2, one copy per player: the receiver's colour, the opponent's name and rating. */
-    public static Message matchFound(String room, Colour colour, String opponentName, int opponentRating, GameMode mode) {
-        return Message.of(MATCH_FOUND, room, colour, opponentName, opponentRating, mode);
+    /** C2, one copy per player: the receiver's colour, the opponent's name and rating, seconds per side. */
+    public static Message matchFound(String room, Colour colour, String opponentName, int opponentRating, GameMode mode,
+                                     int clockSeconds) {
+        return Message.of(MATCH_FOUND, room, colour, opponentName, opponentRating, mode, clockSeconds);
     }
 
     public static Message cancelMatchOk() {
@@ -187,8 +188,9 @@ public final class Messages {
         return Message.of(INVITE_EXPIRED, Protocol.normalizeId(otherId));
     }
 
-    public static Message moved(String room, String uci, String fen, Colour turn) {
-        return Message.of(MOVED, room, uci, fen, turn);
+    /** F1 to both players: the board after the move, side to move, milliseconds left for white and black. */
+    public static Message moved(String room, String uci, String fen, Colour turn, long whiteMs, long blackMs) {
+        return Message.of(MOVED, room, uci, fen, turn, whiteMs, blackMs);
     }
 
     public static Message moveRejected(String room, MoveRejected reason) {
@@ -220,10 +222,10 @@ public final class Messages {
 
     // ===================== readers for list messages =====================
 
-    /** Content of {@code ONLINE_LIST}. */
-    public record OnlineList(int total, List<OnlineFriend> friends) {
+    /** Content of {@code ONLINE_LIST}: everybody online except the receiver. */
+    public record OnlineList(List<OnlinePlayer> players) {
         public OnlineList {
-            friends = List.copyOf(friends);
+            players = List.copyOf(players);
         }
     }
 
@@ -237,11 +239,11 @@ public final class Messages {
     /** Reads a parsed ONLINE_LIST (from {@link MessageCodec#parseServerMessage}). */
     public static OnlineList readOnlineList(Message message) {
         requireType(message, ONLINE_LIST);
-        List<OnlineFriend> friends = new ArrayList<>();
-        for (String element : message.fields().subList(2, message.fields().size())) {
-            friends.add(OnlineFriend.tryParse(element));
+        List<OnlinePlayer> players = new ArrayList<>();
+        for (String element : message.fields().subList(1, message.fields().size())) {
+            players.add(OnlinePlayer.tryParse(element));
         }
-        return new OnlineList(message.intField(0), friends);
+        return new OnlineList(players);
     }
 
     /** Reads a parsed LEADERBOARD answer (from {@link MessageCodec#parseServerMessage}). */

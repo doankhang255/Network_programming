@@ -40,6 +40,23 @@ public interface MessageLog {
         return to(System.out);
     }
 
+    /** Prints to both logs, e.g. the console and the client's log panel. */
+    static MessageLog tee(MessageLog first, MessageLog second) {
+        return new MessageLog() {
+            @Override
+            public void sent(String peer, String line) {
+                first.sent(peer, line);
+                second.sent(peer, line);
+            }
+
+            @Override
+            public void received(String peer, String line) {
+                first.received(peer, line);
+                second.received(peer, line);
+            }
+        };
+    }
+
     static MessageLog none() {
         return new MessageLog() {
             @Override

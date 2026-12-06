@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 
 /**
  * Constants and field rules shared by client and server.
- * Source: "Message list – Online Chess (bản ngắn)", 29/11/2026. See PROTOCOL.md.
+ * Source: "Message list – Online Chess" (bản đầy đủ và bản ngắn), 28/11/2026. See PROTOCOL.md.
  */
 public final class Protocol {
 
@@ -29,7 +29,7 @@ public final class Protocol {
 
     /**
      * Longest line the client accepts from the server. Larger than {@link #MAX_LINE_LENGTH} because
-     * an ONLINE_LIST with many online friends can go past 1024 characters.
+     * an ONLINE_LIST with many players online can go past 1024 characters.
      */
     public static final int MAX_CLIENT_READ_LENGTH = 64 * 1024;
 
@@ -38,16 +38,23 @@ public final class Protocol {
     public static final int INVITE_TIMEOUT_SECONDS = 30;
     public static final int MATCH_TIMEOUT_SECONDS = 60;
     public static final int MAX_DRAW_OFFERS_PER_GAME = 3;
+    /** C2 {@code clock}: seconds each side has, no increment. */
+    public static final int CLOCK_SECONDS = 600;
+    /** C2/F2: white must make the first move within this many seconds of MATCH_FOUND, or the game is ABORTED. */
+    public static final int FIRST_MOVE_SECONDS = 30;
 
     public static final Pattern USERNAME_PATTERN = Pattern.compile("[A-Za-z0-9_]{3,16}");
 
     /** Player id as typed: 4 letters or digits, any case. The canonical form is upper case. */
     public static final Pattern ID_PATTERN = Pattern.compile("[A-Za-z0-9]{4}");
 
+    /** Characters of an id the server generates (A1): upper-case letters and digits. */
+    public static final String ID_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+
     public static final int PASSWORD_MIN_LENGTH = 4;
     public static final int PASSWORD_MAX_LENGTH = 32;
-    /** Characters a password must not contain (the short spec says "không chứa | : ;"). */
-    public static final String PASSWORD_FORBIDDEN = "|:;";
+    /** Characters a password must not contain: only the field separator (A1 "không chứa |"). */
+    public static final String PASSWORD_FORBIDDEN = "|";
 
     private Protocol() {
     }
@@ -71,6 +78,11 @@ public final class Protocol {
 
     public static boolean isValidId(String id) {
         return id != null && ID_PATTERN.matcher(id).matches();
+    }
+
+    /** Usernames are not case-sensitive (Alice = alice): the key used to compare them. */
+    public static String usernameKey(String username) {
+        return username.toLowerCase(Locale.ROOT);
     }
 
     /** Ids are not case-sensitive: {@code k7x2} and {@code K7X2} are the same player. */
