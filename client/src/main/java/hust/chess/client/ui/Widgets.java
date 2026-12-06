@@ -231,7 +231,7 @@ final class Widgets {
 
     // ------------------------------------------------------------------ inputs
 
-    /** Rounded border; green when the field has the focus. */
+    /** Rounded border; green when the field has the focus, red while it holds a wrong value ({@link #setError}). */
     static final class RoundBorder extends AbstractBorder {
         private final JComponent owner;
 
@@ -242,8 +242,9 @@ final class Widgets {
         @Override
         public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
             Graphics2D g2 = smooth(g);
-            g2.setColor(owner.isFocusOwner() ? Theme.GREEN : Theme.BORDER);
-            g2.setStroke(new BasicStroke(owner.isFocusOwner() ? 2f : 1f));
+            boolean error = Boolean.TRUE.equals(owner.getClientProperty("error"));
+            g2.setColor(error ? new Color(0xFF6B6B) : owner.isFocusOwner() ? Theme.GREEN : Theme.BORDER);
+            g2.setStroke(new BasicStroke(error || owner.isFocusOwner() ? 2f : 1f));
             g2.drawRoundRect(x + 1, y + 1, width - 3, height - 3, Theme.RADIUS, Theme.RADIUS);
             g2.dispose();
         }
@@ -252,6 +253,12 @@ final class Widgets {
         public Insets getBorderInsets(Component c) {
             return new Insets(10, 12, 10, 12);
         }
+    }
+
+    /** Marks an input as holding a wrong value (red border) or clears the mark. */
+    static void setError(JComponent field, boolean error) {
+        field.putClientProperty("error", error);
+        field.repaint();
     }
 
     private static void styleInput(JTextComponent field, String placeholder) {
@@ -313,7 +320,10 @@ final class Widgets {
 
     // ------------------------------------------------------------------ toast
 
-    /** Short message shown at the top of the window that fades out after a few seconds. */
+    /**
+     * Short message that fades out after a few seconds, in the free middle part of the top bar: between the logo
+     * and the buttons on the right, so it never covers a control or the board.
+     */
     static final class Toast extends JComponent {
         enum Type { INFO, SUCCESS, ERROR }
 
@@ -340,12 +350,16 @@ final class Widgets {
                 layers.add(this, JLayeredPane.POPUP_LAYER);
             }
             this.type = newType;
-            text.setText(message);
             FontMetrics fm = text.getFontMetrics(text.getFont());
-            int w = Math.min(Math.max(200, layers.getWidth() - 640), fm.stringWidth(message) + 64);
+            int left = 270;                          // after the logo and the app name
+            int right = layers.getWidth() - 470;     // before Bảng xếp hạng / Đăng xuất / the player
+            int room = Math.max(240, right - left);
+            int w = Math.min(room, fm.stringWidth(message) + 64);
+            boolean wrap = fm.stringWidth(message) + 64 > room;
+            text.setText(wrap ? "<html><div style='text-align:center'>" + message + "</div></html>" : message);
             int h = 46;
-            setBounds((layers.getWidth() - w) / 2, 6, w, h); // in the middle of the top bar, never over the board
-            text.setBounds(28, 0, w - 40, h);
+            setBounds(left + (room - w) / 2, 6, w, h);
+            text.setBounds(22, 0, w - 30, h - 4);
             shownAt = System.currentTimeMillis();
             alpha = 1f;
             setVisible(true);

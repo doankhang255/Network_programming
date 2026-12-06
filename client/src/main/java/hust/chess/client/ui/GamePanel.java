@@ -255,6 +255,7 @@ final class GamePanel extends JPanel {
         waitingServer = true;
         view.setWaiting(true);
         info("Đã gửi nước đi, chờ server xác nhận…", false);
+        updateTurn();
         app.move(room, uci);
     }
 
@@ -267,6 +268,7 @@ final class GamePanel extends JPanel {
     /** F1 MOVED: the board (FEN) the server accepted, times; the side to move is read from the FEN. */
     void moved(String uci, String fen, long newWhiteMs, long newBlackMs) {
         moveAnswered();
+        String san = board.san(uci); // on the position before the move: e4, Nf3, O-O… for the move list
         board.load(fen);
         Colour turn = board.sideToMove();
         whiteMs = newWhiteMs;
@@ -275,10 +277,10 @@ final class GamePanel extends JPanel {
         turnStartedNanos = System.nanoTime();
         moveCount++;
         if (moveCount % 2 == 1) {
-            moves.addElement(new String[] {String.valueOf((moveCount + 1) / 2), uci, ""});
+            moves.addElement(new String[] {String.valueOf((moveCount + 1) / 2), san, ""});
         } else {
             String[] last = moves.get(moves.size() - 1);
-            moves.set(moves.size() - 1, new String[] {last[0], last[1], uci});
+            moves.set(moves.size() - 1, new String[] {last[0], last[1], san});
         }
         moveList.ensureIndexIsVisible(moves.size() - 1);
         view.setLastMove(uci);
@@ -292,6 +294,7 @@ final class GamePanel extends JPanel {
     }
 
     void moveRejected(String reason) {
+        view.flashRejected();
         moveAnswered();
         info(Texts.moveRejected(reason), true);
         view.clearSelection();
@@ -362,6 +365,7 @@ final class GamePanel extends JPanel {
     void leave() {
         room = null;
         finished = true;
+        updateTurn();
         ticker.stop();
         view.setInteractive(false);
     }
@@ -373,6 +377,18 @@ final class GamePanel extends JPanel {
         offerDraw.setToolTipText("Mỗi ván tối đa " + Protocol.MAX_DRAW_OFFERS_PER_GAME + " lần, còn "
                 + (Protocol.MAX_DRAW_OFFERS_PER_GAME - myOffers));
         resign.setEnabled(playing);
+    }
+
+    /**
+     * Whose turn it is, shown where the player looks (next to the clock of the side to move, and a green frame
+     * around the board on my turn), not only as a line of text in the side column.
+     */
+    private void updateTurn() {
+        boolean playing = myColour != null && !finished && room != null;
+        boolean mine = playing && board.sideToMove() == myColour;
+        myBar.setTurn(mine ? (waitingServer ? "Đã gửi, chờ server…" : "Lượt của bạn") : null);
+        opponentBar.setTurn(playing && !mine ? "Đối thủ đang nghĩ…" : null);
+        view.setMyTurn(mine && !waitingServer);
     }
 
     private void updateClocks() {
@@ -393,6 +409,7 @@ final class GamePanel extends JPanel {
         boolean running = clockRunning && !finished;
         myBar.setClock(myColour == Colour.WHITE ? white : black, running && turn == myColour);
         opponentBar.setClock(myColour == Colour.WHITE ? black : white, running && turn != myColour);
+        updateTurn();
         if (!clockRunning && !finished && moveCount == 0) {
             long left = Protocol.FIRST_MOVE_SECONDS - (System.nanoTime() - matchFoundNanos) / 1_000_000_000L;
             if (left >= 0) {
@@ -454,6 +471,7 @@ final class GamePanel extends JPanel {
         private final JLabel name = Widgets.label(" ", Font.BOLD, 16, Theme.TEXT);
         private final JLabel detail = Widgets.label(" ", Font.PLAIN, 13, Theme.TEXT_3);
         private final Clock clock = new Clock();
+        private final TurnTag turn = new TurnTag();
 
         PlayerBar() {
             super(new BorderLayout(12, 0));
@@ -465,7 +483,15 @@ final class GamePanel extends JPanel {
             who.add(avatar);
             who.add(text);
             add(who, BorderLayout.CENTER);
-            add(clock, BorderLayout.EAST);
+            JPanel right = Widgets.clear(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+            right.add(turn);
+            right.add(clock);
+            add(right, BorderLayout.EAST);
+        }
+
+        /** @param text "Lượt của bạn", "Đối thủ đang nghĩ…", or null for nothing */
+        void setTurn(String text) {
+            turn.set(text);
         }
 
         void setPlayer(String playerName, int rating, Colour colour) {
@@ -476,6 +502,42 @@ final class GamePanel extends JPanel {
 
         void setClock(long millis, boolean running) {
             clock.set(millis, running);
+        }
+    }
+
+    /** Small pill next to a clock: whose turn it is (green for mine, grey for the opponent's). */
+    private static final class TurnTag extends JComponent {
+        private String text;
+
+        TurnTag() {
+            setPreferredSize(new Dimension(170, 48));
+        }
+
+        void set(String newText) {
+            if (!java.util.Objects.equals(text, newText)) {
+                text = newText;
+                repaint();
+            }
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            if (text == null) {
+                return;
+            }
+            Graphics2D g2 = Widgets.smooth(g);
+            g2.setFont(Theme.font(Font.BOLD, 13));
+            FontMetrics fm = g2.getFontMetrics();
+            int w = fm.stringWidth(text) + 24;
+            int h = 28;
+            int x = getWidth() - w;
+            int y = (getHeight() - h) / 2;
+            boolean mine = text.startsWith("Lượt") || text.startsWith("Đã gửi");
+            g2.setColor(mine ? Theme.GREEN : Theme.SURFACE_2);
+            g2.fillRoundRect(x, y, w, h, h, h);
+            g2.setColor(mine ? Color.WHITE : Theme.TEXT_2);
+            g2.drawString(text, x + 12, y + (h - fm.getHeight()) / 2 + fm.getAscent());
+            g2.dispose();
         }
     }
 

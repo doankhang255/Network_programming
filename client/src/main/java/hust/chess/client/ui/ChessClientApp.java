@@ -76,8 +76,6 @@ public final class ChessClientApp {
     private boolean loggingOut;
     /** Username of the last LOGIN sent: the server does not send the player's own name back. */
     private String pendingUsername = "";
-    /** One window per invitation received (several can be open at once), by inviter id. */
-    private final Map<String, InviteDialog> inviteDialogs = new LinkedHashMap<>();
 
     private ChessClientApp(String host, int port) {
         this.host = host;
@@ -328,6 +326,14 @@ public final class ChessClientApp {
         send(Messages.cancelInvite(id));
     }
 
+    void acceptInvite(String inviterId) {
+        send(Messages.acceptInvite(inviterId));
+    }
+
+    void declineInvite(String inviterId) {
+        send(Messages.declineInvite(inviterId));
+    }
+
     void logout() {
         loggingOut = true;
         send(Messages.logout()); // no answer: the server closes the connection
@@ -367,11 +373,11 @@ public final class ChessClientApp {
     private void handle(Message m) {
         switch (m.type()) {
             case REGISTER_OK -> {
-                loginPanel.showInfo("Đăng ký thành công! Hãy đăng nhập.");
+                loginPanel.registered();
                 Dialogs.info(frame, "Tạo tài khoản thành công", "Id của bạn là <b style='color:#81b64c;font-size:18px'>"
                         + m.field(0) + "</b><br>Đưa id này cho bạn bè để họ thêm bạn. Giờ hãy đăng nhập.");
             }
-            case REGISTER_FAIL -> loginPanel.showError(Texts.registerFail(m.field(0)));
+            case REGISTER_FAIL -> loginPanel.registerFailed(m.field(0));
             case LOGIN_OK -> {
                 myRating = m.intField(0);
                 myId = m.field(1);
@@ -473,29 +479,23 @@ public final class ChessClientApp {
     }
 
     /**
-     * D1 for the invitee: one small window per invitation, with Accept / Decline, stacked under each other;
-     * each closes itself on its INVITE_EXPIRED, and all close on MATCH_FOUND or FIND_MATCH_OK.
+     * D1 for the invitee: one more row in the "Lời mời chơi" card of the lobby (several at once), plus a short note,
+     * which also says where to answer when the player is still on the result screen of a game.
      */
     private void invited(String inviterId, String inviterName) {
         if (gamePanel.isPlaying() || lobbyPanel.isSearching()) { // the server only invites IDLE players
             appendLog("!! bỏ qua INVITED: không ở trạng thái rảnh");
             return;
         }
-        InviteDialog old = inviteDialogs.get(inviterId);
-        if (old != null) {
-            old.close();
-        }
-        InviteDialog dialog = new InviteDialog(inviterId, inviterName, inviteDialogs.size());
-        inviteDialogs.put(inviterId, dialog);
-        dialog.setVisible(true);
+        lobbyPanel.addIncoming(inviterId, inviterName);
+        toast(inviterName + " mời bạn chơi" + (screen.equals(LOBBY) ? "." : " · về sảnh để trả lời."),
+                Widgets.Toast.Type.INFO);
     }
 
-    /** D4: closes the window of that invitation (received), or ends my own invitation (sent). */
+    /** D4: removes that invitation (received), or ends my own invitation (sent). */
     private void inviteExpired(String otherId, String reason) {
         String name = lobbyPanel.nameOf(otherId);
-        InviteDialog dialog = inviteDialogs.get(otherId);
-        if (dialog != null) {
-            dialog.close();
+        if (lobbyPanel.removeIncoming(otherId)) {
             lobbyPanel.info(Texts.inviteExpired(name, reason, true), false);
         } else if (otherId.equals(lobbyPanel.pendingInviteTo())) {
             lobbyPanel.inviteEnded(Texts.inviteExpired(name, reason, false));
@@ -505,10 +505,7 @@ public final class ChessClientApp {
     }
 
     private void closeInviteDialogs() {
-        for (InviteDialog dialog : inviteDialogs.values().toArray(new InviteDialog[0])) {
-            dialog.close();
-        }
-        inviteDialogs.clear();
+        lobbyPanel.clearIncoming();
     }
 
     /** G1. Late answers (a cancel after MATCH_FOUND, a draw answer after the game ended) are expected and harmless. */
@@ -535,66 +532,6 @@ public final class ChessClientApp {
                     gamePanel.info(text, true);
                 }
             }
-        }
-    }
-
-    /** The invitation window of the invitee, with the seconds left (the server cancels after 30 s). */
-    private final class InviteDialog extends JDialog {
-        final String inviterId;
-        private final Timer countdown;
-        private int secondsLeft = hust.chess.common.protocol.Protocol.INVITE_TIMEOUT_SECONDS;
-
-        InviteDialog(String inviterId, String inviterName, int slot) {
-            super(frame, "Lời mời chơi", false);
-            this.inviterId = inviterId;
-            setUndecorated(true);
-            JLabel text = Widgets.label(" ", Font.PLAIN, 14, Theme.TEXT_2);
-            Widgets.FlatButton accept = Widgets.button("Chơi", Widgets.Kind.PRIMARY);
-            Widgets.FlatButton decline = Widgets.button("Từ chối", Widgets.Kind.SECONDARY);
-            Widgets.Avatar avatar = new Widgets.Avatar(48);
-            avatar.setPlayerName(inviterName);
-            JPanel content = new JPanel(new BorderLayout(14, 14));
-            content.setBackground(Theme.SURFACE);
-            content.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Theme.GREEN, 2),
-                    BorderFactory.createEmptyBorder(18, 20, 16, 20)));
-            JPanel info = Widgets.clear(new java.awt.GridLayout(2, 1, 0, 2));
-            info.add(Widgets.label(inviterName + " mời bạn chơi", Font.BOLD, 17, Theme.TEXT));
-            info.add(text);
-            content.add(avatar, BorderLayout.WEST);
-            content.add(info, BorderLayout.CENTER);
-            JPanel buttons = Widgets.clear(new java.awt.GridLayout(1, 2, 8, 0));
-            buttons.add(decline);
-            buttons.add(accept);
-            content.add(buttons, BorderLayout.SOUTH);
-            setContentPane(content);
-            Runnable update = () -> text.setText("id " + inviterId + " · ván riêng, không tính Elo · còn "
-                    + Math.max(0, secondsLeft) + " giây");
-            update.run();
-            countdown = new Timer(1000, e -> {
-                secondsLeft--;
-                update.run();
-            });
-            countdown.start();
-            accept.addActionListener(e -> {
-                send(Messages.acceptInvite(inviterId));
-                close();
-            });
-            decline.addActionListener(e -> {
-                send(Messages.declineInvite(inviterId));
-                close();
-                toast("Đã từ chối lời mời của " + inviterName + ".", Widgets.Toast.Type.INFO);
-            });
-            setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
-            pack();
-            setSize(Math.max(getWidth(), 420), getHeight());
-            Point p = frame.getLocationOnScreen();
-            setLocation(p.x + frame.getWidth() - getWidth() - 30, p.y + 90 + slot * (getHeight() + 10));
-        }
-
-        void close() {
-            countdown.stop();
-            dispose();
-            inviteDialogs.remove(inviterId, this);
         }
     }
 

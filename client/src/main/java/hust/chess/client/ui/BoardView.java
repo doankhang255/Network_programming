@@ -34,6 +34,19 @@ final class BoardView extends JComponent {
     private boolean interactive;
     /** A move was sent and the server has not answered yet (MOVED / MOVE_REJECTED): no second move. */
     private boolean waiting;
+    /** The move sent and waiting for the server: drawn faintly (from / to and a see-through piece). */
+    private int[] pendingFrom;
+    private int[] pendingTo;
+    /** The move the server just refused (MOVE_REJECTED): red for a moment. */
+    private int[] rejectedFrom;
+    private int[] rejectedTo;
+    private final javax.swing.Timer rejectedTimer = new javax.swing.Timer(900, e -> {
+        rejectedFrom = null;
+        rejectedTo = null;
+        repaint();
+    });
+    /** It is the player's turn: a green frame around the board. */
+    private boolean myTurn;
     private int[] selected;
     private List<int[]> targets = new ArrayList<>();
     private int[] lastFrom;
@@ -78,8 +91,29 @@ final class BoardView extends JComponent {
         this.waiting = waiting;
         if (waiting) {
             clearSelection();
+        } else {
+            pendingFrom = null;
+            pendingTo = null;
         }
         repaint();
+    }
+
+    /** MOVE_REJECTED: the faint move turns red for a moment, then disappears (the board did not change). */
+    void flashRejected() {
+        if (pendingFrom != null) {
+            rejectedFrom = pendingFrom;
+            rejectedTo = pendingTo;
+            rejectedTimer.setRepeats(false);
+            rejectedTimer.restart();
+        }
+        setWaiting(false);
+    }
+
+    void setMyTurn(boolean mine) {
+        if (mine != myTurn) {
+            myTurn = mine;
+            repaint();
+        }
     }
 
     void setLastMove(String uci) {
@@ -141,8 +175,14 @@ final class BoardView extends JComponent {
                 }
             }
             String uci = LocalBoard.uci(selected[0], selected[1], square[0], square[1], promotion);
+            pendingFrom = selected;
+            pendingTo = square;
             clearSelection();
-            onMove.accept(uci);
+            onMove.accept(uci); // the panel locks the board (setWaiting) while the server decides
+            if (!waiting) {
+                pendingFrom = null;
+                pendingTo = null;
+            }
             return;
         }
         if (piece != null && piece.colour() == myColour) {
@@ -184,6 +224,14 @@ final class BoardView extends JComponent {
                     g.setColor(Theme.HIGHLIGHT);
                     g.fillRect(x, y, c, c);
                 }
+                if (waiting && (same(sq, pendingFrom) || same(sq, pendingTo))) {
+                    g.setColor(new Color(76, 142, 217, 120));
+                    g.fillRect(x, y, c, c);
+                }
+                if (same(sq, rejectedFrom) || same(sq, rejectedTo)) {
+                    g.setColor(new Color(224, 40, 40, 140));
+                    g.fillRect(x, y, c, c);
+                }
                 if (same(sq, check)) {
                     java.awt.RadialGradientPaint glow = new java.awt.RadialGradientPaint(
                             x + c / 2f, y + c / 2f, c * 0.62f, new float[] {0f, 0.55f, 1f},
@@ -202,7 +250,21 @@ final class BoardView extends JComponent {
                 }
                 PieceOnSquare piece = board.pieceAt(sq[0], sq[1]);
                 if (piece != null) {
+                    java.awt.Composite normal = g.getComposite();
+                    if (waiting && same(sq, pendingFrom)) { // the piece is on its way: half visible at both ends
+                        g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, 0.45f));
+                    }
                     drawPiece(g, piece, x, y, c);
+                    g.setComposite(normal);
+                }
+                if (waiting && same(sq, pendingTo) && pendingFrom != null) {
+                    PieceOnSquare moving = board.pieceAt(pendingFrom[0], pendingFrom[1]);
+                    if (moving != null) {
+                        java.awt.Composite normal = g.getComposite();
+                        g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, 0.55f));
+                        drawPiece(g, moving, x, y, c);
+                        g.setComposite(normal);
+                    }
                 }
                 if (isTarget(sq)) {
                     g.setColor(Theme.MOVE_DOT);
@@ -216,6 +278,11 @@ final class BoardView extends JComponent {
                     }
                 }
             }
+        }
+        if (myTurn && interactive) {
+            g.setColor(Theme.GREEN);
+            g.setStroke(new BasicStroke(5f));
+            g.drawRoundRect(ox + 2, oy + 2, c * 8 - 5, c * 8 - 5, 8, 8);
         }
         g.dispose();
     }
