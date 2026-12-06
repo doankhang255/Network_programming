@@ -85,8 +85,8 @@ final class LoginPanel extends JPanel {
         dot.setForeground(Theme.TEXT_3);
         serverRow.add(dot);
         serverRow.add(server);
-        c.insets = new Insets(0, 0, 18, 0);
-        card.add(serverRow, c);
+        c.insets = new Insets(0, 0, 22, 0);
+        // the server address and connection state are in the message line under the button
 
         c.gridy++;
         card.add(tabs, c);
@@ -123,8 +123,7 @@ final class LoginPanel extends JPanel {
         card.add(message, c);
         c.gridy++;
         c.insets = new Insets(4, 0, 0, 0);
-        idHint.setHorizontalAlignment(SwingConstants.CENTER);
-        card.add(idHint, c);
+
         add(card);
 
         submit.addActionListener(e -> submit());
@@ -147,7 +146,7 @@ final class LoginPanel extends JPanel {
     }
 
     private static JLabel note() {
-        return Widgets.label(" ", Font.PLAIN, 14, Theme.TEXT_3);
+        return Widgets.label(" ", Font.BOLD, 15, Theme.TEXT_3);
     }
 
     /** Editing a field removes its error mark at once (the error described the old value). */
@@ -177,11 +176,9 @@ final class LoginPanel extends JPanel {
         });
     }
 
+    /** Nothing under a field unless its value is wrong (the rules are in the error text). */
     private String helpFor(JLabel note) {
-        if (!registerMode) {
-            return " ";
-        }
-        return note == userNote ? USER_HELP : note == passNote ? PASS_HELP : CONFIRM_HELP;
+        return " ";
     }
 
     /** Login tab or register tab: the register tab adds "repeat password" and shows the rules under the fields. */

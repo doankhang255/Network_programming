@@ -72,7 +72,7 @@ final class LobbyPanel extends JPanel {
     private final JPanel playArea = Widgets.clear(playCards);
     private final Widgets.Spinner spinner = new Widgets.Spinner(86);
     private final JLabel waitTitle = Widgets.label(" ", Font.BOLD, 22, Theme.TEXT);
-    private final JLabel waitDetail = Widgets.label(" ", Font.PLAIN, 16, Theme.TEXT_3);
+    private final JLabel waitDetail = Widgets.label(" ", Font.BOLD, 17, Theme.TEXT_2);
     private final JLabel waitTime = new JLabel("0:00");
     private final Timer waitTimer;
 
@@ -120,19 +120,21 @@ final class LobbyPanel extends JPanel {
         JPanel column = Widgets.clear(new GridBagLayout());
         GridBagConstraints c = new GridBagConstraints();
         c.gridx = 0;
-        c.fill = GridBagConstraints.HORIZONTAL;
+        c.fill = GridBagConstraints.BOTH;
+        c.weightx = 1;
+        c.weighty = 1;                       // the two tiles share the height: the column ends with the list
         c.insets = new Insets(0, 0, 16, 0);
         column.add(playCard(), c);
+        c.weighty = 0;
+        c.insets = new Insets(0, 0, 0, 0);
         column.add(friendCard(), c);
-        c.weighty = 1;
-        column.add(Widgets.clear(new BorderLayout()), c);
         column.setPreferredSize(new Dimension(360, 10));
         return column;
     }
 
     /** Two big mode tiles; while searching or waiting for my invitation, a card with the timer and "Hủy". */
     private JComponent playCard() {
-        JPanel idle = Widgets.clear(new GridLayout(2, 1, 0, 14));
+        JPanel idle = Widgets.clear(new GridLayout(2, 1, 0, 16));
         idle.add(random);
         idle.add(ranked);
 
@@ -155,7 +157,7 @@ final class LobbyPanel extends JPanel {
 
         playArea.add(idle, IDLE_VIEW);
         playArea.add(wait, WAIT_VIEW);
-        playArea.setPreferredSize(new Dimension(360, 300));
+        playArea.setPreferredSize(new Dimension(360, 400));
         return playArea;
     }
 
@@ -220,18 +222,21 @@ final class LobbyPanel extends JPanel {
             g2.fillRoundRect(0, shift, w, h - shift, 22, 22);
             g2.setColor(hover && isEnabled() ? face.brighter() : face);
             g2.fillRoundRect(0, shift, w, h - 7 - shift + (shift > 0 ? 7 : 0), 22, 22);
-            int iconSize = 50;
-            int top = shift + (h - 7 - iconSize) / 2;
-            Icons.paint(g2, glyph, 26, top, iconSize, ink);
-            g2.setFont(Widgets.tracked(Theme.font(Font.BOLD, 26)));
+            int iconSize = 58; // icon, title and one line, centred in the tile
+            g2.setFont(Widgets.tracked(Theme.font(Font.BOLD, 28)));
             FontMetrics fm = g2.getFontMetrics();
-            int x = 26 + iconSize + 20;
-            int titleY = shift + (h - 7) / 2 - 2;
+            String title = Theme.caps(getText());
+            java.awt.Font subFont = Theme.font(Font.BOLD, 17);
+            FontMetrics sm = g2.getFontMetrics(subFont);
+            int block = iconSize + 16 + fm.getHeight() + 2 + sm.getHeight();
+            int top = shift + (h - 7 - block) / 2;
+            Icons.paint(g2, glyph, (w - iconSize) / 2f, top, iconSize, ink);
+            int y = top + iconSize + 16 + fm.getAscent();
             g2.setColor(ink);
-            g2.drawString(Theme.caps(getText()), x, titleY);
-            g2.setFont(Theme.font(Font.PLAIN, 16));
+            g2.drawString(title, (w - fm.stringWidth(title)) / 2, y);
+            g2.setFont(subFont);
             g2.setColor(subColour);
-            g2.drawString(subtitle, x, titleY + fm.getDescent() + 18);
+            g2.drawString(subtitle, (w - sm.stringWidth(subtitle)) / 2, y + fm.getDescent() + 2 + sm.getAscent());
             g2.dispose();
         }
     }
@@ -243,10 +248,6 @@ final class LobbyPanel extends JPanel {
         JPanel header = Widgets.clear(new BorderLayout());
         header.add(onlineTitle, BorderLayout.WEST);
         card.add(header, BorderLayout.NORTH);
-        JLabel legend = Widgets.label("<html>Viền: <font color='#E8EBEF'>rảnh</font> · <font color='#E0A526'>đang tìm"
-                + "</font> · <font color='#5B8EE0'>đang đấu</font> · <font color='#DADEE3'>♥</font> bạn bè</html>",
-                Font.PLAIN, 14, Theme.TEXT_3);
-        card.add(legend, BorderLayout.SOUTH);
 
         table.setRowHeight(66);
         table.setShowGrid(false);
@@ -411,7 +412,7 @@ final class LobbyPanel extends JPanel {
 
     void inviteSent(String id) {
         pendingInviteTo = id;
-        startWaiting("Đã mời " + nameOf(id), "Chờ trả lời · tối đa " + Protocol.INVITE_TIMEOUT_SECONDS + " giây",
+        startWaiting("Đã mời " + nameOf(id), "Chờ trả lời",
                 true);
     }
 
@@ -805,11 +806,7 @@ final class LobbyPanel extends JPanel {
                 int s = 48;
                 int ax = 6;
                 int ay = (h - s) / 2;
-                g2.setColor(switch (player.status()) {
-                    case IDLE -> Theme.LIME;
-                    case SEARCHING -> Theme.ORANGE;
-                    case PLAYING -> Theme.BLUE;
-                });
+                g2.setColor(Theme.SURFACE_2);
                 g2.fillOval(ax, ay, s, s);
                 g2.setColor(Theme.avatarColour(player.name()));
                 g2.fillOval(ax + 4, ay + 4, s - 8, s - 8);
@@ -826,11 +823,24 @@ final class LobbyPanel extends JPanel {
                 if (player.friend()) {
                     Icons.paint(g2, Icons.Glyph.HEART, x + fm.stringWidth(player.name()) + 8, h / 2 - 19, 17, Theme.GOLD);
                 }
-                g2.setFont(Theme.font(Font.PLAIN, 15));
+                g2.setFont(Theme.font(Font.BOLD, 16));
                 g2.setColor(Theme.TEXT_3);
-                g2.drawString(player.rating() + "  ·  #" + player.id(), x, h / 2 + 18);
+                g2.drawString(String.valueOf(player.rating()), x, h / 2 + 19);
             } else {
                 paintAction(g2, w, h);
+            }
+            if (column == 0 && player.status() != PlayerStatus.IDLE) { // busy: one clear word, not a colour code
+                String word = Theme.caps(player.status() == PlayerStatus.PLAYING ? "Đang đấu" : "Đang tìm trận");
+                g2.setFont(Widgets.tracked(Theme.font(Font.BOLD, 14)));
+                FontMetrics pm = g2.getFontMetrics();
+                int pw = pm.stringWidth(word) + 24;
+                int ph = 30;
+                int px = w - pw - 10;
+                int py = (h - ph) / 2;
+                g2.setColor(Theme.SURFACE_2);
+                g2.fillRoundRect(px, py, pw, ph, ph, ph);
+                g2.setColor(Theme.TEXT_2);
+                g2.drawString(word, px + 12, py + (ph - pm.getHeight()) / 2 + pm.getAscent());
             }
             g2.dispose();
         }

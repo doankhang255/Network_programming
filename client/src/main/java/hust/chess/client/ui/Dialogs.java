@@ -169,7 +169,7 @@ final class Dialogs {
         JLabel big = Widgets.title(title, 40);
         big.setForeground(tone);
         body.add(big, c);
-        body.add(Widgets.label(reason, Font.PLAIN, 18, Theme.TEXT_3), c);
+        body.add(Widgets.label(Texts.capitalize(reason), Font.BOLD, 20, Theme.TEXT_2), c);
         c.insets = new java.awt.Insets(10, 0, 6, 0);
         body.add(Widgets.label(rating, Font.BOLD, 24, ratingTone), c);
         body.setBorder(BorderFactory.createEmptyBorder(6, 40, 6, 40));

@@ -544,8 +544,8 @@ public final class ChessClientApp {
                 22);
         private final Widgets.Avatar avatar = new Widgets.Avatar(36);
         private final JLabel name = Widgets.label(" ", Font.BOLD, 17, Theme.TEXT);
-        private final JLabel rating = Widgets.label(" ", Font.BOLD, 17, Theme.GOLD);
-        private final JLabel id = Widgets.label(" ", Font.PLAIN, 14, Theme.TEXT_3);
+        private final JLabel rating = Widgets.label(" ", Font.BOLD, 17, Theme.TEXT);
+        private final JLabel id = Widgets.label(" ", Font.BOLD, 16, Theme.TEXT_3);
 
         AppBar() {
             super(new BorderLayout());
@@ -563,7 +563,7 @@ public final class ChessClientApp {
             me.setBorder(BorderFactory.createEmptyBorder(5, 6, 5, 18));
             me.add(avatar);
             me.add(name);
-            rating.setIcon(Icons.of(Icons.Glyph.TROPHY, 20, Theme.GOLD));
+            rating.setIcon(Icons.of(Icons.Glyph.TROPHY, 20, Theme.TEXT_2));
             rating.setIconTextGap(5);
             me.add(rating);
             me.add(id);

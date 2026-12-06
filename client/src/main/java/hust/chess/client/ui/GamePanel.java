@@ -53,7 +53,7 @@ final class GamePanel extends JPanel {
     private final PlayerBar myBar = new PlayerBar();
     private final JLabel modeLabel = Widgets.title(" ", 18);
     private final JLabel roomLabel = Widgets.label(" ", Font.PLAIN, 14, Theme.TEXT_3);
-    private final JLabel status = Widgets.label(" ", Font.BOLD, 15, Theme.TEXT_2);
+    private final JLabel status = Widgets.label(" ", Font.BOLD, 16, Theme.TEXT);
     private final DefaultListModel<String[]> moves = new DefaultListModel<>();
     private final JList<String[]> moveList = new JList<>(moves);
     private final FlatButton offerDraw = new FlatButton("½", Kind.SECONDARY, 28f);
@@ -65,7 +65,7 @@ final class GamePanel extends JPanel {
     private JComponent actionsPanel;
     private JComponent resultPanel;
     private final JLabel resultTitle = Widgets.title(" ", 26);
-    private final JLabel resultReason = Widgets.label(" ", Font.PLAIN, 16, Theme.TEXT_2);
+    private final JLabel resultReason = Widgets.label(" ", Font.BOLD, 17, Theme.TEXT_2);
     private final JLabel resultRating = Widgets.label(" ", Font.BOLD, 19, Theme.LIME);
     private final Timer ticker;
 
@@ -107,9 +107,9 @@ final class GamePanel extends JPanel {
         offerDraw.setToolTipText("Đề nghị hòa");
         offerDraw.setFont(Theme.font(Font.BOLD, 28));
 
-        JPanel header = Widgets.clear(new GridLayout(2, 1, 0, 2));
+        JPanel header = Widgets.clear(new GridLayout(1, 1));
         header.add(modeLabel);
-        header.add(roomLabel);
+
         JPanel top = Widgets.clear(new BorderLayout(0, 12));
         top.add(header, BorderLayout.NORTH);
         top.add(opponentBar, BorderLayout.CENTER);
@@ -300,7 +300,7 @@ final class GamePanel extends JPanel {
         if (board.checkedKing() != null) {
             info(turn == myColour ? "Bạn đang bị chiếu!" : "Chiếu!", turn == myColour);
         } else {
-            info(turn == myColour ? "Đến lượt bạn." : "Chờ đối thủ đi…", false);
+            info(" ", false); // whose turn it is shows next to the clocks
         }
         updateClocks();
         updateButtons();
@@ -363,7 +363,7 @@ final class GamePanel extends JPanel {
         String why = Texts.reason(reason);
         resultTitle.setText(Theme.caps(big));
         resultTitle.setForeground(tone);
-        resultReason.setText(why);
+        resultReason.setText(Texts.capitalize(why));
         String ratingText;
         Color ratingTone;
         if (mode == GameMode.RANKED && result != GameResult.ABORTED) {
@@ -491,7 +491,7 @@ final class GamePanel extends JPanel {
     private static final class PlayerBar extends JPanel {
         private final Widgets.Avatar avatar = new Widgets.Avatar(44);
         private final JLabel name = Widgets.label(" ", Font.BOLD, 19, Theme.TEXT);
-        private final JLabel detail = Widgets.label(" ", Font.PLAIN, 15, Theme.TEXT_3);
+        private final JLabel detail = Widgets.label(" ", Font.BOLD, 16, Theme.TEXT_3);
         private final Clock clock = new Clock();
         private final TurnTag turn = new TurnTag();
 
@@ -521,7 +521,9 @@ final class GamePanel extends JPanel {
         void setPlayer(String playerName, int rating, Colour colour) {
             avatar.setPlayerName(playerName);
             name.setText(playerName);
-            detail.setText(rating + "  ·  " + Texts.colour(colour));
+            detail.setText(String.valueOf(rating));
+            detail.setIcon(Icons.of(Icons.Glyph.TROPHY, 16, Theme.TEXT_3));
+            detail.setIconTextGap(5);
         }
 
         void setClock(long millis, boolean running) {

@@ -117,6 +117,11 @@ final class Texts {
         };
     }
 
+    /** First letter in upper case: "xin thua" → "Xin thua". */
+    static String capitalize(String text) {
+        return text == null || text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
+    }
+
     /** {@code 9:05}, or {@code 0:09.4} under 10 seconds. */
     static String clock(long millis) {
         long ms = Math.max(0, millis);
