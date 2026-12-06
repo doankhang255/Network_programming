@@ -59,7 +59,7 @@ final class GamePanel extends JPanel {
     private final FlatButton offerDraw = new FlatButton("½", Kind.SECONDARY, 28f);
     private final FlatButton resign = Widgets.iconButton(Icons.Glyph.FLAG, Kind.DANGER, "Xin thua", 28);
     private final Card drawBox = new Card(new BorderLayout(0, 10), Theme.GOLD_SOFT, 16);
-    private final JLabel drawTitle = Widgets.label(" ", Font.BOLD, 19, new Color(0xE0C57A));
+    private final JLabel drawTitle = Widgets.label(" ", Font.BOLD, 19, Theme.TEXT_2);
     private String opponentName = "";
     private final JPanel bottom = Widgets.clear(new BorderLayout());
     private JComponent actionsPanel;
@@ -559,7 +559,7 @@ final class GamePanel extends JPanel {
             boolean mine = text.startsWith("Lượt") || text.startsWith("Đã gửi");
             g2.setColor(mine ? Theme.LIME : Theme.SURFACE_2);
             g2.fillRoundRect(x, y, w, h, h, h);
-            g2.setColor(mine ? new Color(0x173404) : Theme.TEXT_2);
+            g2.setColor(mine ? Theme.INK : Theme.TEXT_2);
             g2.drawString(text, x + 14, y + (h - fm.getHeight()) / 2 + fm.getAscent());
             g2.dispose();
         }
@@ -594,7 +594,7 @@ final class GamePanel extends JPanel {
             g2.setColor(low ? Color.WHITE : running ? Theme.CLOCK_ACTIVE_TEXT : Theme.CLOCK_IDLE_TEXT);
             g2.drawString(text, getWidth() - fm.stringWidth(text) - 14, (getHeight() - fm.getHeight()) / 2 + fm.getAscent());
             if (running) {
-                g2.setColor(low ? Color.WHITE : Theme.GREEN);
+                g2.setColor(low ? Color.WHITE : Theme.INK);
                 g2.fillOval(14, getHeight() / 2 - 5, 10, 10);
             }
             g2.dispose();
@@ -623,7 +623,7 @@ final class GamePanel extends JPanel {
         @Override
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = Widgets.smooth(g);
-            g2.setColor(index % 2 == 0 ? Theme.SURFACE : new Color(0x2A4234));
+            g2.setColor(index % 2 == 0 ? Theme.SURFACE : Theme.ROW_ALT);
             g2.fillRect(0, 0, getWidth(), getHeight());
             g2.setFont(Theme.mono(Font.PLAIN, 16));
             FontMetrics fm = g2.getFontMetrics();

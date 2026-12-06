@@ -347,7 +347,7 @@ final class LoginPanel extends JPanel {
             FontMetrics fm = g2.getFontMetrics();
             for (int i = 0; i < 2; i++) {
                 String name = Theme.caps(NAMES[i]);
-                g2.setColor(i != active ? Theme.TEXT_3 : registerMode ? Theme.GOLD_INK : Theme.TEXT);
+                g2.setColor(i != active ? Theme.TEXT_3 : Theme.INK);
                 int x = i * half + (half - fm.stringWidth(name)) / 2;
                 g2.drawString(name, x, (h - fm.getHeight()) / 2 + fm.getAscent());
             }

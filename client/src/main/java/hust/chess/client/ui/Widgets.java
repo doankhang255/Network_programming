@@ -68,7 +68,7 @@ final class Widgets {
     // ------------------------------------------------------------------ buttons
 
     /** Kinds of button: green main action, gold special action, grey normal action, red dangerous, text-only. */
-    enum Kind { PRIMARY, GOLD, SECONDARY, DANGER, GHOST }
+    enum Kind { PRIMARY, GOLD, BLACK, SECONDARY, DANGER, GHOST }
 
     /**
      * Chunky game button: rounded, a darker bottom edge that sinks when pressed, text in upper case, optional
@@ -95,7 +95,7 @@ final class Widgets {
             this.kind = kind;
             this.fontSize = fontSize;
             setFont(tracked(Theme.font(Font.BOLD, fontSize)));
-            setForeground(kind == Kind.GOLD ? Theme.GOLD_INK : Theme.TEXT);
+            setForeground(kind == Kind.GOLD || kind == Kind.PRIMARY ? Theme.INK : Theme.TEXT);
             setContentAreaFilled(false);
             setBorderPainted(false);
             setFocusPainted(false);
@@ -151,11 +151,15 @@ final class Widgets {
                     edge = Theme.GREEN_DARK;
                 }
                 case GOLD -> {
-                    face = hover ? new Color(0xEDB53A) : Theme.GOLD;
+                    face = hover ? Color.WHITE : Theme.GOLD;
                     edge = Theme.GOLD_DARK;
                 }
+                case BLACK -> { // on a silver background
+                    face = hover ? new Color(0x2A2E33) : new Color(0x111214);
+                    edge = Color.BLACK;
+                }
                 case DANGER -> {
-                    face = hover ? new Color(0xC9553D) : Theme.RED_SOFT;
+                    face = hover ? new Color(0xBE3E46) : Theme.RED_SOFT;
                     edge = Theme.RED_DARK;
                 }
                 case GHOST -> {
@@ -164,7 +168,7 @@ final class Widgets {
                 }
                 default -> {
                     face = hover ? Theme.SURFACE_HOVER : Theme.SURFACE_2;
-                    edge = new Color(0x1C2C23);
+                    edge = Theme.EDGE;
                 }
             }
             if (!enabled) {

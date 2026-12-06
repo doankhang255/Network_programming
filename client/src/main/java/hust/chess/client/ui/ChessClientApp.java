@@ -374,7 +374,7 @@ public final class ChessClientApp {
         switch (m.type()) {
             case REGISTER_OK -> {
                 loginPanel.registered();
-                Dialogs.info(frame, "Tạo tài khoản thành công", "Id của bạn là <b style='color:#E0A526;font-size:22px'>"
+                Dialogs.info(frame, "Tạo tài khoản thành công", "Id của bạn là <b style='color:#DADEE3;font-size:22px'>"
                         + m.field(0) + "</b><br>Đưa id này cho bạn bè để họ thêm bạn. Giờ hãy đăng nhập.");
             }
             case REGISTER_FAIL -> loginPanel.registerFailed(m.field(0));

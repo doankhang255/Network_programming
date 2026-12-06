@@ -14,53 +14,61 @@ import javax.swing.plaf.metal.MetalLookAndFeel;
 import javax.swing.plaf.metal.OceanTheme;
 
 /**
- * Colours and fonts of the client: a game look (dark green "table felt", gold for what matters, a brown wooden
- * board, big type). Every screen takes its colours from here.
+ * Colours and fonts of the client: black and silver (near-black surfaces, silver for the main actions and
+ * what matters, small amber / blue / red accents only where they carry a meaning), a brown wooden board in a
+ * graphite frame, big type. Every screen takes its colours from here. (The names GREEN / GOLD are the roles
+ * "main action" / "highlight"; their colours are silver.)
  */
 final class Theme {
 
-    // surfaces: the table felt, from dark (window) to lighter (cards, buttons)
-    static final Color BACKGROUND = new Color(0x16241D);
-    static final Color SURFACE = new Color(0x22362B);
-    static final Color SURFACE_2 = new Color(0x3A5245);
-    static final Color SURFACE_HOVER = new Color(0x48634F);
-    static final Color BORDER = new Color(0x2F4A3B);
-    static final Color INPUT = new Color(0x0F1A14);
+    // surfaces, from the window (darkest) to cards and buttons
+    static final Color BACKGROUND = new Color(0x0D0E10);
+    static final Color SURFACE = new Color(0x17191C);
+    static final Color SURFACE_2 = new Color(0x2A2E33);
+    static final Color SURFACE_HOVER = new Color(0x363A40);
+    static final Color BORDER = new Color(0x2C3036);
+    static final Color INPUT = new Color(0x08090A);
+    static final Color ROW_ALT = new Color(0x1F2226);   // every other line, hovered row
+    static final Color EDGE = new Color(0x050607);      // bottom edge of grey buttons
 
     // text
-    static final Color TEXT = new Color(0xF3EFE6);
-    static final Color TEXT_2 = new Color(0xC9D6CC);
-    static final Color TEXT_3 = new Color(0x9FB7A6);
+    static final Color TEXT = new Color(0xF1F2F4);
+    static final Color TEXT_2 = new Color(0xC3C7CD);
+    static final Color TEXT_3 = new Color(0x8C929A);
+    static final Color INK = new Color(0x0F1012);       // text on silver
 
-    // accents
-    static final Color GREEN = new Color(0x2F7D3A);
-    static final Color GREEN_DARK = new Color(0x1D5226);
-    static final Color GREEN_HOVER = new Color(0x3A9447);
-    static final Color LIME = new Color(0x5FD06E);       // "free", "your turn"
-    static final Color RED = new Color(0xE05A4A);
-    static final Color RED_SOFT = new Color(0xB5452F);
-    static final Color RED_DARK = new Color(0x7C2B1B);
-    static final Color GOLD = new Color(0xE0A526);
-    static final Color GOLD_DARK = new Color(0x9A6F12);
-    static final Color GOLD_INK = new Color(0x3B2604);  // text on gold
-    static final Color GOLD_SOFT = new Color(0x3A3320); // gold-tinted card
+    // main action: silver
+    static final Color GREEN = new Color(0xC6CBD2);
+    static final Color GREEN_DARK = new Color(0x737982);
+    static final Color GREEN_HOVER = new Color(0xDCE0E5);
+    static final Color LIME = new Color(0xE8EBEF);      // "free", "your turn", a gain: platinum
+    // highlight: bright silver
+    static final Color GOLD = new Color(0xDADEE3);
+    static final Color GOLD_DARK = new Color(0x868C95);
+    static final Color GOLD_INK = new Color(0x0F1012);
+    static final Color GOLD_SOFT = new Color(0x22252A); // highlighted dark card
+    static final Color MEDAL = new Color(0xE0B341);     // the first place only
+    // meanings
+    static final Color RED = new Color(0xE0605A);
+    static final Color RED_SOFT = new Color(0xA8323A);
+    static final Color RED_DARK = new Color(0x641C22);
     static final Color BLUE = new Color(0x5B8EE0);       // "playing"
-    static final Color ORANGE = new Color(0xE0A526);     // "searching" (gold)
+    static final Color ORANGE = new Color(0xE0A526);     // "searching"
 
-    // board: classic brown wood, strong contrast
+    // board: classic brown wood, strong contrast, graphite frame
     static final Color LIGHT_SQUARE = new Color(0xEED3A7);
     static final Color DARK_SQUARE = new Color(0xA8754A);
-    static final Color BOARD_FRAME = new Color(0x6B4423);
+    static final Color BOARD_FRAME = new Color(0x25282D);
     static final Color HIGHLIGHT = new Color(205, 210, 60, 150);
     static final Color MOVE_DOT = new Color(0, 0, 0, 50);
     static final Color CHECK = new Color(0xE0442F);
 
     // clock: the running clock is light with dark digits
-    static final Color CLOCK_IDLE_BG = new Color(0x22362B);
-    static final Color CLOCK_IDLE_TEXT = new Color(0x9FB7A6);
-    static final Color CLOCK_ACTIVE_BG = new Color(0xF3EFE6);
-    static final Color CLOCK_ACTIVE_TEXT = new Color(0x16241D);
-    static final Color CLOCK_LOW_BG = new Color(0xB5452F);
+    static final Color CLOCK_IDLE_BG = new Color(0x1F2226);
+    static final Color CLOCK_IDLE_TEXT = new Color(0x8C929A);
+    static final Color CLOCK_ACTIVE_BG = new Color(0xEDEFF2);
+    static final Color CLOCK_ACTIVE_TEXT = new Color(0x0F1012);
+    static final Color CLOCK_LOW_BG = new Color(0xA8323A);
 
     static final int RADIUS = 10;
 
@@ -186,8 +194,8 @@ final class Theme {
 
     /** Stable colour for a player's avatar, from the name. */
     static Color avatarColour(String name) {
-        Color[] palette = {new Color(0x4D6FB3), new Color(0x8C6AA3), new Color(0xB5754B), new Color(0x3F8A78),
-            new Color(0x9A6A4B), new Color(0x7A6AA3), new Color(0xA85868), new Color(0x6B8E3E)};
+        Color[] palette = {new Color(0x4D6FB3), new Color(0x7E6AA3), new Color(0x9A6A4B), new Color(0x4F7C8A),
+            new Color(0x6B6F78), new Color(0x7A6AA3), new Color(0xA85868), new Color(0x5D6B85)};
         return palette[Math.floorMod(name == null ? 0 : name.toLowerCase().hashCode(), palette.length)];
     }
 }

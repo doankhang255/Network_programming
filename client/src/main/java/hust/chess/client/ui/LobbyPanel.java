@@ -64,9 +64,9 @@ final class LobbyPanel extends JPanel {
     private final FlatButton addFriendById = Widgets.iconButton(Icons.Glyph.USER_PLUS, Kind.SECONDARY,
             "Kết bạn bằng id (khi bạn ấy offline)", 24);
     private final ModeTile random = new ModeTile("Đấu nhanh", "Không tính Elo", Icons.Glyph.BOLT, Theme.GREEN,
-            Theme.GREEN_DARK, new Color(0xCFE8D2));
-    private final ModeTile ranked = new ModeTile("Đấu xếp hạng", "Tính Elo", Icons.Glyph.TROPHY, Theme.RED_SOFT,
-            Theme.RED_DARK, new Color(0xF3CFC6));
+            Theme.GREEN_DARK, Theme.INK, new Color(0x3A3F46));
+    private final ModeTile ranked = new ModeTile("Đấu xếp hạng", "Tính Elo", Icons.Glyph.TROPHY,
+            new Color(0x2A2E34), new Color(0x5E646C), Theme.TEXT, Theme.TEXT_3);
     private final FlatButton cancel = Widgets.bigButton("Hủy", Kind.SECONDARY);
     private final CardLayout playCards = new CardLayout();
     private final JPanel playArea = Widgets.clear(playCards);
@@ -175,15 +175,17 @@ final class LobbyPanel extends JPanel {
         private final Color face;
         private final Color edge;
         private final Color subColour;
+        private final Color ink;
         private boolean hover;
 
-        ModeTile(String title, String subtitle, Icons.Glyph glyph, Color face, Color edge, Color subColour) {
+        ModeTile(String title, String subtitle, Icons.Glyph glyph, Color face, Color edge, Color ink, Color subColour) {
             super(title);
             this.subtitle = subtitle;
             this.glyph = glyph;
             this.face = face;
             this.edge = edge;
             this.subColour = subColour;
+            this.ink = ink;
             setContentAreaFilled(false);
             setBorderPainted(false);
             setFocusPainted(false);
@@ -220,12 +222,12 @@ final class LobbyPanel extends JPanel {
             g2.fillRoundRect(0, shift, w, h - 7 - shift + (shift > 0 ? 7 : 0), 22, 22);
             int iconSize = 50;
             int top = shift + (h - 7 - iconSize) / 2;
-            Icons.paint(g2, glyph, 26, top, iconSize, Theme.TEXT);
+            Icons.paint(g2, glyph, 26, top, iconSize, ink);
             g2.setFont(Widgets.tracked(Theme.font(Font.BOLD, 26)));
             FontMetrics fm = g2.getFontMetrics();
             int x = 26 + iconSize + 20;
             int titleY = shift + (h - 7) / 2 - 2;
-            g2.setColor(Theme.TEXT);
+            g2.setColor(ink);
             g2.drawString(Theme.caps(getText()), x, titleY);
             g2.setFont(Theme.font(Font.PLAIN, 16));
             g2.setColor(subColour);
@@ -241,8 +243,8 @@ final class LobbyPanel extends JPanel {
         JPanel header = Widgets.clear(new BorderLayout());
         header.add(onlineTitle, BorderLayout.WEST);
         card.add(header, BorderLayout.NORTH);
-        JLabel legend = Widgets.label("<html>Viền: <font color='#5FD06E'>rảnh</font> · <font color='#E0A526'>đang tìm"
-                + "</font> · <font color='#5B8EE0'>đang đấu</font> · <font color='#E0A526'>♥</font> bạn bè</html>",
+        JLabel legend = Widgets.label("<html>Viền: <font color='#E8EBEF'>rảnh</font> · <font color='#E0A526'>đang tìm"
+                + "</font> · <font color='#5B8EE0'>đang đấu</font> · <font color='#DADEE3'>♥</font> bạn bè</html>",
                 Font.PLAIN, 14, Theme.TEXT_3);
         card.add(legend, BorderLayout.SOUTH);
 
@@ -604,7 +606,7 @@ final class LobbyPanel extends JPanel {
             bar.setBorder(BorderFactory.createEmptyBorder(8, 16, 8, 10));
             bar.setAlignmentX(LEFT_ALIGNMENT);
             bar.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
-            bar.add(Widgets.label("+" + others.size() + " lời mời khác: " + names, Font.BOLD, 16, new Color(0xE0C57A)),
+            bar.add(Widgets.label("+" + others.size() + " lời mời khác: " + names, Font.BOLD, 16, Theme.TEXT_2),
                     BorderLayout.CENTER);
             FlatButton toggle = Widgets.button(expanded ? "Ẩn" : "Xem", Kind.GHOST);
             toggle.setForeground(Theme.GOLD);
@@ -622,7 +624,7 @@ final class LobbyPanel extends JPanel {
             card.setBorder(BorderFactory.createEmptyBorder(big ? 12 : 8, 14, big ? 12 : 8, 14));
             card.setAlignmentX(LEFT_ALIGNMENT);
             card.setMaximumSize(new Dimension(Integer.MAX_VALUE, big ? 78 : 60));
-            Color ink = big ? Theme.GOLD_INK : new Color(0xE0C57A);
+            Color ink = big ? Theme.GOLD_INK : Theme.TEXT_2;
             int ringSize = big ? 50 : 40;
             JComponent ring = new JComponent() { // seconds left, inside a ring that empties
                 @Override
@@ -630,7 +632,7 @@ final class LobbyPanel extends JPanel {
                     Graphics2D g2 = Widgets.smooth(g);
                     int sz = ringSize - 6;
                     g2.setStroke(new java.awt.BasicStroke(big ? 5f : 4f));
-                    g2.setColor(big ? new Color(0xB98419) : Theme.SURFACE_2);
+                    g2.setColor(big ? new Color(0x8C929A) : Theme.SURFACE_2);
                     g2.drawOval(3, 3, sz, sz);
                     g2.setColor(ink);
                     g2.drawArc(3, 3, sz, sz, 90, Math.round(360 * invite.fractionLeft()));
@@ -650,7 +652,7 @@ final class LobbyPanel extends JPanel {
             if (big) {
                 no.setForeground(Theme.TEXT);
             }
-            FlatButton yes = big ? Widgets.button("Vào đấu", Kind.PRIMARY) : Widgets.button("Vào đấu", Kind.PRIMARY);
+            FlatButton yes = Widgets.button("Vào đấu", big ? Kind.BLACK : Kind.PRIMARY); // contrast with the banner
             yes.setGlyph(Icons.Glyph.SWORDS, big ? 22 : 18);
             if (big) {
                 yes.setFont(Widgets.tracked(Theme.font(Font.BOLD, 17)));
@@ -685,7 +687,7 @@ final class LobbyPanel extends JPanel {
         JPanel body = Widgets.clear(new BorderLayout(0, 12));
         Card mine = new Card(new BorderLayout(), Theme.GOLD_SOFT, 14);
         mine.setBorder(BorderFactory.createEmptyBorder(10, 16, 10, 16));
-        mine.add(Widgets.label("Hạng của bạn", Font.BOLD, 17, new Color(0xE0C57A)), BorderLayout.WEST);
+        mine.add(Widgets.label("Hạng của bạn", Font.BOLD, 17, Theme.TEXT_2), BorderLayout.WEST);
         mine.add(Widgets.label("#" + myRank, Font.BOLD, 24, Theme.GOLD), BorderLayout.EAST);
         body.add(mine, BorderLayout.NORTH);
         body.add(scroll, BorderLayout.CENTER);
@@ -697,13 +699,13 @@ final class LobbyPanel extends JPanel {
     }
 
     private static JComponent leaderRow(LeaderboardRow r, boolean me) {
-        Card row = new Card(new BorderLayout(12, 0), me ? new Color(0x2A5233) : r.rank() == 1 ? Theme.GOLD_SOFT
+        Card row = new Card(new BorderLayout(12, 0), me ? new Color(0x33373D) : r.rank() == 1 ? Theme.GOLD_SOFT
                 : Theme.SURFACE, 12);
         row.setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 16));
         row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 54));
         row.setAlignmentX(LEFT_ALIGNMENT);
         Color medal = switch (r.rank()) {
-            case 1 -> Theme.GOLD;
+            case 1 -> Theme.MEDAL;
             case 2 -> new Color(0xC8CCD0);
             case 3 -> new Color(0xC98A52);
             default -> Theme.TEXT_3;
@@ -717,7 +719,7 @@ final class LobbyPanel extends JPanel {
         left.add(avatar);
         left.add(Widgets.label(r.name() + (me ? " (bạn)" : ""), Font.BOLD, 18, Theme.TEXT));
         row.add(left, BorderLayout.CENTER);
-        JLabel rating = Widgets.label(String.valueOf(r.rating()), Font.BOLD, 19, r.rank() == 1 ? Theme.GOLD : Theme.TEXT);
+        JLabel rating = Widgets.label(String.valueOf(r.rating()), Font.BOLD, 19, r.rank() == 1 ? Theme.MEDAL : Theme.TEXT);
         rating.setFont(Theme.mono(Font.BOLD, 19));
         row.add(rating, BorderLayout.EAST);
         JPanel wrap = Widgets.clear(new BorderLayout());
@@ -779,7 +781,7 @@ final class LobbyPanel extends JPanel {
             int bx = w - bw - 8;
             int by = (h - bh) / 2 - 2;
             Color face = friend ? (hot ? Theme.GREEN_HOVER : Theme.GREEN) : (hot ? Theme.SURFACE_HOVER : Theme.SURFACE_2);
-            Color edge = friend ? Theme.GREEN_DARK : new Color(0x1C2C23);
+            Color edge = friend ? Theme.GREEN_DARK : Theme.EDGE;
             if (!usable) {
                 g2.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, 0.35f));
             }
@@ -788,7 +790,7 @@ final class LobbyPanel extends JPanel {
             g2.setColor(face);
             g2.fillRoundRect(bx, by, bw, bh, 12, 12);
             Icons.paint(g2, friend ? Icons.Glyph.SWORDS : Icons.Glyph.USER_PLUS, bx + (bw - 26) / 2f, by + (bh - 26) / 2f,
-                    26, Theme.TEXT);
+                    26, friend ? Theme.INK : Theme.TEXT);
             g2.setComposite(java.awt.AlphaComposite.SrcOver);
         }
 
@@ -797,7 +799,7 @@ final class LobbyPanel extends JPanel {
             Graphics2D g2 = Widgets.smooth(g);
             int w = getWidth();
             int h = getHeight();
-            g2.setColor(selectedRow ? new Color(0x2A4234) : Theme.SURFACE);
+            g2.setColor(selectedRow ? Theme.ROW_ALT : Theme.SURFACE);
             g2.fillRect(0, 0, w, h);
             if (column == 0) {
                 int s = 48;
@@ -805,7 +807,7 @@ final class LobbyPanel extends JPanel {
                 int ay = (h - s) / 2;
                 g2.setColor(switch (player.status()) {
                     case IDLE -> Theme.LIME;
-                    case SEARCHING -> Theme.GOLD;
+                    case SEARCHING -> Theme.ORANGE;
                     case PLAYING -> Theme.BLUE;
                 });
                 g2.fillOval(ax, ay, s, s);

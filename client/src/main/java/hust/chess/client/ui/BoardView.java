@@ -217,7 +217,7 @@ final class BoardView extends JComponent {
         int f = frame();
         g.setColor(Theme.BOARD_FRAME); // wooden frame
         g.fillRoundRect(ox - f, oy - f, c * 8 + 2 * f, c * 8 + 2 * f, 14, 14);
-        g.setColor(new Color(0x4E3018));
+        g.setColor(new Color(0x111214));
         g.setStroke(new BasicStroke(2f));
         g.drawRect(ox - 1, oy - 1, c * 8 + 1, c * 8 + 1);
         g.setClip(new java.awt.Rectangle(ox, oy, c * 8, c * 8));
