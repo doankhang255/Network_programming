@@ -14,47 +14,53 @@ import javax.swing.plaf.metal.MetalLookAndFeel;
 import javax.swing.plaf.metal.OceanTheme;
 
 /**
- * Colours and fonts of the client: a dark theme in the style of chess.com (warm dark surfaces,
- * green main actions, green board). Every screen takes its colours from here.
+ * Colours and fonts of the client: a game look (dark green "table felt", gold for what matters, a brown wooden
+ * board, big type). Every screen takes its colours from here.
  */
 final class Theme {
 
-    // surfaces
-    static final Color BACKGROUND = new Color(0x312E2B);
-    static final Color SURFACE = new Color(0x262421);
-    static final Color SURFACE_2 = new Color(0x3C3936);
-    static final Color SURFACE_HOVER = new Color(0x45423E);
-    static final Color BORDER = new Color(0x4A4744);
-    static final Color INPUT = new Color(0x1E1C1A);
+    // surfaces: the table felt, from dark (window) to lighter (cards, buttons)
+    static final Color BACKGROUND = new Color(0x16241D);
+    static final Color SURFACE = new Color(0x22362B);
+    static final Color SURFACE_2 = new Color(0x3A5245);
+    static final Color SURFACE_HOVER = new Color(0x48634F);
+    static final Color BORDER = new Color(0x2F4A3B);
+    static final Color INPUT = new Color(0x0F1A14);
 
     // text
-    static final Color TEXT = new Color(0xFFFFFF);
-    static final Color TEXT_2 = new Color(0xBABABA);
-    static final Color TEXT_3 = new Color(0x8B8987);
+    static final Color TEXT = new Color(0xF3EFE6);
+    static final Color TEXT_2 = new Color(0xC9D6CC);
+    static final Color TEXT_3 = new Color(0x9FB7A6);
 
     // accents
-    static final Color GREEN = new Color(0x81B64C);
-    static final Color GREEN_DARK = new Color(0x45753C);
-    static final Color GREEN_HOVER = new Color(0x95C45F);
-    static final Color RED = new Color(0xE02828);
-    static final Color RED_SOFT = new Color(0xCA3431);
-    static final Color GOLD = new Color(0xF4C430);
-    static final Color BLUE = new Color(0x4C8ED9);
-    static final Color ORANGE = new Color(0xE79C3C);
+    static final Color GREEN = new Color(0x2F7D3A);
+    static final Color GREEN_DARK = new Color(0x1D5226);
+    static final Color GREEN_HOVER = new Color(0x3A9447);
+    static final Color LIME = new Color(0x5FD06E);       // "free", "your turn"
+    static final Color RED = new Color(0xE05A4A);
+    static final Color RED_SOFT = new Color(0xB5452F);
+    static final Color RED_DARK = new Color(0x7C2B1B);
+    static final Color GOLD = new Color(0xE0A526);
+    static final Color GOLD_DARK = new Color(0x9A6F12);
+    static final Color GOLD_INK = new Color(0x3B2604);  // text on gold
+    static final Color GOLD_SOFT = new Color(0x3A3320); // gold-tinted card
+    static final Color BLUE = new Color(0x5B8EE0);       // "playing"
+    static final Color ORANGE = new Color(0xE0A526);     // "searching" (gold)
 
-    // board
-    static final Color LIGHT_SQUARE = new Color(0xEBECD0);
-    static final Color DARK_SQUARE = new Color(0x779556);
-    static final Color HIGHLIGHT = new Color(255, 255, 51, 110);
-    static final Color MOVE_DOT = new Color(0, 0, 0, 36);
-    static final Color CHECK = new Color(0xFF3B30);
+    // board: classic brown wood, strong contrast
+    static final Color LIGHT_SQUARE = new Color(0xEED3A7);
+    static final Color DARK_SQUARE = new Color(0xA8754A);
+    static final Color BOARD_FRAME = new Color(0x6B4423);
+    static final Color HIGHLIGHT = new Color(205, 210, 60, 150);
+    static final Color MOVE_DOT = new Color(0, 0, 0, 50);
+    static final Color CHECK = new Color(0xE0442F);
 
-    // clock (chess.com: the running clock is white with dark digits)
-    static final Color CLOCK_IDLE_BG = new Color(0x262421);
-    static final Color CLOCK_IDLE_TEXT = new Color(0x8B8987);
-    static final Color CLOCK_ACTIVE_BG = new Color(0xFFFFFF);
-    static final Color CLOCK_ACTIVE_TEXT = new Color(0x262421);
-    static final Color CLOCK_LOW_BG = new Color(0xA32B2B);
+    // clock: the running clock is light with dark digits
+    static final Color CLOCK_IDLE_BG = new Color(0x22362B);
+    static final Color CLOCK_IDLE_TEXT = new Color(0x9FB7A6);
+    static final Color CLOCK_ACTIVE_BG = new Color(0xF3EFE6);
+    static final Color CLOCK_ACTIVE_TEXT = new Color(0x16241D);
+    static final Color CLOCK_LOW_BG = new Color(0xB5452F);
 
     static final int RADIUS = 10;
 
@@ -62,6 +68,11 @@ final class Theme {
     private static String symbolFamily;
 
     private Theme() {
+    }
+
+    /** Upper case for labels, buttons and titles (Vietnamese letters keep their marks: "VÀO CHƠI"). */
+    static String caps(String text) {
+        return text == null ? null : text.toUpperCase(new java.util.Locale("vi"));
     }
 
     /** Text font: Segoe UI on Windows (reads Vietnamese well), otherwise the best one installed. */
@@ -116,7 +127,7 @@ final class Theme {
         } catch (Exception ignored) {
             // keep whatever is there
         }
-        Font base = font(Font.PLAIN, 14);
+        Font base = font(Font.PLAIN, 15);
         FontUIResource f = new FontUIResource(base);
         for (Object key : UIManager.getLookAndFeelDefaults().keySet().toArray()) {
             if (key.toString().endsWith(".font")) {
@@ -175,8 +186,8 @@ final class Theme {
 
     /** Stable colour for a player's avatar, from the name. */
     static Color avatarColour(String name) {
-        Color[] palette = {new Color(0x5D8AA8), new Color(0x8E6C8A), new Color(0xB5754B), new Color(0x4F8A6E),
-            new Color(0x9A6A4B), new Color(0x5E6FA3), new Color(0xA35D6A), new Color(0x6B8E3E)};
+        Color[] palette = {new Color(0x4D6FB3), new Color(0x8C6AA3), new Color(0xB5754B), new Color(0x3F8A78),
+            new Color(0x9A6A4B), new Color(0x7A6AA3), new Color(0xA85868), new Color(0x6B8E3E)};
         return palette[Math.floorMod(name == null ? 0 : name.toLowerCase().hashCode(), palette.length)];
     }
 }

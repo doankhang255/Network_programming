@@ -96,25 +96,25 @@ public final class ChessClientApp {
         screens.add(gamePanel, GAME);
 
         logArea.setEditable(false);
-        logArea.setFont(Theme.mono(Font.PLAIN, 12));
-        logArea.setBackground(new Color(0x1B1A18));
+        logArea.setFont(Theme.mono(Font.PLAIN, 13));
+        logArea.setBackground(Theme.INPUT);
         logArea.setForeground(new Color(0xA8C68F));
         logArea.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
         logScroll.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER));
         logScroll.setVisible(false);
-        Widgets.FlatButton showLog = Widgets.button("Hiện log message", Widgets.Kind.GHOST);
-        showLog.setFont(Theme.font(Font.PLAIN, 12));
+        Widgets.FlatButton showLog = Widgets.button("Log message", Widgets.Kind.GHOST);
+        showLog.setGlyph(Icons.Glyph.EYE, 16);
+        showLog.setFont(Widgets.tracked(Theme.font(Font.BOLD, 13)));
         showLog.setBorder(BorderFactory.createEmptyBorder(4, 10, 5, 10));
+        showLog.setToolTipText("Mọi dòng SEND / RECV, giống log trên terminal");
         showLog.addActionListener(e -> {
             logScroll.setVisible(!logScroll.isVisible());
-            showLog.setText(logScroll.isVisible() ? "Ẩn log message" : "Hiện log message");
+            showLog.setText(logScroll.isVisible() ? "Ẩn log" : "Log message");
             frame.getContentPane().revalidate();
         });
-        JPanel logBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
-        logBar.setBackground(Theme.SURFACE);
+        JPanel logBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 2));
+        logBar.setBackground(Theme.BACKGROUND);
         logBar.add(showLog);
-        JLabel logHint = Widgets.label("mọi dòng SEND / RECV, giống log trên terminal", Font.PLAIN, 12, Theme.TEXT_3);
-        logBar.add(logHint);
         JPanel bottom = new JPanel(new BorderLayout());
         bottom.add(logBar, BorderLayout.NORTH);
         bottom.add(logScroll, BorderLayout.CENTER);
@@ -151,7 +151,7 @@ public final class ChessClientApp {
     // =========================== connection ===========================
 
     private void connect() {
-        loginPanel.setServer("Server " + host + ":" + port);
+        loginPanel.setServer(host + ":" + port);
         loginPanel.setConnected(false);
         loginPanel.showInfo("Đang kết nối…");
         sender.execute(() -> {
@@ -374,7 +374,7 @@ public final class ChessClientApp {
         switch (m.type()) {
             case REGISTER_OK -> {
                 loginPanel.registered();
-                Dialogs.info(frame, "Tạo tài khoản thành công", "Id của bạn là <b style='color:#81b64c;font-size:18px'>"
+                Dialogs.info(frame, "Tạo tài khoản thành công", "Id của bạn là <b style='color:#E0A526;font-size:22px'>"
                         + m.field(0) + "</b><br>Đưa id này cho bạn bè để họ thêm bạn. Giờ hãy đăng nhập.");
             }
             case REGISTER_FAIL -> loginPanel.registerFailed(m.field(0));
@@ -536,41 +536,46 @@ public final class ChessClientApp {
     }
 
     /** Top bar on the lobby and game screens: logo, the player (avatar, name, id, rating), leaderboard, log out. */
+    /** Top bar: logo, then the leaderboard and logout icon buttons and the player's chip (name, id, rating). */
     private static final class AppBar extends JPanel {
-        final Widgets.FlatButton leaderboard = Widgets.button("Bảng xếp hạng", Widgets.Kind.GHOST);
-        final Widgets.FlatButton logout = Widgets.button("Đăng xuất", Widgets.Kind.GHOST);
+        final Widgets.FlatButton leaderboard = Widgets.iconButton(Icons.Glyph.PODIUM, Widgets.Kind.SECONDARY,
+                "Bảng xếp hạng", 22);
+        final Widgets.FlatButton logout = Widgets.iconButton(Icons.Glyph.LOGOUT, Widgets.Kind.SECONDARY, "Đăng xuất",
+                22);
         private final Widgets.Avatar avatar = new Widgets.Avatar(36);
-        private final JLabel name = Widgets.label(" ", Font.BOLD, 15, Theme.TEXT);
-        private final JLabel detail = Widgets.label(" ", Font.PLAIN, 12, Theme.TEXT_3);
+        private final JLabel name = Widgets.label(" ", Font.BOLD, 17, Theme.TEXT);
+        private final JLabel rating = Widgets.label(" ", Font.BOLD, 17, Theme.GOLD);
+        private final JLabel id = Widgets.label(" ", Font.PLAIN, 14, Theme.TEXT_3);
 
         AppBar() {
             super(new BorderLayout());
-            setBackground(Theme.SURFACE);
-            setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(0x1B1A18)),
-                    BorderFactory.createEmptyBorder(8, 18, 8, 14)));
-            JPanel brand = Widgets.clear(new FlowLayout(FlowLayout.LEFT, 10, 0));
-            brand.add(new LoginPanel.Logo(34));
-            brand.add(Widgets.label("Cờ vua Online", Font.BOLD, 19, Theme.TEXT));
+            setBackground(Theme.BACKGROUND);
+            setBorder(BorderFactory.createEmptyBorder(12, 22, 6, 22));
+            JPanel brand = Widgets.clear(new FlowLayout(FlowLayout.LEFT, 12, 0));
+            brand.add(new LoginPanel.Logo(42));
+            brand.add(Widgets.title("Cờ vua Online", 22));
             add(brand, BorderLayout.WEST);
 
-            JPanel right = Widgets.clear(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+            JPanel right = Widgets.clear(new FlowLayout(FlowLayout.RIGHT, 10, 0));
             right.add(leaderboard);
             right.add(logout);
-            JPanel me = Widgets.clear(new FlowLayout(FlowLayout.LEFT, 10, 0));
-            me.setBorder(BorderFactory.createEmptyBorder(0, 14, 0, 0));
-            JPanel text = Widgets.clear(new java.awt.GridLayout(2, 1));
-            text.add(name);
-            text.add(detail);
+            Widgets.Card me = new Widgets.Card(new FlowLayout(FlowLayout.LEFT, 10, 0), Theme.SURFACE, 46);
+            me.setBorder(BorderFactory.createEmptyBorder(5, 6, 5, 18));
             me.add(avatar);
-            me.add(text);
+            me.add(name);
+            rating.setIcon(Icons.of(Icons.Glyph.TROPHY, 20, Theme.GOLD));
+            rating.setIconTextGap(5);
+            me.add(rating);
+            me.add(id);
             right.add(me);
             add(right, BorderLayout.EAST);
         }
 
-        void setMe(String playerName, String id, int rating) {
+        void setMe(String playerName, String playerId, int playerRating) {
             avatar.setPlayerName(playerName);
             name.setText(playerName);
-            detail.setText("id " + id + "  ·  rating " + rating);
+            rating.setText(String.valueOf(playerRating));
+            id.setText("#" + playerId);
         }
     }
 }

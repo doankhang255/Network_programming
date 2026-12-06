@@ -33,6 +33,7 @@ import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.ListCellRenderer;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
 /**
@@ -50,20 +51,22 @@ final class GamePanel extends JPanel {
     private final BoardView view;
     private final PlayerBar opponentBar = new PlayerBar();
     private final PlayerBar myBar = new PlayerBar();
-    private final JLabel modeLabel = Widgets.label(" ", Font.BOLD, 17, Theme.TEXT);
-    private final JLabel roomLabel = Widgets.label(" ", Font.PLAIN, 12, Theme.TEXT_3);
-    private final JLabel status = Widgets.label(" ", Font.PLAIN, 14, Theme.TEXT_2);
+    private final JLabel modeLabel = Widgets.title(" ", 18);
+    private final JLabel roomLabel = Widgets.label(" ", Font.PLAIN, 14, Theme.TEXT_3);
+    private final JLabel status = Widgets.label(" ", Font.BOLD, 15, Theme.TEXT_2);
     private final DefaultListModel<String[]> moves = new DefaultListModel<>();
     private final JList<String[]> moveList = new JList<>(moves);
-    private final FlatButton offerDraw = Widgets.button("½  Đề nghị hòa", Kind.SECONDARY);
-    private final FlatButton resign = Widgets.button("Xin thua", Kind.DANGER);
-    private final Card drawBox = new Card(new BorderLayout(0, 8), new Color(0x4A3F22), Theme.RADIUS);
+    private final FlatButton offerDraw = new FlatButton("½", Kind.SECONDARY, 28f);
+    private final FlatButton resign = Widgets.iconButton(Icons.Glyph.FLAG, Kind.DANGER, "Xin thua", 28);
+    private final Card drawBox = new Card(new BorderLayout(0, 10), Theme.GOLD_SOFT, 16);
+    private final JLabel drawTitle = Widgets.label(" ", Font.BOLD, 19, new Color(0xE0C57A));
+    private String opponentName = "";
     private final JPanel bottom = Widgets.clear(new BorderLayout());
     private JComponent actionsPanel;
     private JComponent resultPanel;
-    private final JLabel resultTitle = Widgets.label(" ", Font.BOLD, 24, Theme.TEXT);
-    private final JLabel resultReason = Widgets.label(" ", Font.PLAIN, 14, Theme.TEXT_2);
-    private final JLabel resultRating = Widgets.label(" ", Font.BOLD, 16, Theme.GREEN);
+    private final JLabel resultTitle = Widgets.title(" ", 26);
+    private final JLabel resultReason = Widgets.label(" ", Font.PLAIN, 16, Theme.TEXT_2);
+    private final JLabel resultRating = Widgets.label(" ", Font.BOLD, 19, Theme.LIME);
     private final Timer ticker;
 
     private String room;
@@ -100,9 +103,11 @@ final class GamePanel extends JPanel {
     }
 
     private JComponent sidebar() {
-        Card side = new Card(new BorderLayout(0, 12));
+        Card side = new Card(new BorderLayout(0, 14), Theme.SURFACE, 18);
         side.setBorder(BorderFactory.createEmptyBorder(18, 18, 18, 18));
-        side.setPreferredSize(new Dimension(340, 10));
+        side.setPreferredSize(new Dimension(320, 10));
+        offerDraw.setToolTipText("Đề nghị hòa");
+        offerDraw.setFont(Theme.font(Font.BOLD, 28));
 
         JPanel header = Widgets.clear(new GridLayout(2, 1, 0, 2));
         header.add(modeLabel);
@@ -116,17 +121,17 @@ final class GamePanel extends JPanel {
         scroll.setBorder(BorderFactory.createEmptyBorder());
         scroll.getViewport().setBackground(Theme.SURFACE);
         JPanel movesBox = Widgets.clear(new BorderLayout(0, 6));
-        movesBox.add(Widgets.label("Nước đi", Font.BOLD, 13, Theme.TEXT_3), BorderLayout.NORTH);
+        movesBox.add(Widgets.title("Nước đi", 16), BorderLayout.NORTH);
         movesBox.add(scroll, BorderLayout.CENTER);
         side.add(movesBox, BorderLayout.CENTER);
 
         JPanel south = Widgets.clear(new BorderLayout(0, 10));
         south.add(status, BorderLayout.NORTH);
 
-        drawBox.setBorder(BorderFactory.createEmptyBorder(12, 14, 12, 14));
-        drawBox.add(Widgets.label("Đối thủ đề nghị hòa", Font.BOLD, 15, Theme.GOLD), BorderLayout.NORTH);
+        drawBox.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
+        drawBox.add(drawTitle, BorderLayout.NORTH);
         FlatButton accept = Widgets.button("Đồng ý", Kind.PRIMARY);
-        FlatButton decline = Widgets.button("Từ chối", Kind.SECONDARY);
+        FlatButton decline = Widgets.button("Không", Kind.SECONDARY);
         JPanel offerButtons = Widgets.clear(new GridLayout(1, 2, 8, 0));
         offerButtons.add(decline);
         offerButtons.add(accept);
@@ -134,11 +139,11 @@ final class GamePanel extends JPanel {
         drawBox.setVisible(false);
         south.add(drawBox, BorderLayout.CENTER);
 
-        JPanel actions = Widgets.clear(new GridLayout(1, 2, 8, 0));
+        JPanel actions = Widgets.clear(new GridLayout(1, 2, 10, 0));
         actions.add(offerDraw);
         actions.add(resign);
 
-        Card result = new Card(new GridBagLayout(), Theme.SURFACE_2, Theme.RADIUS);
+        Card result = new Card(new GridBagLayout(), Theme.SURFACE_2, 16);
         result.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
         GridBagConstraints c = new GridBagConstraints();
         c.gridx = 0;
@@ -151,7 +156,9 @@ final class GamePanel extends JPanel {
         c.insets = new Insets(12, 0, 0, 0);
         JPanel resultButtons = Widgets.clear(new GridLayout(1, 2, 8, 0));
         FlatButton back = Widgets.button("Về sảnh", Kind.SECONDARY);
+        back.setGlyph(Icons.Glyph.HOME, 18);
         FlatButton again = Widgets.button("Ván mới", Kind.PRIMARY);
+        again.setGlyph(Icons.Glyph.BOLT, 18);
         resultButtons.add(back);
         resultButtons.add(again);
         result.add(resultButtons, c);
@@ -234,10 +241,12 @@ final class GamePanel extends JPanel {
         view.setInteractive(true);
         drawBox.setVisible(false);
         showBottom(ACTIONS);
+        this.opponentName = opponentName;
+        drawTitle.setText("½  " + opponentName + " muốn hòa");
         opponentBar.setPlayer(opponentName, opponentRating, colour.opposite());
         myBar.setPlayer(myName, myRating, colour);
         String clock = clockSeconds % 60 == 0 ? clockSeconds / 60 + " phút" : clockSeconds + " giây";
-        modeLabel.setText(Texts.mode(newMode) + " · " + clock);
+        modeLabel.setText(Theme.caps(Texts.mode(newMode) + " · " + clock));
         roomLabel.setText("Phòng " + newRoom);
         ticker.start();
         updateClocks();
@@ -343,23 +352,32 @@ final class GamePanel extends JPanel {
         view.setInteractive(false);
         drawBox.setVisible(false);
         String title = Texts.result(result, myColour);
-        String why = "Lý do: " + Texts.reason(reason);
-        resultTitle.setText(title);
-        resultTitle.setForeground(title.startsWith("Bạn thắng") ? Theme.GREEN : title.startsWith("Bạn thua")
-                ? new Color(0xFF6B6B) : Theme.TEXT);
+        boolean won = title.startsWith("Bạn thắng");
+        boolean lost = title.startsWith("Bạn thua");
+        String big = won ? "Chiến thắng" : lost ? "Thất bại" : result == GameResult.ABORTED ? "Ván bị hủy" : "Hòa";
+        Color tone = won ? Theme.GOLD : lost ? Theme.RED : Theme.TEXT;
+        String why = Texts.reason(reason);
+        resultTitle.setText(Theme.caps(big));
+        resultTitle.setForeground(tone);
         resultReason.setText(why);
+        String ratingText;
+        Color ratingTone;
         if (mode == GameMode.RANKED && result != GameResult.ABORTED) {
-            resultRating.setText("Rating " + (ratingChange > 0 ? "+" : "") + ratingChange);
-            resultRating.setForeground(ratingChange > 0 ? Theme.GREEN : ratingChange < 0 ? new Color(0xFF6B6B) : Theme.TEXT_2);
+            ratingText = (ratingChange > 0 ? "+" : "") + ratingChange + " Elo";
+            ratingTone = ratingChange > 0 ? Theme.LIME : ratingChange < 0 ? Theme.RED : Theme.TEXT_2;
         } else {
-            resultRating.setText("Không tính Elo");
-            resultRating.setForeground(Theme.TEXT_3);
+            ratingText = "Không tính Elo";
+            ratingTone = Theme.TEXT_3;
         }
+        resultRating.setText(ratingText);
+        resultRating.setForeground(ratingTone);
+        Icons.Glyph glyph = won ? Icons.Glyph.CROWN : lost ? Icons.Glyph.FLAG : Icons.Glyph.CHECK;
+        SwingUtilities.invokeLater(() -> Dialogs.result(this, glyph, big, tone, why, ratingText, ratingTone,
+                app::backToLobby));
         showBottom(RESULT);
         info(" ", false);
         updateButtons();
-        app.toast(title + " · " + Texts.reason(reason), title.startsWith("Bạn thắng")
-                ? Widgets.Toast.Type.SUCCESS : Widgets.Toast.Type.INFO);
+
     }
 
     void leave() {
@@ -429,7 +447,7 @@ final class GamePanel extends JPanel {
 
     /** Lays out [opponent bar, board, my bar] so the bars are exactly as wide as the square board. */
     private static final class BoardColumnLayout implements LayoutManager {
-        private static final int BAR = 52;
+        private static final int BAR = 56;
         private static final int GAP = 10;
 
         @Override
@@ -467,21 +485,23 @@ final class GamePanel extends JPanel {
 
     /** Avatar, name, rating and colour on the left; the clock on the right (white when it is running). */
     private static final class PlayerBar extends JPanel {
-        private final Widgets.Avatar avatar = new Widgets.Avatar(40);
-        private final JLabel name = Widgets.label(" ", Font.BOLD, 16, Theme.TEXT);
-        private final JLabel detail = Widgets.label(" ", Font.PLAIN, 13, Theme.TEXT_3);
+        private final Widgets.Avatar avatar = new Widgets.Avatar(44);
+        private final JLabel name = Widgets.label(" ", Font.BOLD, 19, Theme.TEXT);
+        private final JLabel detail = Widgets.label(" ", Font.PLAIN, 15, Theme.TEXT_3);
         private final Clock clock = new Clock();
         private final TurnTag turn = new TurnTag();
 
         PlayerBar() {
             super(new BorderLayout(12, 0));
             setOpaque(false);
-            JPanel who = Widgets.clear(new FlowLayout(FlowLayout.LEFT, 10, 0));
+            JPanel who = Widgets.clear(new BorderLayout(12, 0)); // never wraps to a second line
             JPanel text = Widgets.clear(new GridLayout(2, 1, 0, 0));
             text.add(name);
             text.add(detail);
-            who.add(avatar);
-            who.add(text);
+            JPanel avatarBox = Widgets.clear(new GridBagLayout());
+            avatarBox.add(avatar);
+            who.add(avatarBox, BorderLayout.WEST);
+            who.add(text, BorderLayout.CENTER);
             add(who, BorderLayout.CENTER);
             JPanel right = Widgets.clear(new FlowLayout(FlowLayout.RIGHT, 10, 0));
             right.add(turn);
@@ -510,7 +530,7 @@ final class GamePanel extends JPanel {
         private String text;
 
         TurnTag() {
-            setPreferredSize(new Dimension(170, 48));
+            setPreferredSize(new Dimension(180, 54));
         }
 
         void set(String newText) {
@@ -526,17 +546,17 @@ final class GamePanel extends JPanel {
                 return;
             }
             Graphics2D g2 = Widgets.smooth(g);
-            g2.setFont(Theme.font(Font.BOLD, 13));
+            g2.setFont(Widgets.tracked(Theme.font(Font.BOLD, 15)));
             FontMetrics fm = g2.getFontMetrics();
-            int w = fm.stringWidth(text) + 24;
-            int h = 28;
+            int w = fm.stringWidth(text) + 28;
+            int h = 34;
             int x = getWidth() - w;
             int y = (getHeight() - h) / 2;
             boolean mine = text.startsWith("Lượt") || text.startsWith("Đã gửi");
-            g2.setColor(mine ? Theme.GREEN : Theme.SURFACE_2);
+            g2.setColor(mine ? Theme.LIME : Theme.SURFACE_2);
             g2.fillRoundRect(x, y, w, h, h, h);
-            g2.setColor(mine ? Color.WHITE : Theme.TEXT_2);
-            g2.drawString(text, x + 12, y + (h - fm.getHeight()) / 2 + fm.getAscent());
+            g2.setColor(mine ? new Color(0x173404) : Theme.TEXT_2);
+            g2.drawString(text, x + 14, y + (h - fm.getHeight()) / 2 + fm.getAscent());
             g2.dispose();
         }
     }
@@ -547,7 +567,7 @@ final class GamePanel extends JPanel {
         private boolean running;
 
         Clock() {
-            setPreferredSize(new Dimension(138, 48));
+            setPreferredSize(new Dimension(156, 54));
         }
 
         void set(long newMillis, boolean newRunning) {
@@ -563,15 +583,15 @@ final class GamePanel extends JPanel {
             Graphics2D g2 = Widgets.smooth(g);
             boolean low = running && millis < 20_000;
             g2.setColor(low ? Theme.CLOCK_LOW_BG : running ? Theme.CLOCK_ACTIVE_BG : Theme.CLOCK_IDLE_BG);
-            g2.fillRoundRect(0, 2, getWidth(), getHeight() - 4, 8, 8);
+            g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
             String text = Texts.clock(millis);
-            g2.setFont(Theme.mono(Font.BOLD, 26));
+            g2.setFont(Theme.mono(Font.BOLD, 32));
             FontMetrics fm = g2.getFontMetrics();
             g2.setColor(low ? Color.WHITE : running ? Theme.CLOCK_ACTIVE_TEXT : Theme.CLOCK_IDLE_TEXT);
             g2.drawString(text, getWidth() - fm.stringWidth(text) - 14, (getHeight() - fm.getHeight()) / 2 + fm.getAscent());
             if (running) {
-                g2.setColor(low ? Color.WHITE : Theme.GREEN_DARK);
-                g2.fillOval(12, getHeight() / 2 - 4, 8, 8);
+                g2.setColor(low ? Color.WHITE : Theme.GREEN);
+                g2.fillOval(14, getHeight() / 2 - 5, 10, 10);
             }
             g2.dispose();
         }
@@ -584,7 +604,7 @@ final class GamePanel extends JPanel {
         private boolean lastRow;
 
         MoveRenderer() {
-            setPreferredSize(new Dimension(200, 30));
+            setPreferredSize(new Dimension(200, 36));
         }
 
         @Override
@@ -599,15 +619,15 @@ final class GamePanel extends JPanel {
         @Override
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = Widgets.smooth(g);
-            g2.setColor(index % 2 == 0 ? Theme.SURFACE : new Color(0x2B2926));
+            g2.setColor(index % 2 == 0 ? Theme.SURFACE : new Color(0x2A4234));
             g2.fillRect(0, 0, getWidth(), getHeight());
-            g2.setFont(Theme.font(Font.PLAIN, 14));
+            g2.setFont(Theme.mono(Font.PLAIN, 16));
             FontMetrics fm = g2.getFontMetrics();
             int y = (getHeight() - fm.getHeight()) / 2 + fm.getAscent();
             g2.setColor(Theme.TEXT_3);
             g2.drawString(row[0] + ".", 12, y);
-            g2.setFont(Theme.font(Font.BOLD, 14));
-            int col = Math.max(110, getWidth() / 2 - 20);
+            g2.setFont(Theme.mono(Font.BOLD, 18));
+            int col = Math.max(100, getWidth() / 2 - 24);
             boolean whiteIsLast = lastRow && row[2].isEmpty();
             g2.setColor(whiteIsLast ? Theme.TEXT : Theme.TEXT_2);
             g2.drawString(row[1], 52, y);

@@ -37,11 +37,11 @@ final class Dialogs {
         JDialog dialog = new JDialog(window, title, java.awt.Dialog.ModalityType.APPLICATION_MODAL);
         dialog.setUndecorated(true);
 
-        JPanel content = new JPanel(new BorderLayout(0, 16));
-        content.setBackground(Theme.SURFACE);
+        JPanel content = new JPanel(new BorderLayout(0, 18));
+        content.setBackground(Theme.BACKGROUND);
         content.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(Theme.BORDER, 1), BorderFactory.createEmptyBorder(20, 24, 18, 24)));
-        JLabel heading = Widgets.label(title, Font.BOLD, 18, Theme.TEXT);
+                BorderFactory.createLineBorder(Theme.SURFACE_2, 2), BorderFactory.createEmptyBorder(22, 26, 20, 26)));
+        JLabel heading = Widgets.title(title, 22);
         content.add(heading, BorderLayout.NORTH);
         content.add(body, BorderLayout.CENTER);
         if (buttons.length > 0) {
@@ -75,7 +75,7 @@ final class Dialogs {
     }
 
     static JLabel text(String html) {
-        JLabel label = Widgets.label("<html><div style='width:320px'>" + html + "</div></html>", Font.PLAIN, 15,
+        JLabel label = Widgets.label("<html><div style='width:320px'>" + html + "</div></html>", Font.PLAIN, 17,
                 Theme.TEXT_2);
         return label;
     }
@@ -106,29 +106,83 @@ final class Dialogs {
     /** Promotion: four big piece buttons. @return q, r, b, n, or null if closed */
     static Character choosePromotion(Component owner, Colour colour) {
         Character[] choice = {null};
-        String[] glyphs = colour == Colour.WHITE
-                ? new String[] {"♕", "♖", "♗", "♘"}
-                : new String[] {"♛", "♜", "♝", "♞"};
         String[] names = {"Hậu", "Xe", "Tượng", "Mã"};
         char[] letters = {'q', 'r', 'b', 'n'};
         JPanel grid = Widgets.clear(new GridLayout(1, 4, 10, 0));
         JDialog[] holder = new JDialog[1];
         for (int i = 0; i < 4; i++) {
             int index = i;
-            FlatButton b = new FlatButton(glyphs[i], Kind.SECONDARY, 34f);
-            b.setFont(Theme.symbols(40f));
+            char letter = Character.toUpperCase(letters[i]);
+            boolean white = colour == Colour.WHITE;
+            JComponent b = new JComponent() { // the piece picture on a light square
+                @Override
+                protected void paintComponent(java.awt.Graphics g) {
+                    java.awt.Graphics2D g2 = Widgets.smooth(g);
+                    boolean hot = getMousePosition() != null;
+                    g2.setColor(hot ? Theme.GOLD : Theme.LIGHT_SQUARE);
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 14, 14);
+                    Icons.drawPiece(g2, white, letter, 6, 6, getWidth() - 12);
+                    g2.dispose();
+                }
+            };
             b.setToolTipText(names[i]);
-            b.setPreferredSize(new Dimension(78, 84));
-            b.addActionListener(e -> {
-                choice[0] = letters[index];
-                holder[0].dispose();
+            b.setPreferredSize(new Dimension(84, 84));
+            b.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+            b.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    choice[0] = letters[index];
+                    holder[0].dispose();
+                }
+
+                @Override
+                public void mouseEntered(MouseEvent e) {
+                    b.repaint();
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    b.repaint();
+                }
             });
             grid.add(b);
         }
         FlatButton cancel = Widgets.button("Hủy", Kind.GHOST);
-        holder[0] = create(owner, "Phong cấp thành", grid, cancel);
+        holder[0] = create(owner, "Phong thành", grid, cancel);
         cancel.addActionListener(e -> holder[0].dispose());
         holder[0].setVisible(true);
         return choice[0];
+    }
+
+    /**
+     * F2: the end of the game, big: an icon, "CHIẾN THẮNG" / "THẤT BẠI" / "HÒA" in upper case, the reason and the
+     * Elo change; "Xem bàn" closes it (the board stays on the screen), "Về sảnh" goes back to the lobby.
+     */
+    static void result(Component owner, Icons.Glyph glyph, String title, java.awt.Color tone, String reason,
+                       String rating, java.awt.Color ratingTone, Runnable toLobby) {
+        JPanel body = Widgets.clear(new java.awt.GridBagLayout());
+        java.awt.GridBagConstraints c = new java.awt.GridBagConstraints();
+        c.gridx = 0;
+        c.insets = new java.awt.Insets(0, 0, 4, 0);
+        JLabel icon = new JLabel(Icons.of(glyph, 64, tone));
+        body.add(icon, c);
+        JLabel big = Widgets.title(title, 40);
+        big.setForeground(tone);
+        body.add(big, c);
+        body.add(Widgets.label(reason, Font.PLAIN, 18, Theme.TEXT_3), c);
+        c.insets = new java.awt.Insets(10, 0, 6, 0);
+        body.add(Widgets.label(rating, Font.BOLD, 24, ratingTone), c);
+        body.setBorder(BorderFactory.createEmptyBorder(6, 40, 6, 40));
+        FlatButton look = Widgets.button("Xem bàn", Kind.SECONDARY);
+        look.setGlyph(Icons.Glyph.EYE, 18);
+        FlatButton lobby = Widgets.button("Về sảnh", Kind.PRIMARY);
+        lobby.setGlyph(Icons.Glyph.HOME, 18);
+        JDialog d = create(owner, "Kết thúc ván", body, look, lobby);
+        look.addActionListener(e -> d.dispose());
+        lobby.addActionListener(e -> {
+            d.dispose();
+            toLobby.run();
+        });
+        d.setVisible(true);
     }
 }

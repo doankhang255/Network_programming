@@ -35,25 +35,26 @@ import javax.swing.text.JTextComponent;
 final class LoginPanel extends JPanel {
 
     private static final Color ERROR = new Color(0xFF6B6B);
-    private static final String USER_HELP = "3–16 ký tự: chữ, số hoặc _ (không phân biệt hoa thường)";
-    private static final String PASS_HELP = "4–32 ký tự, không chứa dấu |";
-    private static final String CONFIRM_HELP = "Nhập lại mật khẩu ở trên";
+    private static final String USER_HELP = "3–16 ký tự: chữ, số, _";
+    private static final String PASS_HELP = "4–32 ký tự, không có dấu |";
+    private static final String CONFIRM_HELP = " ";
 
     private final ChessClientApp app;
     private final Tabs tabs = new Tabs();
-    private final JTextField username = Widgets.textField("Tên đăng nhập", 18);
-    private final JPasswordField password = Widgets.passwordField("Mật khẩu", 18);
-    private final JPasswordField confirm = Widgets.passwordField("Nhập lại mật khẩu", 18);
+    private final JTextField username = Widgets.withGlyph(Widgets.textField("Tên", 18), Icons.Glyph.USER);
+    private final JPasswordField password = Widgets.withGlyph(Widgets.passwordField("Mật khẩu", 18), Icons.Glyph.LOCK);
+    private final JPasswordField confirm = Widgets.withGlyph(Widgets.passwordField("Nhập lại mật khẩu", 18),
+            Icons.Glyph.LOCK);
     private final JLabel userNote = note();
     private final JLabel passNote = note();
     private final JLabel confirmNote = note();
-    private final FlatButton submit = Widgets.bigButton("Đăng nhập", Kind.PRIMARY);
+    private final FlatButton submit = Widgets.bigButton("Vào chơi", Kind.PRIMARY);
+    private final FlatButton create = Widgets.bigButton("Tạo tài khoản", Kind.GOLD);
     private final FlatButton reconnect = Widgets.button("Kết nối lại", Kind.SECONDARY);
     private final JLabel message = new JLabel(" ", SwingConstants.CENTER);
-    private final JLabel server = Widgets.label(" ", Font.PLAIN, 13, Theme.TEXT_3);
+    private final JLabel server = Widgets.label(" ", Font.PLAIN, 14, Theme.TEXT_3);
     private final JLabel dot = new JLabel("●");
-    private final JLabel idHint = Widgets.label("<html><div style='width:300px;text-align:center'>Đăng ký xong, server"
-            + " cấp cho bạn một id 4 ký tự để bạn bè thêm bạn.</div></html>", Font.PLAIN, 12, Theme.TEXT_3);
+    private final JLabel idHint = Widgets.label("Bạn sẽ nhận một id 4 ký tự để kết bạn", Font.PLAIN, 14, Theme.TEXT_3);
     private boolean registerMode;
     private boolean connected;
     private boolean busy;
@@ -63,8 +64,8 @@ final class LoginPanel extends JPanel {
         this.app = app;
         setBackground(Theme.BACKGROUND);
 
-        Widgets.Card card = new Widgets.Card(new GridBagLayout(), Theme.SURFACE, 16);
-        card.setBorder(BorderFactory.createEmptyBorder(30, 40, 26, 40));
+        Widgets.Card card = new Widgets.Card(new GridBagLayout(), Theme.SURFACE, 22);
+        card.setBorder(BorderFactory.createEmptyBorder(34, 44, 30, 44));
         GridBagConstraints c = new GridBagConstraints();
         c.gridx = 0;
         c.gridy = 0;
@@ -72,15 +73,15 @@ final class LoginPanel extends JPanel {
         c.insets = new Insets(0, 0, 10, 0);
 
         JPanel logoRow = Widgets.clear(new BorderLayout());
-        logoRow.add(new Logo(64), BorderLayout.CENTER);
+        logoRow.add(new Logo(78), BorderLayout.CENTER);
         card.add(logoRow, c);
         c.gridy++;
-        JLabel title = Widgets.label("Cờ vua Online", Font.BOLD, 30, Theme.TEXT);
+        JLabel title = Widgets.title("Cờ vua Online", 32);
         title.setHorizontalAlignment(SwingConstants.CENTER);
         card.add(title, c);
         c.gridy++;
         JPanel serverRow = Widgets.clear(new java.awt.FlowLayout(java.awt.FlowLayout.CENTER, 6, 0));
-        dot.setFont(Theme.font(Font.PLAIN, 12));
+        dot.setFont(Theme.font(Font.PLAIN, 14));
         dot.setForeground(Theme.TEXT_3);
         serverRow.add(dot);
         serverRow.add(server);
@@ -109,13 +110,16 @@ final class LoginPanel extends JPanel {
         c.insets = new Insets(0, 2, 10, 0);
         card.add(confirmNote, c);
         c.gridy++;
-        c.insets = new Insets(4, 0, 10, 0);
-        card.add(submit, c);
+        c.insets = new Insets(6, 0, 10, 0);
+        JPanel buttons = Widgets.clear(new java.awt.CardLayout());
+        buttons.add(submit, "login");
+        buttons.add(create, "register");
+        card.add(buttons, c);
         c.gridy++;
         c.insets = new Insets(0, 0, 8, 0);
         card.add(reconnect, c);
         c.gridy++;
-        message.setFont(Theme.font(Font.PLAIN, 14));
+        message.setFont(Theme.font(Font.BOLD, 15));
         card.add(message, c);
         c.gridy++;
         c.insets = new Insets(4, 0, 0, 0);
@@ -124,6 +128,7 @@ final class LoginPanel extends JPanel {
         add(card);
 
         submit.addActionListener(e -> submit());
+        create.addActionListener(e -> submit());
         username.addActionListener(e -> password.requestFocusInWindow());
         password.addActionListener(e -> {
             if (registerMode) {
@@ -142,7 +147,7 @@ final class LoginPanel extends JPanel {
     }
 
     private static JLabel note() {
-        return Widgets.label(" ", Font.PLAIN, 12, Theme.TEXT_3);
+        return Widgets.label(" ", Font.PLAIN, 14, Theme.TEXT_3);
     }
 
     /** Editing a field removes its error mark at once (the error described the old value). */
@@ -186,7 +191,10 @@ final class LoginPanel extends JPanel {
         confirm.setVisible(register);
         confirmNote.setVisible(register);
         idHint.setVisible(register);
-        submit.setText(register ? "Tạo tài khoản" : "Đăng nhập");
+        java.awt.Container holder = submit.getParent();
+        if (holder != null) {
+            ((java.awt.CardLayout) holder.getLayout()).show(holder, register ? "register" : "login");
+        }
         for (JTextComponent f : new JTextComponent[] {username, password, confirm}) {
             Widgets.setError(f, false);
         }
@@ -272,12 +280,14 @@ final class LoginPanel extends JPanel {
         connected = isConnected;
         reconnect.setVisible(!isConnected);
         submit.setEnabled(isConnected && !busy);
-        dot.setForeground(isConnected ? Theme.GREEN : Theme.RED_SOFT);
+        create.setEnabled(isConnected && !busy);
+        dot.setForeground(isConnected ? Theme.LIME : Theme.RED);
     }
 
     void setBusy(boolean isBusy) {
         busy = isBusy;
         submit.setEnabled(connected && !isBusy);
+        create.setEnabled(connected && !isBusy);
     }
 
     void showError(String text) {
@@ -288,7 +298,7 @@ final class LoginPanel extends JPanel {
 
     void showInfo(String text) {
         setBusy(false);
-        message.setForeground(Theme.GREEN_HOVER);
+        message.setForeground(Theme.LIME);
         message.setText("<html><div style='width:300px;text-align:center'>" + text + "</div></html>");
     }
 
@@ -308,7 +318,7 @@ final class LoginPanel extends JPanel {
         private static final String[] NAMES = {"Đăng nhập", "Đăng ký"};
 
         Tabs() {
-            setPreferredSize(new Dimension(320, 40));
+            setPreferredSize(new Dimension(340, 50));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             addMouseListener(new MouseAdapter() {
                 @Override
@@ -328,23 +338,24 @@ final class LoginPanel extends JPanel {
             int w = getWidth();
             int h = getHeight();
             g2.setColor(Theme.INPUT);
-            g2.fillRoundRect(0, 0, w, h, Theme.RADIUS + 4, Theme.RADIUS + 4);
+            g2.fillRoundRect(0, 0, w, h, Theme.RADIUS + 6, Theme.RADIUS + 6);
             int half = w / 2;
             int active = registerMode ? 1 : 0;
-            g2.setColor(Theme.SURFACE_2);
-            g2.fillRoundRect(active * half + 3, 3, half - 6, h - 6, Theme.RADIUS, Theme.RADIUS);
-            g2.setFont(Theme.font(Font.BOLD, 14));
+            g2.setColor(registerMode ? Theme.GOLD : Theme.GREEN);
+            g2.fillRoundRect(active * half + 4, 4, half - 8, h - 8, Theme.RADIUS + 2, Theme.RADIUS + 2);
+            g2.setFont(Widgets.tracked(Theme.font(Font.BOLD, 16)));
             FontMetrics fm = g2.getFontMetrics();
             for (int i = 0; i < 2; i++) {
-                g2.setColor(i == active ? Theme.TEXT : Theme.TEXT_3);
-                int x = i * half + (half - fm.stringWidth(NAMES[i])) / 2;
-                g2.drawString(NAMES[i], x, (h - fm.getHeight()) / 2 + fm.getAscent());
+                String name = Theme.caps(NAMES[i]);
+                g2.setColor(i != active ? Theme.TEXT_3 : registerMode ? Theme.GOLD_INK : Theme.TEXT);
+                int x = i * half + (half - fm.stringWidth(name)) / 2;
+                g2.drawString(name, x, (h - fm.getHeight()) / 2 + fm.getAscent());
             }
             g2.dispose();
         }
     }
 
-    /** Green rounded square with a knight, the app's logo. */
+    /** Gold rounded square with a knight, the app's logo. */
     static final class Logo extends JComponent {
         private final int size;
 
@@ -358,15 +369,17 @@ final class LoginPanel extends JPanel {
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = Widgets.smooth(g);
             int x = (getWidth() - size) / 2;
-            g2.setColor(Theme.GREEN_DARK);
+            g2.setColor(Theme.GOLD_DARK);
             g2.fillRoundRect(x, 3, size, size - 3, size / 4, size / 4);
-            g2.setColor(Theme.GREEN);
+            g2.setColor(Theme.GOLD);
             g2.fillRoundRect(x, 0, size, size - 5, size / 4, size / 4);
-            g2.setFont(Theme.symbols(size * 0.68f));
-            FontMetrics fm = g2.getFontMetrics();
-            String knight = "♞";
-            g2.setColor(Color.WHITE);
-            g2.drawString(knight, x + (size - fm.stringWidth(knight)) / 2, (size - 5 - fm.getHeight()) / 2 + fm.getAscent());
+            int piece = Math.round(size * 0.8f);
+            if (!Icons.drawPiece(g2, false, 'N', x + (size - piece) / 2, (size - 5 - piece) / 2, piece)) {
+                g2.setFont(Theme.symbols(size * 0.68f));
+                FontMetrics fm = g2.getFontMetrics();
+                g2.setColor(Theme.GOLD_INK);
+                g2.drawString("♞", x + (size - fm.stringWidth("♞")) / 2, (size - 5 - fm.getHeight()) / 2 + fm.getAscent());
+            }
             g2.dispose();
         }
     }

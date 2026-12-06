@@ -133,8 +133,13 @@ final class BoardView extends JComponent {
         repaint();
     }
 
+    /** Width of the wooden frame around the squares. */
+    private int frame() {
+        return Math.max(8, Math.min(getWidth(), getHeight()) / 45);
+    }
+
     private int cell() {
-        return Math.max(1, Math.min(getWidth(), getHeight()) / 8);
+        return Math.max(1, (Math.min(getWidth(), getHeight()) - 2 * frame()) / 8);
     }
 
     private int originX() {
@@ -209,7 +214,13 @@ final class BoardView extends JComponent {
         int c = cell();
         int ox = originX();
         int oy = originY();
-        g.setClip(new java.awt.geom.RoundRectangle2D.Float(ox, oy, c * 8, c * 8, 8, 8));
+        int f = frame();
+        g.setColor(Theme.BOARD_FRAME); // wooden frame
+        g.fillRoundRect(ox - f, oy - f, c * 8 + 2 * f, c * 8 + 2 * f, 14, 14);
+        g.setColor(new Color(0x4E3018));
+        g.setStroke(new BasicStroke(2f));
+        g.drawRect(ox - 1, oy - 1, c * 8 + 1, c * 8 + 1);
+        g.setClip(new java.awt.Rectangle(ox, oy, c * 8, c * 8));
         int[] check = board.checkedKing();
         Font coordFont = Theme.font(Font.BOLD, Math.max(10f, c * 0.17f));
         for (int row = 0; row < 8; row++) {
@@ -279,16 +290,21 @@ final class BoardView extends JComponent {
                 }
             }
         }
-        if (myTurn && interactive) {
-            g.setColor(Theme.GREEN);
-            g.setStroke(new BasicStroke(5f));
-            g.drawRoundRect(ox + 2, oy + 2, c * 8 - 5, c * 8 - 5, 8, 8);
+        if (myTurn && interactive) { // my turn: the frame lights up
+            g.setClip(null);
+            g.setColor(Theme.LIME);
+            g.setStroke(new BasicStroke(Math.max(4f, f * 0.55f)));
+            g.drawRoundRect(ox - f / 2, oy - f / 2, c * 8 + f, c * 8 + f, 10, 10);
         }
         g.dispose();
     }
 
     /** Solid chess symbols with a soft shadow, filled white or near-black with an outline. */
     private void drawPiece(Graphics2D g, PieceOnSquare piece, int x, int y, int c) {
+        int inset = Math.round(c * 0.02f); // the pictures fill almost the whole square
+        if (Icons.drawPiece(g, piece.colour() == Colour.WHITE, piece.letter(), x + inset, y + inset, c - 2 * inset)) {
+            return;
+        }
         String glyph = switch (piece.letter()) {
             case 'K' -> "\u265A";
             case 'Q' -> "\u265B";

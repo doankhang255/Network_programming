@@ -45,6 +45,19 @@ final class Widgets {
         return g2;
     }
 
+    /** Font with a little space between letters, for upper-case titles and buttons. */
+    static Font tracked(Font font) {
+        return font.deriveFont(java.util.Map.of(java.awt.font.TextAttribute.TRACKING, 0.04f));
+    }
+
+    /** Section title in upper case: "ĐANG ONLINE". */
+    static JLabel title(String text, float size) {
+        JLabel label = new JLabel(Theme.caps(text));
+        label.setFont(tracked(Theme.font(Font.BOLD, size)));
+        label.setForeground(Theme.TEXT);
+        return label;
+    }
+
     static JLabel label(String text, int style, float size, Color colour) {
         JLabel label = new JLabel(text);
         label.setFont(Theme.font(style, size));
@@ -54,21 +67,35 @@ final class Widgets {
 
     // ------------------------------------------------------------------ buttons
 
-    /** Kinds of button: green main action, grey normal action, red dangerous action, text-only link. */
-    enum Kind { PRIMARY, SECONDARY, DANGER, GHOST }
+    /** Kinds of button: green main action, gold special action, grey normal action, red dangerous, text-only. */
+    enum Kind { PRIMARY, GOLD, SECONDARY, DANGER, GHOST }
 
-    /** Rounded button with a darker bottom edge (the "3D" look of chess.com), hover and pressed states. */
+    /**
+     * Chunky game button: rounded, a darker bottom edge that sinks when pressed, text in upper case, optional
+     * icon ({@link #setGlyph}); a button with only an icon is square.
+     */
     static final class FlatButton extends JButton {
         private final Kind kind;
         private boolean hover;
         private float fontSize;
+        private Icons.Glyph glyph;
+        private int glyphSize;
+
+        /** Shows an icon before the text (or alone, when the text is empty). */
+        FlatButton setGlyph(Icons.Glyph newGlyph, int size) {
+            glyph = newGlyph;
+            glyphSize = size;
+            revalidate();
+            repaint();
+            return this;
+        }
 
         FlatButton(String text, Kind kind, float fontSize) {
             super(text);
             this.kind = kind;
             this.fontSize = fontSize;
-            setFont(Theme.font(Font.BOLD, fontSize));
-            setForeground(Theme.TEXT);
+            setFont(tracked(Theme.font(Font.BOLD, fontSize)));
+            setForeground(kind == Kind.GOLD ? Theme.GOLD_INK : Theme.TEXT);
             setContentAreaFilled(false);
             setBorderPainted(false);
             setFocusPainted(false);
@@ -90,10 +117,23 @@ final class Widgets {
             });
         }
 
+        private String shown() {
+            return Theme.caps(getText());
+        }
+
         @Override
         public Dimension getPreferredSize() {
-            Dimension d = super.getPreferredSize();
-            return new Dimension(d.width, Math.max(d.height, Math.round(fontSize * 2.6f)));
+            FontMetrics fm = getFontMetrics(getFont());
+            Insets in = getInsets();
+            String text = shown();
+            int textWidth = text == null || text.isEmpty() ? 0 : fm.stringWidth(text);
+            int iconWidth = glyph == null ? 0 : glyphSize + (textWidth > 0 ? 10 : 0);
+            int h = Math.max(Math.round(fontSize * 2.9f), glyph == null ? 0 : glyphSize + 20);
+            int w = in.left + in.right + textWidth + iconWidth;
+            if (textWidth == 0 && glyph != null) {
+                w = Math.max(h + 4, glyphSize + 24); // icon only: about square
+            }
+            return new Dimension(w, h);
         }
 
         @Override
@@ -110,9 +150,13 @@ final class Widgets {
                     face = hover ? Theme.GREEN_HOVER : Theme.GREEN;
                     edge = Theme.GREEN_DARK;
                 }
+                case GOLD -> {
+                    face = hover ? new Color(0xEDB53A) : Theme.GOLD;
+                    edge = Theme.GOLD_DARK;
+                }
                 case DANGER -> {
-                    face = hover ? new Color(0xD94A47) : Theme.RED_SOFT;
-                    edge = new Color(0x8C2220);
+                    face = hover ? new Color(0xC9553D) : Theme.RED_SOFT;
+                    edge = Theme.RED_DARK;
                 }
                 case GHOST -> {
                     face = hover ? Theme.SURFACE_HOVER : new Color(0, 0, 0, 0);
@@ -120,46 +164,59 @@ final class Widgets {
                 }
                 default -> {
                     face = hover ? Theme.SURFACE_HOVER : Theme.SURFACE_2;
-                    edge = new Color(0x22201E);
+                    edge = new Color(0x1C2C23);
                 }
             }
             if (!enabled) {
                 g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.4f));
             }
             int shift = pressed ? 2 : 0;
-            int edgeHeight = kind == Kind.GHOST ? 0 : 3;
+            int edgeHeight = kind == Kind.GHOST ? 0 : 4;
             g2.setColor(edge);
             g2.fillRoundRect(0, shift, w, h - shift, Theme.RADIUS, Theme.RADIUS);
             g2.setColor(face);
             g2.fillRoundRect(0, shift, w, h - edgeHeight - shift + (pressed ? edgeHeight : 0), Theme.RADIUS, Theme.RADIUS);
             g2.setFont(getFont());
             FontMetrics fm = g2.getFontMetrics();
-            String text = getText();
-            int textWidth = fm.stringWidth(text);
-            if (textWidth > w - 12) { // too narrow: cut the text
-                while (text.length() > 1 && fm.stringWidth(text + "…") > w - 12) {
+            String text = shown() == null ? "" : shown();
+            int iconSpace = glyph == null ? 0 : glyphSize + (text.isEmpty() ? 0 : 10);
+            int textWidth = text.isEmpty() ? 0 : fm.stringWidth(text);
+            if (textWidth + iconSpace > w - 12 && !text.isEmpty()) { // too narrow: cut the text
+                while (text.length() > 1 && fm.stringWidth(text + "…") + iconSpace > w - 12) {
                     text = text.substring(0, text.length() - 1);
                 }
                 text = text + "…";
                 textWidth = fm.stringWidth(text);
             }
-            int y = shift + (h - edgeHeight - fm.getHeight()) / 2 + fm.getAscent();
-            g2.setColor(kind == Kind.GHOST ? Theme.TEXT_2 : getForeground());
-            if (kind == Kind.GHOST && hover) {
-                g2.setColor(Theme.TEXT);
+            Color ink = kind == Kind.GHOST ? (hover ? Theme.TEXT : Theme.TEXT_2) : getForeground();
+            int left = (w - textWidth - iconSpace) / 2;
+            int faceHeight = h - edgeHeight;
+            if (glyph != null) {
+                Icons.paint(g2, glyph, left, shift + (faceHeight - glyphSize) / 2f, glyphSize, ink);
             }
-            g2.drawString(text, (w - textWidth) / 2, y);
+            int y = shift + (faceHeight - fm.getHeight()) / 2 + fm.getAscent();
+            g2.setColor(ink);
+            g2.drawString(text, left + iconSpace, y);
             g2.dispose();
         }
     }
 
     static FlatButton button(String text, Kind kind) {
-        return new FlatButton(text, kind, 14f);
+        return new FlatButton(text, kind, 15f);
     }
 
     static FlatButton bigButton(String text, Kind kind) {
-        FlatButton b = new FlatButton(text, kind, 18f);
-        b.setBorder(BorderFactory.createEmptyBorder(14, 22, 16, 22));
+        FlatButton b = new FlatButton(text, kind, 20f);
+        b.setBorder(BorderFactory.createEmptyBorder(14, 24, 18, 24));
+        return b;
+    }
+
+    /** Square button with only an icon; the tooltip says what it does. */
+    static FlatButton iconButton(Icons.Glyph glyph, Kind kind, String tooltip, int size) {
+        FlatButton b = new FlatButton("", kind, 15f);
+        b.setGlyph(glyph, size);
+        b.setToolTipText(tooltip);
+        b.setBorder(BorderFactory.createEmptyBorder(8, 10, 12, 10));
         return b;
     }
 
@@ -199,10 +256,16 @@ final class Widgets {
 
     // ------------------------------------------------------------------ avatar
 
-    /** Square with rounded corners and the player's first letter, coloured from the name. */
+    /** Circle with the player's first letter, coloured from the name; an optional coloured ring (the status). */
     static final class Avatar extends JComponent {
         private String name = "";
         private final int size;
+        private Color ring;
+
+        void setRing(Color colour) {
+            ring = colour;
+            repaint();
+        }
 
         Avatar(int size) {
             this.size = size;
@@ -218,10 +281,15 @@ final class Widgets {
         @Override
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = smooth(g);
+            int inset = ring == null ? 0 : Math.max(3, size / 14);
+            if (ring != null) {
+                g2.setColor(ring);
+                g2.fillOval(0, 0, size, size);
+            }
             g2.setColor(Theme.avatarColour(name));
-            g2.fillRoundRect(0, 0, size, size, size / 3, size / 3);
+            g2.fillOval(inset, inset, size - 2 * inset, size - 2 * inset);
             String letter = name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase();
-            g2.setFont(Theme.font(Font.BOLD, size * 0.5f));
+            g2.setFont(Theme.font(Font.BOLD, size * 0.46f));
             FontMetrics fm = g2.getFontMetrics();
             g2.setColor(Color.WHITE);
             g2.drawString(letter, (size - fm.stringWidth(letter)) / 2, (size - fm.getHeight()) / 2 + fm.getAscent());
@@ -243,15 +311,20 @@ final class Widgets {
         public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
             Graphics2D g2 = smooth(g);
             boolean error = Boolean.TRUE.equals(owner.getClientProperty("error"));
-            g2.setColor(error ? new Color(0xFF6B6B) : owner.isFocusOwner() ? Theme.GREEN : Theme.BORDER);
-            g2.setStroke(new BasicStroke(error || owner.isFocusOwner() ? 2f : 1f));
-            g2.drawRoundRect(x + 1, y + 1, width - 3, height - 3, Theme.RADIUS, Theme.RADIUS);
+            g2.setColor(error ? Theme.RED : owner.isFocusOwner() ? Theme.GOLD : Theme.BORDER);
+            g2.setStroke(new BasicStroke(2f));
+            g2.drawRoundRect(x + 1, y + 1, width - 3, height - 3, Theme.RADIUS + 2, Theme.RADIUS + 2);
+            Object glyph = owner.getClientProperty("glyph");
+            if (glyph instanceof Icons.Glyph icon) {
+                Icons.paint(g2, icon, x + 14, y + (height - 20) / 2f, 20, owner.isFocusOwner() ? Theme.GOLD : Theme.TEXT_3);
+            }
             g2.dispose();
         }
 
         @Override
         public Insets getBorderInsets(Component c) {
-            return new Insets(10, 12, 10, 12);
+            boolean icon = owner.getClientProperty("glyph") != null;
+            return new Insets(13, icon ? 44 : 14, 13, 14);
         }
     }
 
@@ -262,8 +335,9 @@ final class Widgets {
     }
 
     private static void styleInput(JTextComponent field, String placeholder) {
-        field.setFont(Theme.font(Font.PLAIN, 15));
+        field.setFont(Theme.font(Font.PLAIN, 17));
         field.setBackground(Theme.INPUT);
+        field.setOpaque(false);
         field.setForeground(Theme.TEXT);
         field.setCaretColor(Theme.TEXT);
         field.setBorder(new RoundBorder(field));
@@ -281,6 +355,14 @@ final class Widgets {
         });
     }
 
+    /** Rounded dark background (the field itself is not opaque, so its square corners do not show). */
+    private static void paintFieldBackground(JTextComponent field, Graphics g) {
+        Graphics2D g2 = smooth(g);
+        g2.setColor(Theme.INPUT);
+        g2.fillRoundRect(1, 1, field.getWidth() - 2, field.getHeight() - 2, Theme.RADIUS + 2, Theme.RADIUS + 2);
+        g2.dispose();
+    }
+
     private static void paintPlaceholder(JTextComponent field, Graphics g) {
         Object placeholder = field.getClientProperty("placeholder");
         if (placeholder != null && field.getDocument().getLength() == 0) {
@@ -294,10 +376,18 @@ final class Widgets {
         }
     }
 
+    /** Puts an icon at the left of an input (the user / lock signs of the login form). */
+    static <T extends JTextComponent> T withGlyph(T field, Icons.Glyph glyph) {
+        field.putClientProperty("glyph", glyph);
+        field.revalidate();
+        return field;
+    }
+
     static JTextField textField(String placeholder, int columns) {
         JTextField field = new JTextField(columns) {
             @Override
             protected void paintComponent(Graphics g) {
+                paintFieldBackground(this, g);
                 super.paintComponent(g);
                 paintPlaceholder(this, g);
             }
@@ -310,6 +400,7 @@ final class Widgets {
         JPasswordField field = new JPasswordField(columns) {
             @Override
             protected void paintComponent(Graphics g) {
+                paintFieldBackground(this, g);
                 super.paintComponent(g);
                 paintPlaceholder(this, g);
             }
@@ -335,7 +426,7 @@ final class Widgets {
 
         Toast() {
             setLayout(null);
-            text.setFont(Theme.font(Font.PLAIN, 14));
+            text.setFont(Theme.font(Font.BOLD, 15));
             text.setForeground(Theme.TEXT);
             text.setHorizontalAlignment(SwingConstants.CENTER);
             add(text);
@@ -352,7 +443,7 @@ final class Widgets {
             this.type = newType;
             FontMetrics fm = text.getFontMetrics(text.getFont());
             int left = 270;                          // after the logo and the app name
-            int right = layers.getWidth() - 470;     // before Bảng xếp hạng / Đăng xuất / the player
+            int right = layers.getWidth() - 360;     // before the leaderboard / logout buttons and the player
             int room = Math.max(240, right - left);
             int w = Math.min(room, fm.stringWidth(message) + 64);
             boolean wrap = fm.stringWidth(message) + 64 > room;
@@ -390,9 +481,9 @@ final class Widgets {
             g2.setColor(Theme.SURFACE_2);
             g2.fillRoundRect(0, 0, getWidth() - 2, getHeight() - 4, 14, 14);
             g2.setColor(switch (type) {
-                case SUCCESS -> Theme.GREEN;
-                case ERROR -> Theme.RED_SOFT;
-                default -> Theme.BLUE;
+                case SUCCESS -> Theme.LIME;
+                case ERROR -> Theme.RED;
+                default -> Theme.GOLD;
             });
             g2.fillRoundRect(0, 0, 8, getHeight() - 4, 8, 8);
             g2.fillRect(4, 0, 6, getHeight() - 4);
@@ -437,10 +528,10 @@ final class Widgets {
             int s = Math.min(getWidth(), getHeight()) - 6;
             int x = (getWidth() - s) / 2;
             int y = (getHeight() - s) / 2;
-            g2.setStroke(new BasicStroke(4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.setStroke(new BasicStroke(6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g2.setColor(Theme.SURFACE_HOVER);
             g2.drawOval(x, y, s, s);
-            g2.setColor(Theme.GREEN);
+            g2.setColor(Theme.GOLD);
             g2.drawArc(x, y, s, s, -angle, 100);
             g2.dispose();
         }

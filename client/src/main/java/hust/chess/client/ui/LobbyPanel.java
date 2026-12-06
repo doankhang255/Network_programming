@@ -57,21 +57,23 @@ final class LobbyPanel extends JPanel {
     private final ChessClientApp app;
     private final PlayersModel players = new PlayersModel();
     private final JTable table = new JTable(players);
-    private final JLabel onlineTitle = Widgets.label("Người chơi online", Font.BOLD, 17, Theme.TEXT);
-    private final JLabel emptyHint = Widgets.label("Chưa có ai khác online. Mở thêm một client để chơi thử.",
-            Font.PLAIN, 14, Theme.TEXT_3);
+    private final JLabel onlineTitle = Widgets.title("Đang online", 19);
+    private final JLabel emptyHint = Widgets.label("Chưa có ai khác online", Font.BOLD, 17, Theme.TEXT_3);
     private final IncomingCard incoming = new IncomingCard();
-    private final JTextField friendId = Widgets.textField("Id, ví dụ K7X2", 8);
-    private final FlatButton addFriendById = Widgets.button("Thêm", Kind.SECONDARY);
-    private final FlatButton random = Widgets.bigButton("Ván ngẫu nhiên", Kind.PRIMARY);
-    private final FlatButton ranked = Widgets.bigButton("Ván xếp hạng", Kind.SECONDARY);
-    private final FlatButton cancel = Widgets.button("Hủy", Kind.SECONDARY);
+    private final JTextField friendId = Widgets.textField("Id bạn bè", 8);
+    private final FlatButton addFriendById = Widgets.iconButton(Icons.Glyph.USER_PLUS, Kind.SECONDARY,
+            "Kết bạn bằng id (khi bạn ấy offline)", 24);
+    private final ModeTile random = new ModeTile("Đấu nhanh", "Không tính Elo", Icons.Glyph.BOLT, Theme.GREEN,
+            Theme.GREEN_DARK, new Color(0xCFE8D2));
+    private final ModeTile ranked = new ModeTile("Đấu xếp hạng", "Tính Elo", Icons.Glyph.TROPHY, Theme.RED_SOFT,
+            Theme.RED_DARK, new Color(0xF3CFC6));
+    private final FlatButton cancel = Widgets.bigButton("Hủy", Kind.SECONDARY);
     private final CardLayout playCards = new CardLayout();
     private final JPanel playArea = Widgets.clear(playCards);
-    private final Widgets.Spinner spinner = new Widgets.Spinner(56);
-    private final JLabel waitTitle = Widgets.label(" ", Font.BOLD, 17, Theme.TEXT);
-    private final JLabel waitDetail = Widgets.label(" ", Font.PLAIN, 14, Theme.TEXT_2);
-    private final JLabel waitTime = Widgets.label("0:00", Font.BOLD, 30, Theme.TEXT);
+    private final Widgets.Spinner spinner = new Widgets.Spinner(86);
+    private final JLabel waitTitle = Widgets.label(" ", Font.BOLD, 22, Theme.TEXT);
+    private final JLabel waitDetail = Widgets.label(" ", Font.PLAIN, 16, Theme.TEXT_3);
+    private final JLabel waitTime = new JLabel("0:00");
     private final Timer waitTimer;
 
     private MatchMode searching;
@@ -85,7 +87,7 @@ final class LobbyPanel extends JPanel {
         super(new BorderLayout(18, 0));
         this.app = app;
         setBackground(Theme.BACKGROUND);
-        setBorder(BorderFactory.createEmptyBorder(20, 22, 22, 22));
+        setBorder(BorderFactory.createEmptyBorder(14, 22, 18, 22));
 
         add(leftColumn(), BorderLayout.WEST);
         JPanel right = Widgets.clear(new BorderLayout(0, 16)); // invitations above the player list, full width
@@ -97,6 +99,9 @@ final class LobbyPanel extends JPanel {
         friendId.addActionListener(e -> addById());
         random.addActionListener(e -> app.findMatch(MatchMode.RANDOM));
         ranked.addActionListener(e -> app.findMatch(MatchMode.RANKED));
+        cancel.setGlyph(Icons.Glyph.CLOSE, 20);
+        waitTime.setFont(Theme.mono(Font.BOLD, 34));
+        waitTime.setForeground(Theme.GOLD);
         cancel.addActionListener(e -> { // C3 while searching, D5 while my invitation is waiting
             cancel.setEnabled(false);
             if (searching != null) {
@@ -121,77 +126,127 @@ final class LobbyPanel extends JPanel {
         column.add(friendCard(), c);
         c.weighty = 1;
         column.add(Widgets.clear(new BorderLayout()), c);
-        column.setPreferredSize(new Dimension(340, 10));
+        column.setPreferredSize(new Dimension(360, 10));
         return column;
     }
 
+    /** Two big mode tiles; while searching or waiting for my invitation, a card with the timer and "Hủy". */
     private JComponent playCard() {
-        Card card = new Card(new BorderLayout(0, 14));
-        card.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
-        card.add(Widgets.label("Chơi ngay", Font.BOLD, 20, Theme.TEXT), BorderLayout.NORTH);
+        JPanel idle = Widgets.clear(new GridLayout(2, 1, 0, 14));
+        idle.add(random);
+        idle.add(ranked);
 
-        JPanel idle = Widgets.clear(new GridBagLayout());
-        GridBagConstraints g = new GridBagConstraints();
-        g.gridx = 0;
-        g.fill = GridBagConstraints.HORIZONTAL;
-        g.weightx = 1;
-        g.insets = new Insets(0, 0, 6, 0);
-        idle.add(random, g);
-        g.insets = new Insets(0, 0, 18, 0);
-        idle.add(hint("Ghép với bất kỳ ai đang tìm ván · không tính Elo"), g);
-        g.insets = new Insets(0, 0, 6, 0);
-        idle.add(ranked, g);
-        g.insets = new Insets(0, 0, 0, 0);
-        idle.add(hint("Đối thủ gần trình độ của bạn · tính Elo"), g);
-
-        JPanel wait = Widgets.clear(new GridBagLayout());
+        Card wait = new Card(new GridBagLayout(), Theme.SURFACE, 18);
+        wait.setBorder(BorderFactory.createEmptyBorder(22, 22, 22, 22));
         GridBagConstraints c = new GridBagConstraints();
         c.gridx = 0;
-        c.insets = new Insets(4, 0, 4, 0);
+        c.insets = new Insets(2, 0, 2, 0);
         wait.add(spinner, c);
+        c.insets = new Insets(10, 0, 0, 0);
         wait.add(waitTitle, c);
-        wait.add(waitTime, c);
+        c.insets = new Insets(0, 0, 0, 0);
         wait.add(waitDetail, c);
+        c.insets = new Insets(4, 0, 0, 0);
+        wait.add(waitTime, c);
         c.fill = GridBagConstraints.HORIZONTAL;
-        c.insets = new Insets(12, 0, 0, 0);
+        c.weightx = 1;
+        c.insets = new Insets(16, 0, 0, 0);
         wait.add(cancel, c);
 
         playArea.add(idle, IDLE_VIEW);
         playArea.add(wait, WAIT_VIEW);
-        card.add(playArea, BorderLayout.CENTER);
-        return card;
+        playArea.setPreferredSize(new Dimension(360, 300));
+        return playArea;
     }
 
-    private static JLabel hint(String text) {
-        JLabel l = Widgets.label(text, Font.PLAIN, 13, Theme.TEXT_3);
-        l.setHorizontalAlignment(SwingConstants.CENTER);
-        return l;
-    }
-
+    /** Adding a friend by id (B2), for a friend who is offline: an input and one icon button. */
     private JComponent friendCard() {
-        Card card = new Card(new BorderLayout(0, 10));
-        card.setBorder(BorderFactory.createEmptyBorder(16, 20, 18, 20));
-        card.add(Widgets.label("Thêm bạn bằng id", Font.BOLD, 16, Theme.TEXT), BorderLayout.NORTH);
-        JPanel row = Widgets.clear(new BorderLayout(8, 0));
-        row.add(friendId, BorderLayout.CENTER);
-        row.add(addFriendById, BorderLayout.EAST);
-        card.add(row, BorderLayout.CENTER);
-        card.add(Widgets.label("<html>Dùng khi bạn ấy đang offline. Người đang online: chọn trong danh sách.</html>",
-                Font.PLAIN, 12, Theme.TEXT_3), BorderLayout.SOUTH);
+        Card card = new Card(new BorderLayout(10, 0), Theme.SURFACE, 18);
+        card.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
+        card.add(friendId, BorderLayout.CENTER);
+        card.add(addFriendById, BorderLayout.EAST);
         return card;
+    }
+
+    /** A big coloured tile with an icon, a title in upper case and one short line: one way to play (C1). */
+    private static final class ModeTile extends javax.swing.JButton {
+        private final String subtitle;
+        private final Icons.Glyph glyph;
+        private final Color face;
+        private final Color edge;
+        private final Color subColour;
+        private boolean hover;
+
+        ModeTile(String title, String subtitle, Icons.Glyph glyph, Color face, Color edge, Color subColour) {
+            super(title);
+            this.subtitle = subtitle;
+            this.glyph = glyph;
+            this.face = face;
+            this.edge = edge;
+            this.subColour = subColour;
+            setContentAreaFilled(false);
+            setBorderPainted(false);
+            setFocusPainted(false);
+            setOpaque(false);
+            setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+            setPreferredSize(new Dimension(360, 128));
+            addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseEntered(MouseEvent e) {
+                    hover = true;
+                    repaint();
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    hover = false;
+                    repaint();
+                }
+            });
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = Widgets.smooth(g);
+            int w = getWidth();
+            int h = getHeight();
+            int shift = getModel().isPressed() ? 4 : 0;
+            if (!isEnabled()) {
+                g2.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, 0.4f));
+            }
+            g2.setColor(edge);
+            g2.fillRoundRect(0, shift, w, h - shift, 22, 22);
+            g2.setColor(hover && isEnabled() ? face.brighter() : face);
+            g2.fillRoundRect(0, shift, w, h - 7 - shift + (shift > 0 ? 7 : 0), 22, 22);
+            int iconSize = 50;
+            int top = shift + (h - 7 - iconSize) / 2;
+            Icons.paint(g2, glyph, 26, top, iconSize, Theme.TEXT);
+            g2.setFont(Widgets.tracked(Theme.font(Font.BOLD, 26)));
+            FontMetrics fm = g2.getFontMetrics();
+            int x = 26 + iconSize + 20;
+            int titleY = shift + (h - 7) / 2 - 2;
+            g2.setColor(Theme.TEXT);
+            g2.drawString(Theme.caps(getText()), x, titleY);
+            g2.setFont(Theme.font(Font.PLAIN, 16));
+            g2.setColor(subColour);
+            g2.drawString(subtitle, x, titleY + fm.getDescent() + 18);
+            g2.dispose();
+        }
     }
 
     private JComponent playersCard() {
-        Card card = new Card(new BorderLayout(0, 12));
-        card.setBorder(BorderFactory.createEmptyBorder(18, 20, 18, 20));
+        Card card = new Card(new BorderLayout(0, 10), Theme.SURFACE, 18);
+        card.setBorder(BorderFactory.createEmptyBorder(16, 18, 14, 18));
 
         JPanel header = Widgets.clear(new BorderLayout());
         header.add(onlineTitle, BorderLayout.WEST);
-        header.add(Widgets.label("Bạn bè: bấm Mời  ·  Người khác: Kết bạn trước rồi mới mời được", Font.PLAIN, 13,
-                Theme.TEXT_3), BorderLayout.EAST);
         card.add(header, BorderLayout.NORTH);
+        JLabel legend = Widgets.label("<html>Viền: <font color='#5FD06E'>rảnh</font> · <font color='#E0A526'>đang tìm"
+                + "</font> · <font color='#5B8EE0'>đang đấu</font> · <font color='#E0A526'>♥</font> bạn bè</html>",
+                Font.PLAIN, 14, Theme.TEXT_3);
+        card.add(legend, BorderLayout.SOUTH);
 
-        table.setRowHeight(54);
+        table.setRowHeight(66);
         table.setShowGrid(false);
         table.setIntercellSpacing(new Dimension(0, 0));
         table.setTableHeader(null);
@@ -202,12 +257,8 @@ final class LobbyPanel extends JPanel {
         for (int i = 0; i < players.getColumnCount(); i++) {
             table.getColumnModel().getColumn(i).setCellRenderer(renderer);
         }
-        table.getColumnModel().getColumn(1).setMaxWidth(90);
-        table.getColumnModel().getColumn(1).setMinWidth(90);
-        table.getColumnModel().getColumn(2).setMaxWidth(150);
-        table.getColumnModel().getColumn(2).setMinWidth(150);
-        table.getColumnModel().getColumn(3).setMaxWidth(120);
-        table.getColumnModel().getColumn(3).setMinWidth(120);
+        table.getColumnModel().getColumn(1).setMaxWidth(80);
+        table.getColumnModel().getColumn(1).setMinWidth(80);
         table.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
@@ -217,7 +268,7 @@ final class LobbyPanel extends JPanel {
                     return;
                 }
                 OnlinePlayer p = players.rows.get(table.convertRowIndexToModel(row));
-                if (column == 3 || e.getClickCount() == 2) { // the row's button, or a double click on the row
+                if (column == ACTION || e.getClickCount() == 2) { // the row's button, or a double click on the row
                     rowAction(p);
                 }
             }
@@ -266,7 +317,7 @@ final class LobbyPanel extends JPanel {
         if (row != hoverRow || column != hoverColumn) {
             hoverRow = row;
             hoverColumn = column;
-            table.setCursor(java.awt.Cursor.getPredefinedCursor(column == 3 && p != null
+            table.setCursor(java.awt.Cursor.getPredefinedCursor(column == ACTION && p != null
                     ? java.awt.Cursor.HAND_CURSOR : java.awt.Cursor.DEFAULT_CURSOR));
             table.repaint();
         }
@@ -328,7 +379,7 @@ final class LobbyPanel extends JPanel {
                 }
             }
         }
-        onlineTitle.setText("Người chơi online (" + list.size() + ")");
+        onlineTitle.setText(Theme.caps("Đang online  " + list.size()));
         JPanel center = (JPanel) table.getClientProperty("center");
         ((CardLayout) center.getLayout()).show(center, list.isEmpty() ? "empty" : "list");
         updateButtons();
@@ -341,9 +392,7 @@ final class LobbyPanel extends JPanel {
 
     void searchStarted(MatchMode mode) {
         searching = mode;
-        startWaiting(mode == MatchMode.RANKED ? "Đang tìm ván xếp hạng" : "Đang tìm ván ngẫu nhiên",
-                mode == MatchMode.RANKED ? "Khoảng chênh rating nới dần theo thời gian chờ" : "Chờ người chơi khác",
-                true);
+        startWaiting("Đang tìm đối thủ", mode == MatchMode.RANKED ? "Đấu xếp hạng" : "Đấu nhanh", true);
     }
 
     void searchEnded(String text) {
@@ -360,7 +409,7 @@ final class LobbyPanel extends JPanel {
 
     void inviteSent(String id) {
         pendingInviteTo = id;
-        startWaiting("Đã mời " + nameOf(id), "Đang chờ trả lời (tối đa " + Protocol.INVITE_TIMEOUT_SECONDS + " giây)",
+        startWaiting("Đã mời " + nameOf(id), "Chờ trả lời · tối đa " + Protocol.INVITE_TIMEOUT_SECONDS + " giây",
                 true);
     }
 
@@ -416,7 +465,7 @@ final class LobbyPanel extends JPanel {
         clearIncoming();
         players.rows = new ArrayList<>();
         players.fireTableDataChanged();
-        onlineTitle.setText("Người chơi online");
+        onlineTitle.setText(Theme.caps("Đang online"));
         friendId.setText("");
         updateButtons();
     }
@@ -452,164 +501,169 @@ final class LobbyPanel extends JPanel {
     }
 
     /**
-     * The invitations received, inside the lobby (not floating windows over the player list): one row each with the
-     * inviter, the seconds left of the server's 30 s, and Chơi / Từ chối. Hidden when there is none.
+     * The invitations received, at the top of the lobby (not floating windows over the player list): the newest one
+     * is a big gold banner "X thách đấu bạn!" with the seconds left of the server's 30 s, "Vào đấu" and ✕; the
+     * others are one line "+2 lời mời khác" that opens into smaller rows. Hidden when there is none.
      */
-    private final class IncomingCard extends Card {
-        private final Map<String, Row> rows = new LinkedHashMap<>();
-        private final JLabel title = Widgets.label(" ", Font.BOLD, 17, Theme.GOLD);
-        private final JPanel list = new RowsPanel();
-        private final Timer tick = new Timer(1000, e -> refresh());
+    private final class IncomingCard extends JPanel {
+        private final Map<String, Invite> rows = new LinkedHashMap<>();
+        private final Timer tick = new Timer(250, e -> repaint());
+        private boolean expanded;
 
-        private final class Row {
+        private final class Invite {
+            final String id;
+            final String name;
             final long deadline = System.currentTimeMillis() + Protocol.INVITE_TIMEOUT_SECONDS * 1000L;
-            final JLabel left = Widgets.label(" ", Font.PLAIN, 12, Theme.TEXT_3);
-            final JPanel panel;
 
-            Row(String id, String name) {
-                panel = Widgets.clear(new BorderLayout(10, 0));
-                panel.setBorder(BorderFactory.createEmptyBorder(6, 0, 6, 0));
-                panel.setAlignmentX(LEFT_ALIGNMENT);
-                Widgets.Avatar avatar = new Widgets.Avatar(32);
-                avatar.setPlayerName(name);
-                JPanel text = Widgets.clear(new GridLayout(2, 1, 0, 0));
-                text.add(Widgets.label(name, Font.BOLD, 14, Theme.TEXT));
-                text.add(left);
-                panel.add(avatar, BorderLayout.WEST);
-                panel.add(text, BorderLayout.CENTER);
-                FlatButton accept = small("Chơi", Kind.PRIMARY);
-                FlatButton decline = small("Từ chối", Kind.SECONDARY);
-                JPanel buttons = Widgets.clear(new GridLayout(1, 2, 6, 0));
-                buttons.add(decline);
-                buttons.add(accept);
-                JPanel east = Widgets.clear(new GridBagLayout()); // buttons centred on the row's height
-                east.add(buttons);
-                panel.add(east, BorderLayout.EAST);
-                accept.addActionListener(e -> {
-                    remove(id);
-                    app.acceptInvite(id);
-                });
-                decline.addActionListener(e -> {
-                    remove(id);
-                    app.declineInvite(id);
-                    info("Đã từ chối lời mời của " + name + ".", false);
-                });
-                panel.setToolTipText("id " + id + " · ván riêng, không tính Elo");
-                update(id);
+            Invite(String id, String name) {
+                this.id = id;
+                this.name = name;
             }
 
-            private FlatButton small(String label, Kind kind) {
-                FlatButton b = Widgets.button(label, kind);
-                b.setFont(Theme.font(Font.BOLD, 12));
-                b.setBorder(BorderFactory.createEmptyBorder(6, 10, 8, 10));
-                return b;
+            long secondsLeft() {
+                return Math.max(0, (deadline - System.currentTimeMillis() + 999) / 1000);
             }
 
-            void update(String id) {
-                long seconds = Math.max(0, (deadline - System.currentTimeMillis() + 999) / 1000);
-                left.setText("id " + id + "  ·  ván riêng, không tính Elo  ·  còn " + seconds + " giây");
-                left.setForeground(seconds <= 10 ? Theme.ORANGE : Theme.TEXT_3);
-            }
-        }
-
-        /** The rows, always as wide as the card (no sideways scrolling). */
-        private final class RowsPanel extends JPanel implements javax.swing.Scrollable {
-            RowsPanel() {
-                setOpaque(false);
-            }
-
-            @Override
-            public Dimension getPreferredScrollableViewportSize() {
-                return getPreferredSize();
-            }
-
-            @Override
-            public int getScrollableUnitIncrement(java.awt.Rectangle r, int orientation, int direction) {
-                return 16;
-            }
-
-            @Override
-            public int getScrollableBlockIncrement(java.awt.Rectangle r, int orientation, int direction) {
-                return 46;
-            }
-
-            @Override
-            public boolean getScrollableTracksViewportWidth() {
-                return true;
-            }
-
-            @Override
-            public boolean getScrollableTracksViewportHeight() {
-                return false;
+            float fractionLeft() {
+                return Math.max(0f, (deadline - System.currentTimeMillis()) / (Protocol.INVITE_TIMEOUT_SECONDS * 1000f));
             }
         }
 
         IncomingCard() {
-            super(new BorderLayout(0, 6), new Color(0x3A3524), Theme.RADIUS + 4);
-            setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0),
-                    BorderFactory.createEmptyBorder(14, 18, 10, 18)));
-            list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
-            add(title, BorderLayout.NORTH);
-            JScrollPane scroll = new JScrollPane(list) { // at most 3 rows high; more invitations scroll
-                @Override
-                public Dimension getPreferredSize() {
-                    Dimension d = super.getPreferredSize();
-                    return new Dimension(d.width, Math.min(d.height, 3 * 50));
-                }
-
-                @Override
-                public Dimension getMinimumSize() {
-                    return getPreferredSize();
-                }
-            };
-            scroll.setBorder(BorderFactory.createEmptyBorder());
-            scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-            scroll.setOpaque(false);
-            scroll.getViewport().setOpaque(false);
-            scroll.getVerticalScrollBar().setUnitIncrement(16);
-            add(scroll, BorderLayout.CENTER);
+            setOpaque(false);
+            setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
             setVisible(false);
         }
 
         void add(String id, String name) {
-            remove(id);
-            Row row = new Row(id, name);
-            rows.put(id, row);
-            list.add(row.panel);
+            rows.remove(id);
+            rows.put(id, new Invite(id, name));
             changed();
-            list.revalidate();
         }
 
         boolean remove(String id) {
-            Row row = rows.remove(id);
-            if (row == null) {
+            if (rows.remove(id) == null) {
                 return false;
             }
-            list.remove(row.panel);
             changed();
             return true;
         }
 
         void clear() {
             rows.clear();
-            list.removeAll();
+            expanded = false;
             changed();
         }
 
-        private void refresh() {
-            rows.forEach((id, row) -> row.update(id));
+        private void accept(Invite invite) {
+            remove(invite.id);
+            app.acceptInvite(invite.id);
         }
 
+        private void decline(Invite invite) {
+            remove(invite.id);
+            app.declineInvite(invite.id);
+            info("Đã từ chối " + invite.name + ".", false);
+        }
+
+        /** Rebuilds the banner and the other rows. */
         private void changed() {
-            title.setText("Lời mời chơi (" + rows.size() + ")");
-            setVisible(!rows.isEmpty());
-            if (rows.isEmpty()) {
+            removeAll();
+            List<Invite> all = new ArrayList<>(rows.values());
+            if (!all.isEmpty()) {
+                Invite newest = all.get(all.size() - 1);
+                add(row(newest, true));
+                List<Invite> others = all.subList(0, all.size() - 1);
+                if (!others.isEmpty()) {
+                    add(javax.swing.Box.createVerticalStrut(8));
+                    add(moreBar(others));
+                    if (expanded) {
+                        for (int i = others.size() - 1; i >= 0; i--) {
+                            add(javax.swing.Box.createVerticalStrut(6));
+                            add(row(others.get(i), false));
+                        }
+                    }
+                }
+            }
+            setVisible(!all.isEmpty());
+            if (all.isEmpty()) {
                 tick.stop();
             } else if (!tick.isRunning()) {
                 tick.start();
             }
             LobbyPanel.this.revalidate();
             LobbyPanel.this.repaint();
+        }
+
+        private JComponent moreBar(List<Invite> others) {
+            StringBuilder names = new StringBuilder();
+            for (Invite i : others) {
+                names.append(names.length() == 0 ? "" : ", ").append(i.name);
+            }
+            Card bar = new Card(new BorderLayout(10, 0), Theme.GOLD_SOFT, 14);
+            bar.setBorder(BorderFactory.createEmptyBorder(8, 16, 8, 10));
+            bar.setAlignmentX(LEFT_ALIGNMENT);
+            bar.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
+            bar.add(Widgets.label("+" + others.size() + " lời mời khác: " + names, Font.BOLD, 16, new Color(0xE0C57A)),
+                    BorderLayout.CENTER);
+            FlatButton toggle = Widgets.button(expanded ? "Ẩn" : "Xem", Kind.GHOST);
+            toggle.setForeground(Theme.GOLD);
+            toggle.addActionListener(e -> {
+                expanded = !expanded;
+                changed();
+            });
+            bar.add(toggle, BorderLayout.EAST);
+            return bar;
+        }
+
+        /** One invitation: big gold banner (the newest) or a smaller row on dark gold. */
+        private JComponent row(Invite invite, boolean big) {
+            Card card = new Card(new BorderLayout(14, 0), big ? Theme.GOLD : Theme.GOLD_SOFT, 18);
+            card.setBorder(BorderFactory.createEmptyBorder(big ? 12 : 8, 14, big ? 12 : 8, 14));
+            card.setAlignmentX(LEFT_ALIGNMENT);
+            card.setMaximumSize(new Dimension(Integer.MAX_VALUE, big ? 78 : 60));
+            Color ink = big ? Theme.GOLD_INK : new Color(0xE0C57A);
+            int ringSize = big ? 50 : 40;
+            JComponent ring = new JComponent() { // seconds left, inside a ring that empties
+                @Override
+                protected void paintComponent(Graphics g) {
+                    Graphics2D g2 = Widgets.smooth(g);
+                    int sz = ringSize - 6;
+                    g2.setStroke(new java.awt.BasicStroke(big ? 5f : 4f));
+                    g2.setColor(big ? new Color(0xB98419) : Theme.SURFACE_2);
+                    g2.drawOval(3, 3, sz, sz);
+                    g2.setColor(ink);
+                    g2.drawArc(3, 3, sz, sz, 90, Math.round(360 * invite.fractionLeft()));
+                    g2.setFont(Theme.font(Font.BOLD, big ? 17 : 14));
+                    FontMetrics fm = g2.getFontMetrics();
+                    String t = String.valueOf(invite.secondsLeft());
+                    g2.drawString(t, (ringSize - fm.stringWidth(t)) / 2, (ringSize - fm.getHeight()) / 2 + fm.getAscent());
+                    g2.dispose();
+                }
+            };
+            ring.setPreferredSize(new Dimension(ringSize, ringSize));
+            card.add(ring, BorderLayout.WEST);
+            JLabel text = Widgets.label(invite.name + " thách đấu bạn!", Font.BOLD, big ? 21 : 17, ink);
+            text.setToolTipText("#" + invite.id + " · ván riêng, không tính Elo");
+            card.add(text, BorderLayout.CENTER);
+            FlatButton no = Widgets.iconButton(Icons.Glyph.CLOSE, Kind.SECONDARY, "Từ chối", big ? 22 : 18);
+            if (big) {
+                no.setForeground(Theme.TEXT);
+            }
+            FlatButton yes = big ? Widgets.button("Vào đấu", Kind.PRIMARY) : Widgets.button("Vào đấu", Kind.PRIMARY);
+            yes.setGlyph(Icons.Glyph.SWORDS, big ? 22 : 18);
+            if (big) {
+                yes.setFont(Widgets.tracked(Theme.font(Font.BOLD, 17)));
+            }
+            no.addActionListener(e -> decline(invite));
+            yes.addActionListener(e -> accept(invite));
+            JPanel buttons = Widgets.clear(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+            buttons.add(no);
+            buttons.add(yes);
+            JPanel east = Widgets.clear(new GridBagLayout());
+            east.add(buttons);
+            card.add(east, BorderLayout.EAST);
+            return card;
         }
     }
 
@@ -626,53 +680,58 @@ final class LobbyPanel extends JPanel {
         scroll.getViewport().setOpaque(false);
         scroll.setOpaque(false);
         scroll.getVerticalScrollBar().setUnitIncrement(16);
-        scroll.setPreferredSize(new Dimension(440, Math.min(470, rows.size() * 50 + 6)));
+        scroll.setPreferredSize(new Dimension(460, Math.min(500, rows.size() * 60 + 6)));
 
         JPanel body = Widgets.clear(new BorderLayout(0, 12));
-        Card mine = new Card(new BorderLayout(), Theme.SURFACE_2, Theme.RADIUS);
-        mine.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
-        mine.add(Widgets.label("Hạng của bạn", Font.PLAIN, 14, Theme.TEXT_2), BorderLayout.WEST);
-        mine.add(Widgets.label("#" + myRank, Font.BOLD, 18, Theme.GREEN), BorderLayout.EAST);
+        Card mine = new Card(new BorderLayout(), Theme.GOLD_SOFT, 14);
+        mine.setBorder(BorderFactory.createEmptyBorder(10, 16, 10, 16));
+        mine.add(Widgets.label("Hạng của bạn", Font.BOLD, 17, new Color(0xE0C57A)), BorderLayout.WEST);
+        mine.add(Widgets.label("#" + myRank, Font.BOLD, 24, Theme.GOLD), BorderLayout.EAST);
         body.add(mine, BorderLayout.NORTH);
         body.add(scroll, BorderLayout.CENTER);
 
         FlatButton close = Widgets.button("Đóng", Kind.SECONDARY);
-        javax.swing.JDialog d = Dialogs.create(this, "Bảng xếp hạng · top " + Protocol.LEADERBOARD_SIZE, body, close);
+        javax.swing.JDialog d = Dialogs.create(this, "Xếp hạng · top " + Protocol.LEADERBOARD_SIZE, body, close);
         close.addActionListener(e -> d.dispose());
         d.setVisible(true);
     }
 
     private static JComponent leaderRow(LeaderboardRow r, boolean me) {
-        Card row = new Card(new BorderLayout(12, 0), me ? new Color(0x3A4A2E) : Theme.SURFACE_2, 8);
-        row.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 14));
-        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
+        Card row = new Card(new BorderLayout(12, 0), me ? new Color(0x2A5233) : r.rank() == 1 ? Theme.GOLD_SOFT
+                : Theme.SURFACE, 12);
+        row.setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 16));
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 54));
         row.setAlignmentX(LEFT_ALIGNMENT);
         Color medal = switch (r.rank()) {
             case 1 -> Theme.GOLD;
-            case 2 -> new Color(0xC0C0C0);
-            case 3 -> new Color(0xCD7F32);
+            case 2 -> new Color(0xC8CCD0);
+            case 3 -> new Color(0xC98A52);
             default -> Theme.TEXT_3;
         };
-        JLabel rank = Widgets.label(String.valueOf(r.rank()), Font.BOLD, 16, medal);
-        rank.setPreferredSize(new Dimension(30, 30));
-        Widgets.Avatar avatar = new Widgets.Avatar(30);
+        JLabel rank = Widgets.label(String.valueOf(r.rank()), Font.BOLD, 21, medal);
+        rank.setPreferredSize(new Dimension(34, 34));
+        Widgets.Avatar avatar = new Widgets.Avatar(36);
         avatar.setPlayerName(r.name());
         JPanel left = Widgets.clear(new FlowLayout(FlowLayout.LEFT, 10, 0));
         left.add(rank);
         left.add(avatar);
-        left.add(Widgets.label(r.name() + (me ? " (bạn)" : ""), Font.BOLD, 15, Theme.TEXT));
-        left.add(Widgets.label(r.id(), Font.PLAIN, 12, Theme.TEXT_3));
+        left.add(Widgets.label(r.name() + (me ? " (bạn)" : ""), Font.BOLD, 18, Theme.TEXT));
         row.add(left, BorderLayout.CENTER);
-        row.add(Widgets.label(String.valueOf(r.rating()), Font.BOLD, 16, Theme.TEXT), BorderLayout.EAST);
+        JLabel rating = Widgets.label(String.valueOf(r.rating()), Font.BOLD, 19, r.rank() == 1 ? Theme.GOLD : Theme.TEXT);
+        rating.setFont(Theme.mono(Font.BOLD, 19));
+        row.add(rating, BorderLayout.EAST);
         JPanel wrap = Widgets.clear(new BorderLayout());
         wrap.setBorder(BorderFactory.createEmptyBorder(0, 0, 6, 0));
         wrap.add(row);
-        wrap.setMaximumSize(new Dimension(Integer.MAX_VALUE, 52));
+        wrap.setMaximumSize(new Dimension(Integer.MAX_VALUE, 60));
         wrap.setAlignmentX(LEFT_ALIGNMENT);
         return wrap;
     }
 
     // ------------------------------------------------------------------ table
+
+    /** Column of the row's action button. */
+    private static final int ACTION = 1;
 
     private static final class PlayersModel extends AbstractTableModel {
         List<OnlinePlayer> rows = new ArrayList<>();
@@ -684,7 +743,7 @@ final class LobbyPanel extends JPanel {
 
         @Override
         public int getColumnCount() {
-            return 4; // player, rating, status, action button
+            return 2; // player (avatar with the status ring, name, rating), action button
         }
 
         @Override
@@ -710,28 +769,27 @@ final class LobbyPanel extends JPanel {
             return this;
         }
 
-        /** The row's button: green "Mời" (usable), grey "Mời" (not now; the tooltip says why), or "Kết bạn". */
+        /** The row's icon button: green swords (invite a friend), grey person+ (add as a friend); dim = not now. */
         private void paintAction(Graphics2D g2, int w, int h) {
             boolean friend = player.friend();
             boolean usable = friend ? whyNoInvite(player) == null : searching == null;
-            boolean hot = usable && row == hoverRow && hoverColumn == 3;
-            String text = friend ? "Mời chơi" : "+ Kết bạn";
-            g2.setFont(Theme.font(Font.BOLD, 13));
-            FontMetrics fm = g2.getFontMetrics();
-            int bw = Math.max(88, fm.stringWidth(text) + 26);
-            int bh = 32;
-            int bx = w - bw - 12;
-            int by = (h - bh) / 2;
-            Color fill = friend && usable ? (hot ? Theme.GREEN_HOVER : Theme.GREEN)
-                    : usable ? (hot ? Theme.SURFACE_HOVER.brighter() : Theme.SURFACE_2) : Theme.SURFACE_2;
-            if (friend && usable) {
-                g2.setColor(Theme.GREEN_DARK);
-                g2.fillRoundRect(bx, by + 2, bw, bh, 8, 8);
+            boolean hot = usable && row == hoverRow && hoverColumn == ACTION;
+            int bw = 54;
+            int bh = 44;
+            int bx = w - bw - 8;
+            int by = (h - bh) / 2 - 2;
+            Color face = friend ? (hot ? Theme.GREEN_HOVER : Theme.GREEN) : (hot ? Theme.SURFACE_HOVER : Theme.SURFACE_2);
+            Color edge = friend ? Theme.GREEN_DARK : new Color(0x1C2C23);
+            if (!usable) {
+                g2.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, 0.35f));
             }
-            g2.setColor(fill);
-            g2.fillRoundRect(bx, by, bw, bh, 8, 8);
-            g2.setColor(usable ? Theme.TEXT : Theme.TEXT_3);
-            g2.drawString(text, bx + (bw - fm.stringWidth(text)) / 2, by + (bh - fm.getHeight()) / 2 + fm.getAscent());
+            g2.setColor(edge);
+            g2.fillRoundRect(bx, by, bw, bh + 4, 12, 12);
+            g2.setColor(face);
+            g2.fillRoundRect(bx, by, bw, bh, 12, 12);
+            Icons.paint(g2, friend ? Icons.Glyph.SWORDS : Icons.Glyph.USER_PLUS, bx + (bw - 26) / 2f, by + (bh - 26) / 2f,
+                    26, Theme.TEXT);
+            g2.setComposite(java.awt.AlphaComposite.SrcOver);
         }
 
         @Override
@@ -739,64 +797,38 @@ final class LobbyPanel extends JPanel {
             Graphics2D g2 = Widgets.smooth(g);
             int w = getWidth();
             int h = getHeight();
-            g2.setColor(selectedRow ? Theme.SURFACE_HOVER : Theme.SURFACE);
+            g2.setColor(selectedRow ? new Color(0x2A4234) : Theme.SURFACE);
             g2.fillRect(0, 0, w, h);
-            g2.setColor(new Color(0x2F2C29));
-            g2.fillRect(0, h - 1, w, 1);
             if (column == 0) {
-                int s = 36;
+                int s = 48;
+                int ax = 6;
+                int ay = (h - s) / 2;
+                g2.setColor(switch (player.status()) {
+                    case IDLE -> Theme.LIME;
+                    case SEARCHING -> Theme.GOLD;
+                    case PLAYING -> Theme.BLUE;
+                });
+                g2.fillOval(ax, ay, s, s);
                 g2.setColor(Theme.avatarColour(player.name()));
-                g2.fillRoundRect(8, (h - s) / 2, s, s, 12, 12);
+                g2.fillOval(ax + 4, ay + 4, s - 8, s - 8);
                 g2.setColor(Color.WHITE);
-                g2.setFont(Theme.font(Font.BOLD, 17));
+                g2.setFont(Theme.font(Font.BOLD, 19));
                 FontMetrics fm = g2.getFontMetrics();
                 String letter = player.name().substring(0, 1).toUpperCase();
-                g2.drawString(letter, 8 + (s - fm.stringWidth(letter)) / 2, (h - fm.getHeight()) / 2 + fm.getAscent());
-                g2.setFont(Theme.font(Font.BOLD, 15));
+                g2.drawString(letter, ax + (s - fm.stringWidth(letter)) / 2, ay + (s - fm.getHeight()) / 2 + fm.getAscent());
+                g2.setFont(Theme.font(Font.BOLD, 18));
                 fm = g2.getFontMetrics();
-                int x = 8 + s + 12;
+                int x = ax + s + 14;
                 g2.setColor(Theme.TEXT);
-                g2.drawString(player.name(), x, h / 2 - 2);
-                int nameWidth = fm.stringWidth(player.name());
+                g2.drawString(player.name(), x, h / 2 - 3);
                 if (player.friend()) {
-                    g2.setFont(Theme.font(Font.BOLD, 11));
-                    FontMetrics bm = g2.getFontMetrics();
-                    String badge = "BẠN BÈ";
-                    int bw = bm.stringWidth(badge) + 12;
-                    g2.setColor(new Color(0x3A4A2E));
-                    g2.fillRoundRect(x + nameWidth + 8, h / 2 - 16, bw, 18, 9, 9);
-                    g2.setColor(Theme.GREEN_HOVER);
-                    g2.drawString(badge, x + nameWidth + 14, h / 2 - 3);
+                    Icons.paint(g2, Icons.Glyph.HEART, x + fm.stringWidth(player.name()) + 8, h / 2 - 19, 17, Theme.GOLD);
                 }
-                g2.setFont(Theme.font(Font.PLAIN, 12));
+                g2.setFont(Theme.font(Font.PLAIN, 15));
                 g2.setColor(Theme.TEXT_3);
-                g2.drawString("id " + player.id(), x, h / 2 + 15);
-            } else if (column == 1) {
-                g2.setFont(Theme.font(Font.BOLD, 15));
-                FontMetrics fm = g2.getFontMetrics();
-                String rating = String.valueOf(player.rating());
-                g2.setColor(Theme.TEXT_2);
-                g2.drawString(rating, w - fm.stringWidth(rating) - 18, (h - fm.getHeight()) / 2 + fm.getAscent());
-            } else if (column == 3) {
-                paintAction(g2, w, h);
+                g2.drawString(player.rating() + "  ·  #" + player.id(), x, h / 2 + 18);
             } else {
-                String text = Texts.status(player.status());
-                Color dot = switch (player.status()) {
-                    case IDLE -> Theme.GREEN;
-                    case SEARCHING -> Theme.ORANGE;
-                    case PLAYING -> Theme.BLUE;
-                };
-                g2.setFont(Theme.font(Font.BOLD, 12));
-                FontMetrics fm = g2.getFontMetrics();
-                int pw = fm.stringWidth(text) + 30;
-                int px = w - pw - 12;
-                int py = (h - 24) / 2;
-                g2.setColor(Theme.SURFACE_2);
-                g2.fillRoundRect(px, py, pw, 24, 24, 24);
-                g2.setColor(dot);
-                g2.fillOval(px + 10, py + 8, 8, 8);
-                g2.setColor(Theme.TEXT_2);
-                g2.drawString(text, px + 23, py + (24 - fm.getHeight()) / 2 + fm.getAscent());
+                paintAction(g2, w, h);
             }
             g2.dispose();
         }
