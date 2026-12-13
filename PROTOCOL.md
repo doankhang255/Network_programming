@@ -19,7 +19,7 @@ TYPE|trường|trường|...\n
 - Client chỉ gửi id của **người kia**; riêng `REGISTER` và `LOGIN` dùng username. Server biết ai gửi qua kết nối. Người chơi chọn người kia bằng cách bấm vào tên trong `ONLINE_LIST` hoặc bảng xếp hạng (riêng `ADD_FRIEND` cho người đang offline thì gõ id họ đưa).
 - Server không gửi lại id của chính người nhận; ngoại lệ: `REGISTER_OK`, `LOGIN_OK` (để client biết id của mình) và id phòng. Server được gửi kèm tên để client hiển thị.
 - **Phòng**: `room = <id trắng>-<id đen>`, ví dụ `1001-1002`, dùng cho mọi cách vào ván. Message trong ván phải đúng phòng mình đang chơi.
-- **Bạn bè một chiều**: "bạn của X" là những người X đã thêm bằng `ADD_FRIEND`. Bạn bè chỉ dùng để đánh dấu `friend = Y` trong `ONLINE_LIST`; mời chơi **không cần** là bạn.
+- **Bạn bè một chiều**: "bạn của X" là những người X đã thêm bằng `ADD_FRIEND`. Bạn bè dùng để đánh dấu `friend = Y` trong `ONLINE_LIST` và để mời chơi: chỉ **mời được bạn của mình** (người kia chưa được thêm → `INVITE_FAIL|NOT_FRIEND`, mục D).
 - **Log (yêu cầu demo)**: client và server in nguyên văn mọi message, ngay trước khi gửi và ngay sau khi đọc được một dòng, không che mật khẩu. Chỉ in ở một chỗ là class `Connection` (mục 7).
 
 ## 2. Message server tự gửi
@@ -180,7 +180,7 @@ SEARCHING --CANCEL_MATCH / MATCH_TIMEOUT--> IDLE;   PLAYING --GAME_OVER--> IDLE
 | Message | CONNECTED | IDLE | SEARCHING | PLAYING |
 |---|:-:|:-:|:-:|:-:|
 | REGISTER, LOGIN | ✓ | | | |
-| ADD_FRIEND, LEADERBOARD, FIND_MATCH, INVITE, ACCEPT_INVITE, DECLINE_INVITE | | ✓ | | |
+| ADD_FRIEND, LEADERBOARD, FIND_MATCH, INVITE, ACCEPT_INVITE, DECLINE_INVITE, CANCEL_INVITE | | ✓ | | |
 | CANCEL_MATCH | | | ✓ | |
 | LOGOUT | | ✓ | ✓ | |
 | MOVE, OFFER_DRAW, ACCEPT_DRAW, DECLINE_DRAW, RESIGN | | | | ✓ |
@@ -288,7 +288,7 @@ B< ONLINE_LIST|0
 12. **Thứ tự trong `ONLINE_LIST`**: bạn trước, rồi người khác, mỗi nhóm theo tên; tên so không phân biệt hoa thường, trùng tên thì theo id.
 13. **Hai lần `ONLINE_LIST` khi `FIND_MATCH` ghép được ngay**: mọi người nhận một bản lúc người kia vào SEARCHING (C1 bước 4) và một bản lúc cả hai vào PLAYING (C2), đúng từng bước của đặc tả.
 14. **`FIND_MATCH` khi có lời mời đang chờ**: các người kia nhận `INVITE_EXPIRED|id|SEARCHING`; người tìm trận chỉ nhận `FIND_MATCH_OK`.
-15. **Thứ tự kiểm tra lỗi của `INVITE`**: theo đặc tả 28/11: `USER_NOT_FOUND`, `SELF_TARGET`, `OFFLINE`, `INVITE_PENDING`, `BUSY`. "Có lời mời đang chờ" tính cả lời mời mình nhận được.
+15. **Thứ tự kiểm tra lỗi của `INVITE`** (theo góp ý 06/12): `USER_NOT_FOUND`, `SELF_TARGET`, `NOT_FRIEND`, `OFFLINE`, `INVITE_PENDING`, `BUSY`. `INVITE_PENDING` chỉ tính lời mời mình **gửi đi**; lời mời mình nhận được không chặn việc mời người khác (người nhận được nhiều lời mời cùng lúc).
 16. **Màu quân và phòng**: người thứ nhất (người chờ lâu hơn / người mời) được chọn màu ngẫu nhiên 50/50; phòng luôn là `<id trắng>-<id đen>`.
 17. **Elo**: K=32, làm tròn điểm thay đổi của người cầm trắng, người cầm đen nhận số đối, nên tổng không đổi (khớp các ví dụ +26, +10/−10, −6/+6 của bản đầy đủ). Hòa trong ván RANKED cũng tính Elo.
 18. **RANKED ghép cặp**: duyệt từ người chờ lâu nhất, chọn người có rating gần nhất trong khoảng của người chờ lâu hơn; bằng nhau thì chọn người vào trước.
