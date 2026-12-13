@@ -330,6 +330,8 @@ class MessageBenchmark {
             }
             Client a = new Client(port, true).login("p" + id(0));
             Client b = new Client(port, true).login("p" + id(1));
+            a.send("ADD_FRIEND|" + id(1)); // D: only a friend can be invited (INVITE_FAIL|NOT_FRIEND otherwise)
+            a.await("ADD_FRIEND_"); // _OK, or _FAIL|ALREADY_FRIEND on a database kept from an earlier run
             int[] next = {2_000};
 
             r.put("ERROR (dòng sai)\tERROR", measure(20, runs, i -> {

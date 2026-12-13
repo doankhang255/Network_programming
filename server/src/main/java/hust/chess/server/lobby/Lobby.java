@@ -452,9 +452,9 @@ public final class Lobby implements GameRoom.Listener {
     }
 
     /**
-     * C2: random colours, room {@code <white id>-<black id>}, both PLAYING, MATCH_FOUND to each (with the clock),
-     * every other invitation of the two players ends (the other players get INVITE_EXPIRED|id|ACCEPTED_OTHER),
-     * white's first-move timer starts, then one ONLINE_LIST to everybody after both changed state.
+     * C2: random colours, room {@code <white id>-<black id>}, both PLAYING, white's first-move timer starts,
+     * MATCH_FOUND to each (with the clock), every other invitation of the two players ends (the other players get
+     * INVITE_EXPIRED|id|ACCEPTED_OTHER), then one ONLINE_LIST to everybody after both changed state.
      */
     private void startGame(Session first, Session second, GameMode mode) {
         boolean firstWhite = firstPlaysWhite.getAsBoolean();
@@ -464,12 +464,14 @@ public final class Lobby implements GameRoom.Listener {
         rooms.put(room.id(), room);
         white.startGame(room);
         black.startGame(room);
+        // before MATCH_FOUND leaves: white may answer with a MOVE (reader thread) while this task still runs,
+        // and starting the room after that move would replace black's clock by the first-move timer
+        room.start();
         int clock = config.clockSeconds();
         white.send(Messages.matchFound(room.id(), Colour.WHITE, black.username(), black.rating(), mode, clock));
         black.send(Messages.matchFound(room.id(), Colour.BLACK, white.username(), white.rating(), mode, clock));
         endInvitations(white, InviteExpired.ACCEPTED_OTHER);
         endInvitations(black, InviteExpired.ACCEPTED_OTHER);
-        room.start();
         broadcastOnlineList();
     }
 

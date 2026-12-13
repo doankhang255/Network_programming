@@ -378,6 +378,8 @@ class MessageCaseMatrixTest {
     /** Clock that only moves when told and whose timers never fire: the MOVE path must find TIMEOUT itself. */
     private static final class FrozenTimers implements Scheduler {
         long now;
+        /** The tasks given to {@link #schedule}, in order; a test may run one by hand (a timer firing early). */
+        final List<Runnable> scheduled = new ArrayList<>();
 
         @Override
         public long now() {
@@ -386,6 +388,7 @@ class MessageCaseMatrixTest {
 
         @Override
         public Timer schedule(Duration delay, Runnable task) {
+            scheduled.add(task);
             return () -> { };
         }
 
@@ -420,6 +423,47 @@ class MessageCaseMatrixTest {
         assertEquals("GAME_OVER|1001-1002|WHITE_WIN|TIMEOUT|0", bs.last());
         assertEquals(1, bs.linesOf("MOVED").size(), "e7e5 was not played");
         assertEquals(List.of(room), ended);
+    }
+
+    @Test
+    void firstMoveAfter30SecondsAbortsTheGameInsteadOfPlaying() { // C2/F1: the 30-second timer has not fired yet
+        FakeSink ws = new FakeSink();
+        FakeSink bs = new FakeSink();
+        Session white = player("1001", "alice", 1200, ws);
+        Session black = player("1002", "bob", 1450, bs);
+        FrozenTimers clock = new FrozenTimers();
+        List<GameRoom> ended = new ArrayList<>();
+        GameRoom room = new GameRoom(white, black, GameMode.RANDOM, new InMemoryUserStore(), ended::add,
+                new ChesslibRules(), clock, Duration.ofSeconds(600), Duration.ofSeconds(30));
+        white.startGame(room);
+        black.startGame(room);
+        room.start();
+        clock.now += 30_000;
+        room.handle(white, Messages.move("1001-1002", "e2e4"));
+        assertEquals(List.of("GAME_OVER|1001-1002|ABORTED|NO_FIRST_MOVE|0"), ws.lines(), "e2e4 was not played");
+        assertEquals(List.of("GAME_OVER|1001-1002|ABORTED|NO_FIRST_MOVE|0"), bs.lines());
+        assertEquals(List.of(room), ended);
+    }
+
+    @Test
+    void firstMoveTimerFiringEarlyDoesNotAbortTheGame() { // like the flag timer (PROTOCOL.md 10.20)
+        FakeSink ws = new FakeSink();
+        FakeSink bs = new FakeSink();
+        Session white = player("1001", "alice", 1200, ws);
+        Session black = player("1002", "bob", 1450, bs);
+        FrozenTimers clock = new FrozenTimers();
+        GameRoom room = new GameRoom(white, black, GameMode.RANDOM, new InMemoryUserStore(), r -> { },
+                new ChesslibRules(), clock, Duration.ofSeconds(600), Duration.ofSeconds(30));
+        white.startGame(room);
+        black.startGame(room);
+        room.start();
+        clock.now += 29_995;
+        clock.scheduled.get(clock.scheduled.size() - 1).run(); // the 30-second timer, 5 ms early
+        assertEquals(List.of(), ws.lines(), "29.995 s: white still has time");
+        clock.now += 4;
+        room.handle(white, Messages.move("1001-1002", "e2e4"));
+        assertEquals(1, bs.linesOf("MOVED").size(), "e2e4 within 30 s is played");
+        assertEquals(List.of(), bs.linesOf("GAME_OVER"));
     }
 
     @Test

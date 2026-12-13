@@ -368,6 +368,39 @@ class GameRoomTest {
         assertEquals(List.of(), alice.linesOf("GAME_OVER"), "the 30-second timer was stopped");
     }
 
+    /**
+     * A client so fast that its first MOVE is handled (on its reader thread) while the Lobby is still in
+     * startGame, right after MATCH_FOUND was queued: black's clock must run all the same.
+     */
+    @Test
+    void firstMoveRightAfterMatchFoundStillStartsBlacksClock() {
+        List<String> dungLines = new java.util.concurrent.CopyOnWriteArrayList<>();
+        hust.chess.server.net.MessageSink fastDung = new hust.chess.server.net.MessageSink() {
+            @Override
+            public void send(hust.chess.common.protocol.Message message) {
+                dungLines.add(hust.chess.common.protocol.MessageCodec.encodeServerMessage(message));
+                if (message.type() == hust.chess.common.protocol.MessageType.MATCH_FOUND) {
+                    world.dispatcher.onMessage(this, hust.chess.common.protocol.Messages.move(message.field(0), "e2e4"));
+                }
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        world.dispatcher.onConnected(fastDung);
+        world.dispatcher.onMessage(fastDung, hust.chess.common.protocol.Messages.login("dung", "secret4"));
+        world.dispatcher.onMessage(fastDung, hust.chess.common.protocol.Messages.findMatch(
+                hust.chess.common.protocol.Values.MatchMode.RANDOM));
+        world.send(bob, "FIND_MATCH|RANDOM");
+        assertEquals("MATCH_FOUND|2001-1002|WHITE|bob|1450|RANDOM|600", dungLines.stream()
+                .filter(l -> l.startsWith("MATCH_FOUND")).findFirst().orElseThrow());
+        assertEquals(1, bob.linesOf("MOVED").size(), "e2e4 was played at once");
+        world.clock.advanceSeconds(600);
+        assertEquals("GAME_OVER|2001-1002|WHITE_WIN|TIMEOUT|0", bob.lastOf("GAME_OVER"),
+                "black's 10 minutes ran out: the first-move timer must not replace black's clock");
+    }
+
     @Test
     void sideToMoveRunsOutOfTimeAndLosesAtOnce() { // test guide K3 with the full clock
         startGame("RANDOM");

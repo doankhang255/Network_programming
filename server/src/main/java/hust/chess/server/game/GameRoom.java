@@ -86,7 +86,10 @@ public final class GameRoom {
         this.blackMs = clock.toMillis();
     }
 
-    /** Called right after MATCH_FOUND was sent: white's 30 seconds for the first move start now. */
+    /**
+     * Called right before MATCH_FOUND is sent (a fast client may answer it with a MOVE at once):
+     * white's 30 seconds for the first move start now.
+     */
     public synchronized void start() {
         startedAt = scheduler.now();
         setTimer(firstMoveTimeout, this::noFirstMove);
@@ -180,6 +183,10 @@ public final class GameRoom {
             finish(winnerIs(opponentOf(from)), EndReason.TIMEOUT);
             return;
         }
+        if (!clockRunning && firstMoveMillisLeft(now) <= 0) { // the 30 s timer is late: same rule as the clock
+            finish(GameResult.ABORTED, EndReason.NO_FIRST_MOVE);
+            return;
+        }
         Optional<ChessRules.Outcome> outcome = rules.play(uci);
         if (outcome.isEmpty()) {
             from.send(Messages.moveRejected(id, MoveRejected.ILLEGAL_MOVE));
@@ -219,12 +226,25 @@ public final class GameRoom {
         finish(side == Colour.WHITE ? GameResult.BLACK_WIN : GameResult.WHITE_WIN, EndReason.TIMEOUT);
     }
 
-    /** Timer: white made no first move in time → ABORTED, NO_FIRST_MOVE, no Elo, not saved. */
+    /**
+     * Timer: white made no first move in time → ABORTED, NO_FIRST_MOVE, no Elo, not saved.
+     * A timer that fires a little early is set again (like {@link #flagFall}).
+     */
     private void noFirstMove() {
         if (finished || clockRunning) {
             return;
         }
+        long left = firstMoveMillisLeft(scheduler.now());
+        if (left > 0) {
+            setTimer(Duration.ofMillis(left), this::noFirstMove);
+            return;
+        }
         finish(GameResult.ABORTED, EndReason.NO_FIRST_MOVE);
+    }
+
+    /** Milliseconds white still has for the first move (meaningful until the clock runs). */
+    private long firstMoveMillisLeft(long now) {
+        return firstMoveTimeout.toMillis() - (now - startedAt);
     }
 
     /** F3: one offer at a time, at most 3 per player per game (refused ones count, ERRORs do not). */
