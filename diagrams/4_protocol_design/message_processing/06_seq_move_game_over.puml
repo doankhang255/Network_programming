@@ -1,56 +1,61 @@
 @startuml 06_seq_move_game_over
 !include ../../style.iuml
 autonumber
-title Sequence – Move, game over, rating (game room 12, ranked)
+title Sequence – Move, game over, rating (room 1001-1002, ranked)
 
-participant "Client A\n(white)" as A
-participant "Server\n(game room 12)" as S
-participant "Client B\n(black)" as B
+participant "Client A\n(white, 1500)" as A
+participant "Server\n(game room 1001-1002)" as S
+participant "Client B\n(black, 1500)" as B
 database "MySQL" as DB
 
-A -> S : MOVE|12|e2e4
+A -> S : MOVE|1001-1002|e2e4
 activate S
-S -> S : lock room 12
-S -> S : room PLAYING? white's turn?
-S -> S : ChessGame.tryMove("e2e4")
+S -> S : lock room 1001-1002
+S -> S : right room? white's turn?\ntime left?
+S -> S : chesslib: legal move?
 alt legal move
-  S --> A : MOVED|12|e2e4|<fen>|b
-  S --> B : MOVED|12|e2e4|<fen>|b
+  S -> S : stop white's clock, start black's
+  S --> A : MOVED|1001-1002|e2e4|<fen>|<whiteMs>|<blackMs>
+  S --> B : MOVED|1001-1002|e2e4|<fen>|<whiteMs>|<blackMs>
 else illegal move or not A's turn
-  S --> A : MOVE_REJECTED|12|ILLEGAL_MOVE
+  S --> A : MOVE_REJECTED|1001-1002|ILLEGAL_MOVE\nor NOT_YOUR_TURN
 end
-S -> S : unlock room 12
+S -> S : unlock room 1001-1002
 deactivate S
 note over A, B
-  Clients redraw the board only after MOVED arrives (server is the referee).
-  While players are thinking nobody holds the lock of room 12.
+  Clients redraw the board only from the FEN of MOVED (the server is the referee).
+  The side to move next is the 2nd field of the FEN (w / b).
+  While players are thinking nobody holds the lock of the room.
 end note
 
 == ... game continues ... ==
 
-B -> S : MOVE|12|d8h4
+B -> S : MOVE|1001-1002|d8h4
 activate S
-S -> S : lock room 12
+S -> S : lock room 1001-1002
 S -> S : legal, and it is checkmate -> BLACK_WIN
-S -> S : room 12: PLAYING -> FINISHED\nranked game: Elo white −12, black +12
-S --> A : MOVED|12|d8h4|<fen>|w
-S --> B : MOVED|12|d8h4|<fen>|w
-S --> A : GAME_OVER|12|BLACK_WIN|CHECKMATE|-12
-S --> B : GAME_OVER|12|BLACK_WIN|CHECKMATE|+12
-S -> S : unlock room 12, close room\nboth players -> IDLE (own room)
+S --> A : MOVED|1001-1002|d8h4|<fen>|<whiteMs>|<blackMs>
+S --> B : MOVED|1001-1002|d8h4|<fen>|<whiteMs>|<blackMs>
+S -> S : ranked game: Elo K = 32\nwhite −16, black +16
+S -> DB : one transaction:\nINSERT games + UPDATE ratings
+S -> S : both players -> IDLE
+S --> A : GAME_OVER|1001-1002|BLACK_WIN|CHECKMATE|-16
+S --> B : GAME_OVER|1001-1002|BLACK_WIN|CHECKMATE|+16
+S -> S : unlock; Lobby: ONLINE_LIST to everybody, drop the room
 deactivate S
-S ->> DB : (DB thread) one transaction:\nUPDATE ratings + INSERT game
 
 == other ending: a player disconnects ==
 
 B -> S : TCP connection lost
 activate S
-S -> S : lock room 12 -> B loses immediately
-S --> A : GAME_OVER|12|WHITE_WIN|DISCONNECT|+12
+S -> S : lock room 1001-1002 -> B loses at once
+S --> A : GAME_OVER|1001-1002|WHITE_WIN|DISCONNECT|+16
 deactivate S
 
 note over A, B
-  Random and friend games use the same flow,
-  but the rating change is always 0.
+  Other endings: RESIGN, ACCEPT_DRAW (DRAW|AGREED), STALEMATE, DRAW_RULE,
+  TIMEOUT (the clock of the side to move reaches 0),
+  ABORTED|NO_FIRST_MOVE (white does not move within 30 s: no Elo, not saved).
+  Random and invitation games use the same flow, but the rating change is always 0.
 end note
 @enduml

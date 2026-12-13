@@ -1,7 +1,7 @@
 # Online Chess – Giao thức message
 
-Nguồn chuẩn: `Message_list_Online_Chess.pdf` (bản đầy đủ, 28/11/2026) và `Message_list_Online_Chess_ban_ngan.pdf` (bản ngắn, cùng nội dung). Kết quả mong đợi khi test từng message: `Huong_dan_test_tung_message.pdf` (30/11/2026).
-Diagram: [`diagrams/4_protocol_design/`](diagrams/4_protocol_design) (vẽ trước khi có message list; chỗ nào khác thì theo message list).
+Nguồn: message list của nhóm (bản đầy đủ 28/11/2026, hướng dẫn test từng message 30/11/2026) và góp ý của cô ngày 06/12/2026. Các file PDF đó không còn lưu trong repo: file này là đặc tả chuẩn, khớp với code.
+Diagram: [`diagrams/4_protocol_design/`](diagrams/4_protocol_design) (cập nhật theo file này ngày 13/12/2026).
 Code: `common/src/main/java/hust/chess/common/protocol/` (`MessageType`, `Messages`, `MessageCodec`, `FieldKind`, `Values`) và `common/.../net/Connection.java`.
 
 ## 1. Quy ước

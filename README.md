@@ -169,11 +169,9 @@ Copy `db.properties.example` thành `db.properties` (file này không commit), s
 
 - [PROTOCOL.md](PROTOCOL.md): đặc tả đầy đủ mọi message (A–G), kiểm tra trường, bảng trạng thái, xử lý đồng thời
   trên server, các quyết định cho chỗ đặc tả còn mơ hồ. Đây là tài liệu chuẩn, code theo file này.
-- [diagrams/](diagrams/): kiến trúc, use case, máy trạng thái, sequence.
+- [diagrams/](diagrams/): kiến trúc, use case, máy trạng thái, sequence (PlantUML, ảnh PNG trong các thư mục `png/`).
 - [docs/](docs/): benchmark.
 
 ## Còn lại
 
-- `Huong_dan_chay_demo.pdf`, `Message_list_Online_Chess_ban_ngan.pdf`, `message_list.txt` và các diagram là bản
-  cũ (29/11, trước khi đổi protocol); khi khác nhau thì theo `PROTOCOL.md`.
 - Luật cờ dùng thư viện chesslib, trong khi kế hoạch ban đầu (`REF/`) định tự viết; cần chắc là môn học cho phép.
