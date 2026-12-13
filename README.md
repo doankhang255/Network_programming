@@ -1,91 +1,110 @@
-"The application needs to allow players to play chess against others in an online environment. The required features include:
+# Online Chess
 
--User login and authentication.
+Bài tập lớn môn Lập trình mạng (HUST, Topic 1). Nhóm: Bùi Doãn Khang, Hồ Nhật Triều.
 
--View a list of online players.
+Chơi cờ vua qua mạng: một server Java và nhiều client (giao diện Swing hoặc dòng lệnh). Client và server
+nói chuyện bằng giao thức text theo dòng qua TCP: `TYPE|trường|trường\n`. Server và client in ra mọi message gửi và nhận.
 
--Match random players (only among those who choose the random match option when logging in).
+## Đề bài và trạng thái
 
--Match players by skill level (based on their achieved rating, only among those who choose the skill-based match option when logging in).
+| # | Yêu cầu của đề | Trạng thái | Message / chỗ trong code |
+|---|---|:-:|---|
+| 1 | Đăng nhập, xác thực | ✅ | `REGISTER`, `LOGIN`; mật khẩu băm PBKDF2 (`server/.../db/PasswordHasher.java`) |
+| 2 | Xem danh sách người chơi online | ✅ | `ONLINE_LIST` (server tự gửi mỗi khi có thay đổi) |
+| 3 | Ghép ngẫu nhiên | ✅ | `FIND_MATCH\|RANDOM` (`lobby/Matchmaker.java`) |
+| 4 | Ghép theo trình độ (rating) | ✅ | `FIND_MATCH\|RANKED`: lệch tối đa 100 điểm, cứ 10 giây nới thêm 50 |
+| 5 | Tạo phòng, mời người chơi, nhận lời mời | ✅ | `INVITE`, `ACCEPT_INVITE`, `DECLINE_INVITE`, `CANCEL_INVITE`; lời mời hết hạn sau 30 giây |
+| 6 | Đi quân lần lượt, kiểm tra nước hợp lệ | ✅ | `MOVE` → `MOVED` / `MOVE_REJECTED`; luật cờ bằng thư viện chesslib (`game/ChesslibRules.java`) |
+| 7 | Xác định và báo thắng/thua cho hai bên | ✅ | `GAME_OVER`: chiếu hết, hết nước đi, luật hòa, xin thua, hết giờ, mất kết nối |
+| 8 | Cầu hòa, đồng ý / từ chối | ✅ | `OFFER_DRAW`, `ACCEPT_DRAW`, `DECLINE_DRAW` (tối đa 3 lần mỗi ván) |
+| 9 | Tính rating do server quyết định | ✅ | Elo K = 32, chỉ ván RANKED (`game/Elo.java`) |
+| 10 | Xem bảng xếp hạng | ✅ | `LEADERBOARD`: top 20 và hạng của mình |
 
--Create game rooms, invite players to join the room, and accept invitations.
+Làm thêm ngoài đề: client Swing, lưu bằng MySQL (tài khoản, bạn bè, lịch sử ván), bạn bè một chiều, đồng hồ cờ
+10 phút mỗi bên, hủy ván nếu trắng không đi nước đầu trong 30 giây, log mọi message ở cả hai đầu.
 
--Take turns moving the chess pieces, with validation to ensure legal moves.
-
--Check and announce the winner or loser for both parties.
-
--Propose a draw, accept or decline draw proposals.
-
--Calculate player ratings, with a rating system determined by the 
-server.
-
--View player rankings based on their ratings."
-
----
-
-## Cấu trúc code (client/server)
+## Cấu trúc
 
 ```
-common/   protocol dùng chung: MessageType, Messages, MessageCodec, Values, ErrorCode;
-          net/Connection: mọi lần đọc/ghi socket của client và server đều qua đây và được in ra
-server/   game server: net (Server, ClientConnection), dispatch (StateTable), lobby (Lobby thread, ghép trận),
-          game (GameRoom, Elo, ChessRules/ChesslibRules: luật cờ bằng chesslib), auth + friend (UserStore, FriendStore: bản trong bộ nhớ), session,
-          db (MySQL: Database = pool kết nối, PasswordHasher PBKDF2, MySqlUserStore, MySqlFriendStore, Schema)
-client/   ServerConnection (kết nối TCP + thread lắng nghe), ConsoleClient (client dòng lệnh để test),
-          ui (client Swing: ChessClientApp, LoginPanel, LobbyPanel, GamePanel, BoardView),
-          game/LocalBoard (đọc FEN của MOVED bằng chesslib để vẽ bàn cờ và gợi ý nước hợp lệ)
+common/   protocol dùng chung cho client và server
+          protocol/  MessageType, Messages, MessageCodec (kiểm tra định dạng), FieldKind, Values
+          net/       Connection: chỗ duy nhất đọc/ghi socket, in mọi message (SEND / RECV)
+server/   game server
+          net/       Server (nhận kết nối), ClientConnection (1 thread đọc + 1 thread ghi mỗi client)
+          dispatch/  StateTable: message nào được gửi ở trạng thái nào
+          lobby/     Lobby (1 thread giữ dữ liệu chung: online, hàng đợi, lời mời), Matchmaker
+          game/      GameRoom (mỗi ván một lock), ChesslibRules, Elo
+          auth/, friend/, db/   tài khoản và bạn bè: bản trong bộ nhớ và bản MySQL
+client/   ClientMain, ConsoleClient, net/ServerConnection
+          ui/        ChessClientApp, LoginPanel, LobbyPanel, GamePanel, BoardView
+          game/      LocalBoard: đọc FEN của MOVED để vẽ bàn cờ, gợi ý nước hợp lệ
+tools/    live-test (83 trường hợp qua TCP, Python), client-check (46 trường hợp trên GUI thật)
+docs/     kết quả benchmark
+diagrams/ sơ đồ kiến trúc, use case, máy trạng thái, sequence (PlantUML)
 ```
 
-Đặc tả protocol: [PROTOCOL.md](PROTOCOL.md) (theo `Message_list_Online_Chess.pdf`, 28/11/2026). Diagram: [diagrams/](diagrams/).
+Trạng thái người chơi: `CONNECTED → IDLE → SEARCHING → PLAYING → IDLE`. Message gửi sai trạng thái nhận
+`ERROR|INVALID_STATE|type`, dòng sai định dạng nhận `ERROR|BAD_FORMAT|type`; sau lỗi kết nối vẫn mở.
+
+## Cài đặt
+
+Cần **JDK 17 trở lên** (JDK, không phải JRE, vì phải có `javac`) và **Maven 3.9 trở lên**. Lần build đầu cần
+mạng để Maven tải thư viện (chesslib lấy từ JitPack).
+
+Kiểm tra:
+
+```powershell
+java -version
+mvn -v
+```
 
 ## Build và chạy
 
-Cần JDK 17 trở lên và Maven. Lần build đầu cần mạng để Maven tải thư viện chesslib (từ JitPack, khai báo trong `server/pom.xml` và `client/pom.xml`).
+Build và chạy toàn bộ test (khoảng 30 giây):
 
-Build và chạy toàn bộ test:
-
-```bash
-mvn -q package
+```powershell
+mvn package
 ```
 
-Chạy server ở cổng 5050 (không ghi cổng thì dùng 5000):
+Kết quả: `server/target/chess-server.jar` và `client/target/chess-client.jar`.
 
-```bash
+Chạy server ở cổng 5050 (không ghi cổng thì dùng 5000; trên macOS cổng 5000 hay bị AirPlay chiếm):
+
+```powershell
 java -jar server/target/chess-server.jar 5050
 ```
 
-Chạy client Swing (mỗi người chơi một cửa sổ; log SEND/RECV vẫn in ra terminal, và xem được trong cửa sổ bằng ô "Hiện log message"):
+Chạy client giao diện (mỗi người chơi một cửa sổ):
 
-```bash
+```powershell
 java -jar client/target/chess-client.jar localhost 5050
 ```
 
-Chạy client dòng lệnh để test từng message (gõ dòng nào gửi nguyên dòng đó, kể cả dòng sai):
+Chạy client dòng lệnh để gõ từng message (gửi nguyên dòng đã gõ, kể cả dòng sai):
 
-```bash
+```powershell
 java -jar client/target/chess-client.jar --console localhost 5050
 ```
 
-Hướng dẫn chạy, kịch bản demo từng bước (kèm log thật) và bảng mọi lệnh: [Huong_dan_chay_demo.pdf](Huong_dan_chay_demo.pdf).
-Khi demo có thể rút ngắn thời gian chờ: `java -jar server/target/chess-server.jar 5050 --scan=1 --widen=2 --match-timeout=12 --invite-timeout=6 --first-move=120`. Thử hết giờ với đồng hồ ngắn: `--clock=20` (giây mỗi bên).
+Client ở máy khác trong mạng LAN: thay `localhost` bằng IP máy chạy server và mở cổng 5050 trên tường lửa.
 
-Server và client dòng lệnh in **mọi message** gửi và nhận, nguyên văn (kể cả mật khẩu, demo dùng mật khẩu giả):
+### Tùy chọn của server
 
+| Tùy chọn | Ý nghĩa | Mặc định |
+|---|---|---|
+| `--db=db.properties` | lưu bằng MySQL (không có thì lưu trong bộ nhớ) | bộ nhớ |
+| `--invite-timeout=S` | lời mời hết hạn sau S giây | 30 |
+| `--match-timeout=S` | tìm trận quá S giây thì `MATCH_TIMEOUT` | 60 |
+| `--scan=S` | quét hàng đợi ghép trận mỗi S giây | 5 |
+| `--widen=S` | RANKED nới thêm 50 điểm mỗi S giây | 10 |
+| `--clock=S` | đồng hồ mỗi bên (giây) | 600 |
+| `--first-move=S` | thời gian cho nước đầu của trắng | 30 |
+
+Khi demo nên rút ngắn thời gian chờ:
+
+```powershell
+java -jar server/target/chess-server.jar 5050 --scan=1 --widen=2 --match-timeout=12 --invite-timeout=6 --first-move=120
 ```
-15:10:50.022 SEND to   [server] LOGIN|alice|secret1
-15:10:50.024 RECV from [server] LOGIN_OK|1200|NQ1M
-```
-
-Demo dòng lệnh: chạy server ở một terminal, mở 2 terminal chạy client `--console` (hoặc `nc localhost 5050`) rồi gõ, ví dụ:
-
-```
-REGISTER|alice|secret1
-LOGIN|alice|secret1
-LOGIN|khang|123456
-HELLO
-```
-
-Trên macOS nếu cổng 5000 bị AirPlay Receiver chiếm, chạy server ở cổng khác, ví dụ `java -jar server/target/chess-server.jar 5050`.
 
 ## Tài khoản test
 
@@ -97,61 +116,64 @@ Trên macOS nếu cổng 5000 bị AirPlay Receiver chiếm, chạy server ở c
 | anh | 123456 | 1004 | 1320 |
 | binh | 123456 | 1005 | 1610 |
 
-Danh sách nằm ở `server/.../auth/TestAccounts.java`, dùng chung cho cả hai cách lưu:
+Khai báo ở `server/.../auth/TestAccounts.java`. Không có `--db` thì tài khoản mới, bạn bè và rating mất khi tắt server.
 
-- **Không có `--db`**: lưu trong bộ nhớ (`InMemoryUserStore`, `InMemoryFriendStore`). Tắt server là mất tài khoản mới, bạn bè và rating.
-- **Có `--db=db.properties`**: lưu trong MySQL. Lần đầu chạy, server tự tạo bảng và thêm 5 tài khoản trên nếu bảng `users` trống.
+Ví dụ phiên dòng lệnh (2 client, mỗi client một terminal):
 
-## MySQL
+```
+T1 (khang)> LOGIN|khang|123456
+T2 (minh)>  LOGIN|minh|123456
+T1 (khang)> ADD_FRIEND|1002
+T1 (khang)> INVITE|1002
+T2 (minh)>  ACCEPT_INVITE|1001
+T1 (khang)> MOVE|1001-1002|e2e4        (nếu khang cầm trắng; room và màu xem trong MATCH_FOUND)
+```
 
-Cần MySQL 8. Tạo database và user một lần (chạy bằng tài khoản root):
+## Log message
+
+Mọi message được in ở class `Connection`, nguyên văn (kể cả mật khẩu, theo yêu cầu demo): `SEND` in ngay trước khi ghi
+ra socket, `RECV` in ngay sau khi đọc được.
+
+```
+15:10:50.023 RECV from [client-2] LOGIN|alice|secret1
+15:10:50.024 SEND to   [client-2 1009/alice] LOGIN_OK|1200|1009
+```
+
+## MySQL (tùy chọn)
+
+Cần MySQL 8. Tạo database và user một lần (chạy bằng root):
 
 ```sql
 CREATE DATABASE chess;
-CREATE DATABASE chess_test;          -- chỉ để chạy test, test sẽ xóa và tạo lại bảng
+CREATE DATABASE chess_test;          -- chỉ để chạy test MySQL
 CREATE USER 'chess'@'localhost' IDENTIFIED BY 'chess123';
 GRANT ALL ON chess.* TO 'chess'@'localhost';
 GRANT ALL ON chess_test.* TO 'chess'@'localhost';
 ```
 
-Copy `db.properties.example` thành `db.properties`, sửa mật khẩu, rồi chạy:
+Copy `db.properties.example` thành `db.properties` (file này không commit), sửa mật khẩu, rồi chạy server với
+`--db=db.properties`. Lần đầu server tự tạo bảng (`server/src/main/resources/db/schema.sql`: `users`, `friends`,
+`games`) và thêm 5 tài khoản test nếu bảng `users` trống. Mật khẩu lưu dạng PBKDF2, không lưu mật khẩu gốc.
 
-```bash
-java -jar server/target/chess-server.jar 5050 --db=db.properties
-```
+## Test
 
-Dòng đầu server in ra cho biết đang dùng MySQL hay bộ nhớ. Bảng: `server/src/main/resources/db/schema.sql`
-(`users`: id, username, password_hash, rating, rating_updated_at; `friends`: user_id, friend_id). Mật khẩu lưu dạng
-PBKDF2 (`pbkdf2-sha256$<số vòng>$<salt>$<hash>`), không lưu mật khẩu gốc.
+| Bộ test | Cách chạy | Kết quả gần nhất |
+|---|---|---|
+| Unit + tích hợp (JUnit) | `mvn package` | 806 test, 0 lỗi, 47 bỏ qua (test MySQL) |
+| Test MySQL | đặt biến `CHESS_TEST_DB` trỏ tới file cấu hình của `chess_test`, rồi `mvn package` | chạy khi có MySQL |
+| Live test qua TCP (Python 3) | `tools/live-test/README.md` | 83/83 đạt (`tools/live-test/ket_qua.txt`) |
+| Kiểm tra client GUI | `tools/client-check/README.md` | 46/46 đạt (`tools/client-check/ket_qua.txt`) |
+| Benchmark | `docs/benchmark.md`, `docs/benchmark-messages.md` | số đo ngày 30/11 và 01/12 |
 
-### Test với MySQL
+## Tài liệu
 
-`mvn package` không cần MySQL: các test MySQL tự bỏ qua nếu không có biến môi trường `CHESS_TEST_DB`. Muốn chạy:
-tạo file `db-test.properties` giống `db.properties` nhưng trỏ tới `chess_test`, rồi (đường dẫn tuyệt đối):
+- [PROTOCOL.md](PROTOCOL.md): đặc tả đầy đủ mọi message (A–G), kiểm tra trường, bảng trạng thái, xử lý đồng thời
+  trên server, các quyết định cho chỗ đặc tả còn mơ hồ. Đây là tài liệu chuẩn, code theo file này.
+- [diagrams/](diagrams/): kiến trúc, use case, máy trạng thái, sequence.
+- [docs/](docs/): benchmark.
 
-```bash
-CHESS_TEST_DB=/duong/dan/db-test.properties mvn package          # macOS / Linux
-$env:CHESS_TEST_DB="C:\duong\dan\db-test.properties"; mvn package   # Windows PowerShell
-```
+## Còn lại
 
-Test MySQL gồm: cùng bộ contract test chạy trên cả bản bộ nhớ lẫn bản MySQL (`UserStoreContract`, `FriendStoreContract`),
-pool kết nối (dùng lại, kết nối chết bị thay, hết kết nối thì báo lỗi), đăng ký trùng từ 16 thread cùng lúc,
-dữ liệu còn sau khi khởi động lại server, và cả phiên mẫu của đặc tả chạy trên MySQL.
-
-### Benchmark
-
-```bash
-CHESS_TEST_DB=/duong/dan/db-test.properties mvn -q -pl server -am test -Dtest=StoreBenchmark -Dsurefire.failIfNoSpecifiedTests=false
-```
-
-Kết quả in ra và ghi vào `server/target/benchmark.md`. Kết quả đo ngày 30/11: [docs/benchmark.md](docs/benchmark.md).
-
-Benchmark từng message (qua TCP, RAM / MySQL, 0 / 200 người online) và từng lựa chọn tối ưu (ONLINE_LIST, LOGIN,
-LEADERBOARD, hàng đợi RANKED, codec):
-
-```bash
-CHESS_BENCH=1 CHESS_TEST_DB=/duong/dan/db-test.properties mvn -q -pl server -am test -Dtest=MessageBenchmark -Dsurefire.failIfNoSpecifiedTests=false
-```
-
-Kết quả ghi vào `server/target/benchmark-messages.md`. Kết quả đo ngày 01/12 (trước / sau tối ưu):
-[docs/benchmark-messages.md](docs/benchmark-messages.md).
+- `Huong_dan_chay_demo.pdf`, `Message_list_Online_Chess_ban_ngan.pdf`, `message_list.txt` và các diagram là bản
+  cũ (29/11, trước khi đổi protocol); khi khác nhau thì theo `PROTOCOL.md`.
+- Luật cờ dùng thư viện chesslib, trong khi kế hoạch ban đầu (`REF/`) định tự viết; cần chắc là môn học cho phép.
