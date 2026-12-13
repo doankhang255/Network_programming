@@ -279,8 +279,8 @@ public final class ChessClientApp {
         screen = name;
         cards.show(screens, name);
         appBar.setVisible(name.equals(LOBBY)); // the game screen gives the height to the board
-        appBar.leaderboard.setEnabled(name.equals(LOBBY));
         appBar.logout.setEnabled(name.equals(LOBBY));
+        updateLeaderboardButton();
         if (myId != null) {
             appBar.setMe(myName, myId, myRating);
         }
@@ -309,6 +309,20 @@ public final class ChessClientApp {
     /** Friend flag of an online player from the last ONLINE_LIST. */
     boolean isFriend(String id) {
         return lobbyPanel.isFriend(id);
+    }
+
+    /**
+     * LEADERBOARD is only accepted when IDLE (B3): while searching the button is off, otherwise the server would
+     * answer ERROR|INVALID_STATE|LEADERBOARD. Called when the screen changes and when a search starts or ends.
+     */
+    void updateLeaderboardButton() {
+        if (appBar == null || lobbyPanel == null) {
+            return; // still building the window (LobbyPanel's constructor)
+        }
+        boolean searching = lobbyPanel.isSearching();
+        appBar.leaderboard.setEnabled(LOBBY.equals(screen) && !searching);
+        appBar.leaderboard.setToolTipText(searching ? "Đang tìm trận: hủy tìm trận để xem bảng xếp hạng"
+                : "Bảng xếp hạng");
     }
 
     void leaderboard() {

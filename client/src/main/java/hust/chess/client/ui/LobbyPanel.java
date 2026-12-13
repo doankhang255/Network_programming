@@ -485,6 +485,7 @@ final class LobbyPanel extends JPanel {
         friendId.setEnabled(searching == null);
         random.setEnabled(free);
         ranked.setEnabled(free);
+        app.updateLeaderboardButton(); // the leaderboard is only for IDLE players (B3)
     }
 
     // ------------------------------------------------------------------ invitations received (D1–D4)

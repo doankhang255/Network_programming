@@ -159,7 +159,7 @@ Copy `db.properties.example` thành `db.properties` (file này không commit), s
 
 | Bộ test | Cách chạy | Kết quả gần nhất |
 |---|---|---|
-| Unit + tích hợp (JUnit) | `mvn package` | 808 test, 0 lỗi, 47 bỏ qua (test MySQL) |
+| Unit + tích hợp (JUnit) | `mvn package` | 807 test, 0 lỗi, 47 bỏ qua (test MySQL) |
 | Test MySQL | đặt biến `CHESS_TEST_DB` trỏ tới file cấu hình của `chess_test`, rồi `mvn package` | chạy khi có MySQL |
 | Live test qua TCP (Python 3) | `tools/live-test/README.md` | 84/84 đạt (`tools/live-test/ket_qua.txt`) |
 | Kiểm tra client GUI | `tools/client-check/README.md` | 46/46 đạt (`tools/client-check/ket_qua.txt`) |

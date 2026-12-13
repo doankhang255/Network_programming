@@ -26,19 +26,15 @@ import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.LayoutManager;
 import javax.swing.BorderFactory;
-import javax.swing.DefaultListModel;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
-import javax.swing.JList;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.ListCellRenderer;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
 /**
  * One game (group F), laid out like chess.com: the opponent's bar above the board, yours below, each with its clock;
- * on the right the moves, draw offers and the result. The clocks count down locally from the
+ * on the right the draw offers and the result. The clocks count down locally from the
  * {@code whiteMs}/{@code blackMs} of the last MOVED; the server's clock decides (GAME_OVER TIMEOUT).
  */
 final class GamePanel extends JPanel {
@@ -55,8 +51,6 @@ final class GamePanel extends JPanel {
     private final JLabel roomLabel = Widgets.label(" ", Font.PLAIN, 14, Theme.TEXT_3);
     private final JLabel status = Widgets.label(" ", Font.BOLD, 16, Theme.TEXT);
     private String statusText = " ";
-    private final DefaultListModel<String[]> moves = new DefaultListModel<>();
-    private final JList<String[]> moveList = new JList<>(moves);
     private final FlatButton offerDraw = new FlatButton("½", Kind.SECONDARY, 28f);
     private final FlatButton resign = Widgets.iconButton(Icons.Glyph.FLAG, Kind.DANGER, "Xin thua", 28);
     private final FlatButton addFriend = Widgets.iconButton(Icons.Glyph.USER_PLUS, Kind.SECONDARY, "Kết bạn", 28);
@@ -99,7 +93,7 @@ final class GamePanel extends JPanel {
         view = new BoardView(board, this::sendMove);
 
         // the board takes the whole height (about 2/3 of the width); names and clocks sit in the side column,
-        // the opponent above the moves and me below them, in the same order as on the board
+        // the opponent at the top and me at the bottom, in the same order as on the board
         add(view, BorderLayout.CENTER);
         add(sidebar(), BorderLayout.EAST);
 
@@ -120,17 +114,6 @@ final class GamePanel extends JPanel {
         top.add(header, BorderLayout.NORTH);
         top.add(opponentBar, BorderLayout.CENTER);
         side.add(top, BorderLayout.NORTH);
-
-        moveList.setCellRenderer(new MoveRenderer());
-        moveList.setBackground(Theme.SURFACE);
-        moveList.setFocusable(false);
-        JScrollPane scroll = new JScrollPane(moveList);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getViewport().setBackground(Theme.SURFACE);
-        JPanel movesBox = Widgets.clear(new BorderLayout(0, 6));
-        movesBox.add(Widgets.title("Nước đi", 16), BorderLayout.NORTH);
-        movesBox.add(scroll, BorderLayout.CENTER);
-        side.add(movesBox, BorderLayout.CENTER);
 
         JPanel south = Widgets.clear(new BorderLayout(0, 10));
         south.add(status, BorderLayout.NORTH);
@@ -262,7 +245,6 @@ final class GamePanel extends JPanel {
         clockRunning = false;
         matchFoundNanos = System.nanoTime();
         board.load(LocalBoard.START_FEN);
-        moves.clear();
         view.setPlayer(colour);
         view.setLastMove(null);
         view.setInteractive(true);
@@ -304,7 +286,6 @@ final class GamePanel extends JPanel {
     /** F1 MOVED: the board (FEN) the server accepted, times; the side to move is read from the FEN. */
     void moved(String uci, String fen, long newWhiteMs, long newBlackMs) {
         moveAnswered();
-        String san = board.san(uci); // on the position before the move: e4, Nf3, O-O… for the move list
         board.load(fen);
         Colour turn = board.sideToMove();
         whiteMs = newWhiteMs;
@@ -312,13 +293,6 @@ final class GamePanel extends JPanel {
         clockRunning = true;
         turnStartedNanos = System.nanoTime();
         moveCount++;
-        if (moveCount % 2 == 1) {
-            moves.addElement(new String[] {String.valueOf((moveCount + 1) / 2), san, ""});
-        } else {
-            String[] last = moves.get(moves.size() - 1);
-            moves.set(moves.size() - 1, new String[] {last[0], last[1], san});
-        }
-        moveList.ensureIndexIsVisible(moves.size() - 1);
         view.setLastMove(uci);
         if (board.checkedKing() != null) {
             info(turn == myColour ? "Bạn đang bị chiếu!" : "Chiếu!", turn == myColour);
@@ -672,46 +646,6 @@ final class GamePanel extends JPanel {
                 g2.setColor(low ? Color.WHITE : Theme.INK);
                 g2.fillOval(14, getHeight() / 2 - 5, 10, 10);
             }
-            g2.dispose();
-        }
-    }
-
-    /** One line of the move list: number, white's move, black's move; every other line slightly lighter. */
-    private static final class MoveRenderer extends JComponent implements ListCellRenderer<String[]> {
-        private String[] row;
-        private int index;
-        private boolean lastRow;
-
-        MoveRenderer() {
-            setPreferredSize(new Dimension(200, 36));
-        }
-
-        @Override
-        public Component getListCellRendererComponent(JList<? extends String[]> list, String[] value, int i,
-                                                      boolean selected, boolean focus) {
-            row = value;
-            index = i;
-            lastRow = i == list.getModel().getSize() - 1;
-            return this;
-        }
-
-        @Override
-        protected void paintComponent(Graphics g) {
-            Graphics2D g2 = Widgets.smooth(g);
-            g2.setColor(index % 2 == 0 ? Theme.SURFACE : Theme.ROW_ALT);
-            g2.fillRect(0, 0, getWidth(), getHeight());
-            g2.setFont(Theme.mono(Font.PLAIN, 16));
-            FontMetrics fm = g2.getFontMetrics();
-            int y = (getHeight() - fm.getHeight()) / 2 + fm.getAscent();
-            g2.setColor(Theme.TEXT_3);
-            g2.drawString(row[0] + ".", 12, y);
-            g2.setFont(Theme.mono(Font.BOLD, 18));
-            int col = Math.max(100, getWidth() / 2 - 24);
-            boolean whiteIsLast = lastRow && row[2].isEmpty();
-            g2.setColor(whiteIsLast ? Theme.TEXT : Theme.TEXT_2);
-            g2.drawString(row[1], 52, y);
-            g2.setColor(lastRow && !row[2].isEmpty() ? Theme.TEXT : Theme.TEXT_2);
-            g2.drawString(row[2], 52 + col, y);
             g2.dispose();
         }
     }
