@@ -64,7 +64,7 @@ class MessageCaseMatrixTest {
     private static final Map<MessageType, Set<SessionState>> SENT_WHEN = Map.ofEntries(
             Map.entry(MessageType.REGISTER, EnumSet.of(SessionState.CONNECTED)),
             Map.entry(MessageType.LOGIN, EnumSet.of(SessionState.CONNECTED)),
-            Map.entry(MessageType.ADD_FRIEND, EnumSet.of(SessionState.IDLE)),
+            Map.entry(MessageType.ADD_FRIEND, EnumSet.of(SessionState.IDLE, SessionState.PLAYING)), // PLAYING: friend the opponent
             Map.entry(MessageType.LEADERBOARD, EnumSet.of(SessionState.IDLE)),
             Map.entry(MessageType.FIND_MATCH, EnumSet.of(SessionState.IDLE)),
             Map.entry(MessageType.CANCEL_MATCH, EnumSet.of(SessionState.SEARCHING)),
@@ -120,7 +120,7 @@ class MessageCaseMatrixTest {
                 }
             }
         }
-        assertEquals(16 * 4 - 17, cases.size(), "17 allowed (request, state) pairs in the spec");
+        assertEquals(16 * 4 - 18, cases.size(), "18 allowed (request, state) pairs in the spec (ADD_FRIEND also while PLAYING)");
         return cases.stream();
     }
 

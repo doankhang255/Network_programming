@@ -5,7 +5,7 @@ title Player (session) state machine
 state "<b>CONNECTED</b>" as CONNECTED : not logged in\n<i>accepts:</i>\nREGISTER, LOGIN
 state "<b>IDLE</b>" as IDLE : logged in, in the lobby\n<i>accepts:</i>\nADD_FRIEND, LEADERBOARD, FIND_MATCH,\nINVITE, ACCEPT_INVITE, DECLINE_INVITE,\nCANCEL_INVITE, LOGOUT
 state "<b>SEARCHING</b>" as SEARCHING : in the random / ranked queue\n<i>accepts:</i>\nCANCEL_MATCH, LOGOUT
-state "<b>PLAYING</b>" as PLAYING : in a game room of the server\n<i>accepts:</i>\nMOVE, OFFER_DRAW, ACCEPT_DRAW,\nDECLINE_DRAW, RESIGN
+state "<b>PLAYING</b>" as PLAYING : in a game room of the server\n<i>accepts:</i>\nMOVE, OFFER_DRAW, ACCEPT_DRAW,\nDECLINE_DRAW, RESIGN,\nADD_FRIEND (friend the opponent)
 
 [*] -down-> CONNECTED : TCP connected
 CONNECTED -down-> IDLE : LOGIN_OK

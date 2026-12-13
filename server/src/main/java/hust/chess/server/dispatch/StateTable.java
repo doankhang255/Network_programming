@@ -42,7 +42,8 @@ public final class StateTable {
         allow(CONNECTED, REGISTER, LOGIN);
         allow(IDLE, ADD_FRIEND, LEADERBOARD, FIND_MATCH, INVITE, ACCEPT_INVITE, DECLINE_INVITE, CANCEL_INVITE, LOGOUT);
         allow(SEARCHING, CANCEL_MATCH, LOGOUT);
-        allow(PLAYING, MOVE, OFFER_DRAW, ACCEPT_DRAW, DECLINE_DRAW, RESIGN);
+        // ADD_FRIEND while PLAYING: add the opponent as a friend during the game (still handled by the Lobby)
+        allow(PLAYING, MOVE, OFFER_DRAW, ACCEPT_DRAW, DECLINE_DRAW, RESIGN, ADD_FRIEND);
 
         for (MessageType type : new MessageType[] {REGISTER, LOGIN, ADD_FRIEND, LEADERBOARD, FIND_MATCH,
                 CANCEL_MATCH, INVITE, ACCEPT_INVITE, DECLINE_INVITE, CANCEL_INVITE, LOGOUT}) {

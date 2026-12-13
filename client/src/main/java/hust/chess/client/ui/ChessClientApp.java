@@ -306,6 +306,11 @@ public final class ChessClientApp {
         send(Messages.addFriend(id));
     }
 
+    /** Friend flag of an online player from the last ONLINE_LIST. */
+    boolean isFriend(String id) {
+        return lobbyPanel.isFriend(id);
+    }
+
     void leaderboard() {
         send(Messages.leaderboardRequest());
     }
@@ -388,9 +393,22 @@ public final class ChessClientApp {
                 toast("Xin chào " + myName + "!", Widgets.Toast.Type.SUCCESS);
             }
             case LOGIN_FAIL -> loginPanel.showError(Texts.loginFail(m.field(0)));
-            case ONLINE_LIST -> lobbyPanel.setPlayers(Messages.readOnlineList(m).players());
-            case ADD_FRIEND_OK -> toast("Đã thêm " + m.field(1) + " (" + m.field(0) + ") làm bạn.", Widgets.Toast.Type.SUCCESS);
-            case ADD_FRIEND_FAIL -> lobbyPanel.info(Texts.addFriendFail(m.field(0)), true);
+            case ONLINE_LIST -> {
+                lobbyPanel.setPlayers(Messages.readOnlineList(m).players());
+                gamePanel.friendsChanged();
+            }
+            case ADD_FRIEND_OK -> {
+                toast("Đã thêm " + m.field(1) + " (" + m.field(0) + ") làm bạn.", Widgets.Toast.Type.SUCCESS);
+                gamePanel.friendAdded(m.field(0));
+            }
+            case ADD_FRIEND_FAIL -> {
+                if (screen.equals(GAME)) { // "Kết bạn" with the opponent during the game
+                    gamePanel.friendRequestFailed();
+                    gamePanel.info(Texts.addFriendFail(m.field(0)), true);
+                } else {
+                    lobbyPanel.info(Texts.addFriendFail(m.field(0)), true);
+                }
+            }
             case LEADERBOARD -> {
                 Messages.Leaderboard board = Messages.readLeaderboard(m);
                 lobbyPanel.showLeaderboard(board.myRank(), board.rows(), myId);

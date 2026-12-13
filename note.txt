@@ -93,3 +93,96 @@ Nước vừa đi vẫn được tô trên bàn cờ (view.setLastMove), nên ng
 - Mở ván: cột phải không còn khung "Nước đi"; thanh đối thủ và thanh của mình vẫn đúng chỗ;
   dòng thông báo không bị cắt chữ; đi vài nước vẫn thấy ô vừa đi được tô.
 - tools/client-check: 46/46.
+
+======================================================================
+GHI CHÚ 3: NHẬT KÝ THAY ĐỔI (13/12/2026)
+======================================================================
+Ghi mọi thay đổi đã làm trên project trong ngày 13/12/2026, theo thứ tự.
+"Đã commit" = có trong lịch sử git; "CHƯA COMMIT" = mới chỉ sửa trong thư mục.
+
+1. Nhánh
+--------
+- Gộp feature/multi-invite-moved vào main (fast-forward, đã có trên GitHub).
+- Xóa 2 nhánh trên GitHub: feature/multi-invite-moved (đã nằm trong main) và docs-demo-0112
+  (đầu nhánh 9718f97, chưa gộp; khôi phục được bằng: git branch docs-demo-0112 9718f97,
+  khi git chưa dọn dẹp). Trên GitHub giờ chỉ còn main.
+
+2. Công cụ cài trên máy (không nằm trong repo)
+---------------------------------------------
+- Maven 3.10.3: C:\Users\doank\tools\apache-maven-3.10.3
+- JDK 21 (Temurin 21.0.13.1+2): C:\Users\doank\tools\jdk-21.0.13.1+2
+  Đã đặt JAVA_HOME, MAVEN_HOME và PATH cho tài khoản Windows (mở PowerShell mới mới nhận).
+- PlantUML 1.2026.10: C:\Users\doank\tools\plantuml\plantuml-1.2026.10.jar (vẽ sơ đồ, không cần Graphviz:
+  java -jar plantuml-1.2026.10.jar -charset UTF-8 -Playout=smetana -tpng -o png <file>.puml)
+- Agent tự build/test/sửa: .claude/agents/chess-autofix.md (thư mục .claude bị .gitignore, không lên GitHub).
+
+3. Commit 070437c - Sửa đồng hồ nước đầu (đã commit)
+---------------------------------------------------
+- Lobby.startGame: room.start() chạy TRƯỚC khi gửi MATCH_FOUND. Trước đây trắng đi rất nhanh
+  (trước start()) thì bộ hẹn giờ 30 giây ghi đè đồng hồ của đen.
+- GameRoom.move: nước đầu đến sau 30 giây thì hủy ván (ABORTED|NO_FIRST_MOVE) thay vì cho đi.
+- GameRoom.noFirstMove: bộ hẹn giờ chạy sớm vài mili giây thì hẹn lại phần còn lại, không hủy nhầm.
+- Thêm 3 test (GameRoomTest, MessageCaseMatrixTest); sửa MessageBenchmark (ADD_FRIEND trước INVITE).
+
+4. Commit bed9726 - PROTOCOL.md khớp với code (đã commit)
+--------------------------------------------------------
+- Mục 1: bạn bè dùng để đánh dấu friend = Y và để mời chơi (chỉ mời được bạn, NOT_FRIEND).
+- Mục 5: thêm CANCEL_INVITE vào cột IDLE.
+- Mục 10 ý 15: thứ tự lỗi INVITE có NOT_FRIEND; INVITE_PENDING chỉ tính lời mời gửi đi.
+
+5. Commit 49cc5de - Viết lại README.md (đã commit)
+-------------------------------------------------
+- Bảng yêu cầu đề bài, cấu trúc, cài đặt, build/chạy, tham số server, tài khoản test,
+  ví dụ phiên chạy, log, MySQL, kết quả test, tài liệu, việc còn lại.
+
+6. Commit fd46326 - Sơ đồ và tài liệu cũ (đã commit)
+---------------------------------------------------
+- Vẽ lại 6 sơ đồ PlantUML theo protocol hiện tại và render lại 6 ảnh PNG:
+  01_architecture, 02_usecase, 03_player_state, 04_game_room_state,
+  05_seq_ranked_match, 06_seq_move_game_over.
+- Xóa tài liệu cũ: Huong_dan_chay_demo.pdf, Message_list_Online_Chess_ban_ngan.pdf, message_list.txt.
+  PROTOCOL.md giờ là đặc tả chuẩn; README và PROTOCOL.md bỏ các chỗ nhắc tới file cũ.
+- diagrams/online_chess_functionality.pdf (bản cũ) vẫn giữ, chưa quyết định xóa.
+
+7. Commit a348ac0 - "fix frontend" (đã commit)
+---------------------------------------------
+- GamePanel: dòng thông báo trong ván (vd "Bạn cầm trắng: hãy đi nước đầu trong 29 giây...")
+  bị cắt chữ vì cột phải chỉ còn 278 px mà chữ đặt rộng 290 px. Nay đo chữ bằng font thật và
+  tự xuống dòng theo bề rộng thật của cột (cả khi đổi cỡ cửa sổ).
+- LoginPanel/ChessClientApp: bỏ dòng "Đã kết nối tới localhost:5050." ở màn đăng nhập;
+  kết nối xong thì câu "Đang kết nối..." tự biến mất (chấm cạnh địa chỉ chuyển xanh).
+- docs/test-giao-dien.md: hướng dẫn test tay trên giao diện cho mọi message A1-G1; README thêm link.
+- note.txt: ghi chú 1 (bỏ khung Log message) và ghi chú 2 (bỏ khung Nước đi), chưa làm.
+
+8. Kết bạn với đối thủ ngay trong ván (CHƯA COMMIT)
+--------------------------------------------------
+Trước đây ADD_FRIEND chỉ gửi được khi IDLE; đang chơi thì nhận ERROR|INVALID_STATE|ADD_FRIEND.
+- Server: server/.../dispatch/StateTable.java cho ADD_FRIEND cả khi PLAYING. Vẫn do Lobby xử lý
+  (không vào game room), ván không bị ảnh hưởng. Khi SEARCHING vẫn bị từ chối như cũ.
+- Giao diện (client/.../ui/):
+  - GamePanel: thêm nút "Kết bạn" (biểu tượng người có dấu +) giữa nút ½ và nút xin thua.
+    Chỉ bấm được khi đang chơi và đối thủ chưa là bạn; bấm xong thì mờ đi để không gửi 2 lần;
+    thành công thì hiện "Đã kết bạn với <tên>." và tooltip "<tên> đã là bạn của bạn".
+    Id đối thủ lấy từ tên phòng (<id trắng>-<id đen>).
+  - ChessClientApp: ONLINE_LIST và ADD_FRIEND_OK cập nhật nút; ADD_FRIEND_FAIL khi đang ở màn ván
+    thì báo trong ván (trước đây chỉ báo ở sảnh).
+  - LobbyPanel: thêm isFriend(id) (đọc cờ friend của ONLINE_LIST gần nhất).
+- Test:
+  - StateTableTest, MessageCaseMatrixTest: bảng trạng thái mới (18 cặp message/trạng thái hợp lệ thay vì 17).
+  - GameRoomTest.addTheOpponentAsAFriendDuringTheGame: thêm bạn giữa ván -> ADD_FRIEND_OK, ONLINE_LIST
+    có Y chỉ cho người thêm, thêm lần 2 -> ALREADY_FRIEND, ván vẫn đi tiếp, hết ván vẫn là bạn.
+  - live_test.py: thêm case "B2 ADD_FRIEND giữa ván"; tools/live-test/ket_qua.txt lưu kết quả mới.
+- Tài liệu:
+  - PROTOCOL.md: B2 gửi khi "IDLE, PLAYING"; bảng mục 5 tách ADD_FRIEND ra; mục 6; mục 10 thêm ý 25.
+  - diagrams/.../03_player_state.puml + PNG: PLAYING nhận thêm ADD_FRIEND.
+  - docs/test-giao-dien.md: thêm case B2.9, B2.10; README và các README test: số test mới.
+- Kết quả kiểm tra: mvn package BUILD SUCCESS, 808 test (common 198, server 603, client 7),
+  0 lỗi, 47 bỏ qua (test MySQL); live test 84/84 đạt. Chưa bấm thử trên giao diện thật.
+
+9. Chưa làm
+-----------
+- Ghi chú 1 (bỏ khung Log message) và ghi chú 2 (bỏ khung Nước đi): mới ghi kế hoạch, chưa sửa code.
+  Số dòng ghi trong 2 ghi chú đó có thể đã lệch vài dòng do GamePanel/ChessClientApp đã sửa.
+- Lỗi nhỏ: đang tìm trận mà bấm "Bảng xếp hạng" thì client vẫn gửi LEADERBOARD và hiện
+  "Lỗi INVALID_STATE cho LEADERBOARD" (ghi ở case G1.1 của docs/test-giao-dien.md).
+- Test MySQL và test GUI 46 trường hợp (tools/client-check) chưa chạy lại sau các thay đổi trên.

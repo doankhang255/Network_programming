@@ -110,6 +110,8 @@ Server S1. khang (cửa sổ 1) và minh (cửa sổ 2) đã đăng nhập.
 | B2.6 | `ALREADY_FRIEND` | khang gõ lại `1002` | "Người này đã là bạn của bạn." | `ADD_FRIEND_FAIL\|ALREADY_FRIEND` |
 | B2.7 | Id không phân biệt hoa thường | khang gõ `zzzz` | Như B2.4: server đổi sang `ZZZZ` | `ADD_FRIEND\|zzzz`, `ADD_FRIEND_FAIL\|USER_NOT_FOUND` |
 | B2.8 | Client chặn id sai mẫu | khang gõ `12` hoặc `12345` | "Id gồm đúng 4 chữ cái hoặc chữ số, ví dụ K7X2." Không gửi | — |
+| B2.9 | Kết bạn với đối thủ **ngay trong ván** (thêm 13/12/2026) | khang đã thêm minh (B2.1), minh chưa thêm khang. khang mời minh, minh bấm **Vào đấu**, đi 1–2 nước. Trên màn hình ván, minh bấm nút giữa (biểu tượng người có dấu +, tooltip "Kết bạn với khang") nằm giữa **½** và cờ xin thua | minh: toast "Đã thêm khang (1001) làm bạn.", dòng thông báo "Đã kết bạn với khang.", nút đó mờ đi (tooltip "khang đã là bạn của bạn"). Ván vẫn chơi tiếp bình thường. khang: không có gì đổi | `minh→S: ADD_FRIEND\|1001`, `S→minh: ADD_FRIEND_OK\|1001\|khang`, `S→minh: ONLINE_LIST\|…1001:khang:1500:PLAYING:Y…`. **Không** có `ERROR\|INVALID_STATE` |
+| B2.10 | Đối thủ đã là bạn sẵn | Trong ván ở B2.9, nhìn màn hình của khang | Nút kết bạn của khang mờ ngay từ đầu ván (tooltip "minh đã là bạn của bạn"), không gửi gì | — |
 | B3.1 | Bảng xếp hạng | khang bấm nút "Bảng xếp hạng" (biểu tượng bục) trên thanh trên | Hộp "Xếp hạng · top 20": 1 binh 1610, 2 khang 1500 (bạn), 3 minh 1450, 4 anh 1320, 5 lan 1200; dòng "Hạng của bạn": 2; nút "Đóng" | `LEADERBOARD`, `S→khang: LEADERBOARD\|2\|5\|1:1005:binh:1610\|2:1001:khang:1500\|3:1002:minh:1450\|4:1004:anh:1320\|5:1003:lan:1200` |
 | B3.2 | Bằng điểm: ai đạt trước xếp trên | Đăng ký `hoa` (1200) như A1.1, đăng nhập `hoa`, mở bảng xếp hạng | lan (1200) đứng trên hoa (1200). Hạng của hoa: 6 | `LEADERBOARD\|6\|6\|…\|5:1003:lan:1200\|6:XXXX:hoa:1200` |
 | B1.1 | `ONLINE_LIST` khi đổi trạng thái | minh bấm "Đấu nhanh" (chờ, không ai ghép) | dòng minh ở khang có nhãn "ĐANG TÌM TRẬN", nút **Mời** mờ đi | `S→khang: ONLINE_LIST\|…1002:minh:1450:SEARCHING:Y…` (gửi mọi người) |
@@ -316,7 +318,7 @@ Chuẩn bị: server S1, GUI khang, console lan. Console gõ `ADD_FRIEND|1001` r
 | A1 `REGISTER`, `REGISTER_OK`, `REGISTER_FAIL` USERNAME_TAKEN | A1.1, A1.2 | `INVALID_USERNAME`, `INVALID_PASSWORD`: A1.6 |
 | A2 `LOGIN`, `LOGIN_OK`, `LOGIN_FAIL` WRONG_CREDENTIALS / ALREADY_ONLINE | A2.1–A2.5 | |
 | B1 `ONLINE_LIST` (đăng nhập, đăng xuất, mất kết nối, đổi trạng thái, thêm bạn online) | A2.1, A2.2, B1.1–B1.3, B2.1, B2.3, C2.1, F2.* | |
-| B2 `ADD_FRIEND`, `ADD_FRIEND_OK`, `ADD_FRIEND_FAIL` (cả 3 lý do) | B2.1–B2.7 | |
+| B2 `ADD_FRIEND`, `ADD_FRIEND_OK`, `ADD_FRIEND_FAIL` (cả 3 lý do) | B2.1–B2.7, B2.9–B2.10 (trong ván) | |
 | B3 `LEADERBOARD` | B3.1, B3.2 | |
 | C1 `FIND_MATCH`, `FIND_MATCH_OK`, `MATCH_TIMEOUT` | C1.1, C1.2, C2.4, C2.5 | |
 | C2 `MATCH_FOUND` (RANDOM, RANKED, INVITE) | C2.1–C2.3, D2.1, D1.3 | |
@@ -337,6 +339,6 @@ Chuẩn bị: server S1, GUI khang, console lan. Console gõ `ADD_FRIEND|1001` r
 
 Các test tự động phủ cùng các trường hợp này:
 
-- JUnit: `mvn -B package`, 806 test.
-- Live test qua TCP: `tools/live-test/README.md`, 83 trường hợp.
+- JUnit: `mvn -B package`, 808 test.
+- Live test qua TCP: `tools/live-test/README.md`, 84 trường hợp.
 - Client-check: `tools/client-check`, 46 trường hợp trên GUI thật.

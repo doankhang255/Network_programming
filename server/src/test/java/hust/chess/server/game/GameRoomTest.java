@@ -58,6 +58,25 @@ class GameRoomTest {
     }
 
     @Test
+    void addTheOpponentAsAFriendDuringTheGame() {
+        startGame("RANDOM");
+        world.send(alice, "ADD_FRIEND|1002");
+        assertEquals(List.of("ADD_FRIEND_OK|1002|bob", "ONLINE_LIST|2|1002:bob:1450:PLAYING:Y|K7X2:carol:1500:IDLE:N"),
+                alice.lines(), "OK, then the list only for alice with bob marked as a friend");
+        assertEquals(List.of(), bob.lines(), "bob is not told (friends are one-way)");
+        assertEquals(List.of(), carol.lines());
+        assertEquals(SessionState.PLAYING, world.state(alice), "still in the game");
+
+        world.send(alice, "ADD_FRIEND|1002");
+        assertEquals("ADD_FRIEND_FAIL|ALREADY_FRIEND", alice.last());
+        world.send(alice, "MOVE|" + ROOM + "|e2e4");
+        assertEquals("MOVED", alice.last().split("\\|")[0], "the game goes on");
+        world.send(bob, "RESIGN|" + ROOM);
+        assertEquals("ONLINE_LIST|2|1002:bob:1450:IDLE:Y|K7X2:carol:1500:IDLE:N", alice.last(),
+                "the friend is kept after the game");
+    }
+
+    @Test
     void messagesAfterTheEndAreInvalidAndGameOverIsNotSentTwice() {
         startGame("RANDOM");
         world.send(bob, "RESIGN|" + ROOM);

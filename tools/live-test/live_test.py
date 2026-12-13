@@ -1143,6 +1143,18 @@ def _():
     return r[:80]
 
 
+@case("B", "B2 ADD_FRIEND giữa ván (thêm đối thủ) → ADD_FRIEND_OK, ONLINE_LIST có cờ Y, ván vẫn tiếp tục")
+def _():
+    a, b = fresh(), fresh()
+    room, w, bl = game(a, b)  # a has added b; b adds a during the game
+    b.send(f"ADD_FRIEND|{a.id}")
+    r = b.expect(rf"ADD_FRIEND_OK\|{a.id}\|{a.name}")
+    b.expect(rf"ONLINE_LIST\|.*{a.id}:{a.name}:\d+:PLAYING:Y.*", skip_online=False)
+    play(room, w, bl, ["e2e4"])
+    bye(a, b)
+    return r
+
+
 @case("E", "E1 LOGOUT giữa ván → ERROR|INVALID_STATE (phải xin thua trước)")
 def _():
     a, b = fresh(), fresh()

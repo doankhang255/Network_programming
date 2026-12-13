@@ -25,7 +25,7 @@ class StateTableTest {
             SessionState.CONNECTED, EnumSet.of(REGISTER, LOGIN),
             SessionState.IDLE, EnumSet.of(ADD_FRIEND, LEADERBOARD, FIND_MATCH, INVITE, ACCEPT_INVITE, DECLINE_INVITE, CANCEL_INVITE, LOGOUT),
             SessionState.SEARCHING, EnumSet.of(CANCEL_MATCH, LOGOUT),
-            SessionState.PLAYING, EnumSet.of(MOVE, OFFER_DRAW, ACCEPT_DRAW, DECLINE_DRAW, RESIGN),
+            SessionState.PLAYING, EnumSet.of(MOVE, OFFER_DRAW, ACCEPT_DRAW, DECLINE_DRAW, RESIGN, ADD_FRIEND),
             SessionState.DISCONNECTED, EnumSet.noneOf(MessageType.class));
 
     static Stream<Arguments> everyStateAndType() {
@@ -62,7 +62,9 @@ class StateTableTest {
                 assertThrows(IllegalArgumentException.class, () -> StateTable.route(type));
                 continue;
             }
-            Route expected = EXPECTED.get(SessionState.PLAYING).contains(type) ? Route.GAME_ROOM : Route.LOBBY;
+            // group F goes to the room; ADD_FRIEND is also allowed while PLAYING but stays with the Lobby
+            Route expected = EnumSet.of(MOVE, OFFER_DRAW, ACCEPT_DRAW, DECLINE_DRAW, RESIGN).contains(type)
+                    ? Route.GAME_ROOM : Route.LOBBY;
             assertEquals(expected, StateTable.route(type), type.name());
         }
     }

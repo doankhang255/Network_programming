@@ -59,9 +59,14 @@ final class GamePanel extends JPanel {
     private final JList<String[]> moveList = new JList<>(moves);
     private final FlatButton offerDraw = new FlatButton("½", Kind.SECONDARY, 28f);
     private final FlatButton resign = Widgets.iconButton(Icons.Glyph.FLAG, Kind.DANGER, "Xin thua", 28);
+    private final FlatButton addFriend = Widgets.iconButton(Icons.Glyph.USER_PLUS, Kind.SECONDARY, "Kết bạn", 28);
     private final Card drawBox = new Card(new BorderLayout(0, 10), Theme.GOLD_SOFT, 16);
     private final JLabel drawTitle = Widgets.label(" ", Font.BOLD, 19, Theme.TEXT_2);
     private String opponentName = "";
+    /** The other half of the room id ({@code white-black}). */
+    private String opponentId;
+    /** ADD_FRIEND sent for the opponent, no answer yet: the button stays off so it is not sent twice. */
+    private boolean friendRequestSent;
     private final JPanel bottom = Widgets.clear(new BorderLayout());
     private JComponent actionsPanel;
     private JComponent resultPanel;
@@ -147,8 +152,9 @@ final class GamePanel extends JPanel {
         drawBox.setVisible(false);
         south.add(drawBox, BorderLayout.CENTER);
 
-        JPanel actions = Widgets.clear(new GridLayout(1, 2, 10, 0));
+        JPanel actions = Widgets.clear(new GridLayout(1, 3, 10, 0));
         actions.add(offerDraw);
+        actions.add(addFriend);
         actions.add(resign);
 
         Card result = new Card(new GridBagLayout(), Theme.SURFACE_2, 16);
@@ -204,6 +210,13 @@ final class GamePanel extends JPanel {
                 app.resign(room);
             }
         });
+        addFriend.addActionListener(e -> { // B2 during the game: add the opponent as a friend
+            if (opponentId != null && !friendRequestSent) {
+                friendRequestSent = true;
+                updateButtons();
+                app.addFriend(opponentId);
+            }
+        });
         back.addActionListener(e -> app.backToLobby());
         again.addActionListener(e -> {
             app.backToLobby();
@@ -241,6 +254,9 @@ final class GamePanel extends JPanel {
         myOfferPending = false;
         opponentOffering = false;
         moveCount = 0;
+        String[] ids = newRoom.split("-");
+        opponentId = colour == Colour.WHITE ? ids[1] : ids[0];
+        friendRequestSent = false;
         whiteMs = clockSeconds * 1000L;
         blackMs = clockSeconds * 1000L;
         clockRunning = false;
@@ -406,6 +422,28 @@ final class GamePanel extends JPanel {
         offerDraw.setToolTipText("Mỗi ván tối đa " + Protocol.MAX_DRAW_OFFERS_PER_GAME + " lần, còn "
                 + (Protocol.MAX_DRAW_OFFERS_PER_GAME - myOffers));
         resign.setEnabled(playing);
+        boolean friend = opponentId != null && app.isFriend(opponentId);
+        addFriend.setEnabled(playing && !friend && !friendRequestSent);
+        addFriend.setToolTipText(friend ? opponentName + " đã là bạn của bạn" : "Kết bạn với " + opponentName);
+    }
+
+    /** A new ONLINE_LIST: the opponent may now be marked as a friend. */
+    void friendsChanged() {
+        updateButtons();
+    }
+
+    /** ADD_FRIEND_OK: if it is the opponent, keep the button off (the ONLINE_LIST that follows also says so). */
+    void friendAdded(String id) {
+        if (id.equals(opponentId)) {
+            info("Đã kết bạn với " + opponentName + ".", false);
+        }
+        updateButtons();
+    }
+
+    /** ADD_FRIEND_FAIL: the button can be used again (the reason is shown by the caller). */
+    void friendRequestFailed() {
+        friendRequestSent = false;
+        updateButtons();
     }
 
     /**

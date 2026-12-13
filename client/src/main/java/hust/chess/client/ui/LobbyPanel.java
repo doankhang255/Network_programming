@@ -388,6 +388,11 @@ final class LobbyPanel extends JPanel {
         updateButtons();
     }
 
+    /** Whether the last ONLINE_LIST marks this player as my friend (friend = Y). */
+    boolean isFriend(String id) {
+        return players.rows.stream().anyMatch(p -> p.id().equals(id) && p.friend());
+    }
+
     /** Name of an online player, for messages such as INVITED. */
     String nameOf(String id) {
         return players.rows.stream().filter(p -> p.id().equals(id)).map(OnlinePlayer::name).findFirst().orElse(id);

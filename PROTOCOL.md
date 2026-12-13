@@ -47,11 +47,11 @@ Ví dụ: `REGISTER|alice|secret1` → `REGISTER_OK|1001`; `REGISTER|Alice|abc12
 | Mã | Client gửi | Gửi khi | Server trả |
 |---|---|---|---|
 | B1 | — | — | `ONLINE_LIST\|count\|player\|…`, player = `id:name:rating:status:friend`, status: `IDLE`, `SEARCHING`, `PLAYING`; friend: `Y` (người nhận đã thêm người này), `N`. Không có ai khác online: `ONLINE_LIST\|0` |
-| B2 | `ADD_FRIEND\|id` | IDLE | `ADD_FRIEND_OK\|id\|name` hoặc `ADD_FRIEND_FAIL\|reason`, reason: `USER_NOT_FOUND`, `SELF_TARGET`, `ALREADY_FRIEND` |
+| B2 | `ADD_FRIEND\|id` | IDLE, PLAYING | `ADD_FRIEND_OK\|id\|name` hoặc `ADD_FRIEND_FAIL\|reason`, reason: `USER_NOT_FOUND`, `SELF_TARGET`, `ALREADY_FRIEND` |
 | B3 | `LEADERBOARD` | IDLE | `LEADERBOARD\|myRank\|count\|row\|…`, row = `rank:id:name:rating` |
 
 - B1: mọi người đang online trừ người nhận; bạn của người nhận đứng trước, rồi đến người khác, mỗi nhóm xếp theo tên (không phân biệt hoa thường). Gửi khi: (1) người nhận vừa đăng nhập; (2) có người đăng nhập, `LOGOUT`, mất kết nối hoặc đổi trạng thái (IDLE, SEARCHING, PLAYING) → gửi cho **mọi người** đang online; (3) người nhận vừa thêm một bạn đang online → chỉ gửi cho người nhận. Luôn gửi cả danh sách. Danh sách bạn của mỗi người được đọc một lần lúc LOGIN và giữ trong RAM (không đọc database mỗi lần gửi).
-- B2: thêm bạn một chiều, thêm được cả người đang offline.
+- B2: thêm bạn một chiều, thêm được cả người đang offline. Gửi được cả khi đang chơi (PLAYING) để thêm đối thủ làm bạn ngay trong ván (thêm 13/12/2026); vẫn do Lobby xử lý, ván không bị ảnh hưởng. Người kia đang online nên người gửi nhận thêm `ONLINE_LIST` có cờ `Y`.
 - B3: top 20 theo rating giảm dần (`count` ≤ 20), kèm hạng của người gửi (có thể > 20). Mỗi người một hạng; bằng điểm thì ai đạt mức đó trước xếp trên.
 
 Ví dụ: `ONLINE_LIST|2|1002:bob:1450:IDLE:Y|K7X2:carol:1500:PLAYING:N`, `LEADERBOARD|35|3|1:1002:bob:1650|2:K7X2:carol:1500|3:2001:dung:1480`.
@@ -180,7 +180,8 @@ SEARCHING --CANCEL_MATCH / MATCH_TIMEOUT--> IDLE;   PLAYING --GAME_OVER--> IDLE
 | Message | CONNECTED | IDLE | SEARCHING | PLAYING |
 |---|:-:|:-:|:-:|:-:|
 | REGISTER, LOGIN | ✓ | | | |
-| ADD_FRIEND, LEADERBOARD, FIND_MATCH, INVITE, ACCEPT_INVITE, DECLINE_INVITE, CANCEL_INVITE | | ✓ | | |
+| ADD_FRIEND | | ✓ | | ✓ |
+| LEADERBOARD, FIND_MATCH, INVITE, ACCEPT_INVITE, DECLINE_INVITE, CANCEL_INVITE | | ✓ | | |
 | CANCEL_MATCH | | | ✓ | |
 | LOGOUT | | ✓ | ✓ | |
 | MOVE, OFFER_DRAW, ACCEPT_DRAW, DECLINE_DRAW, RESIGN | | | | ✓ |
@@ -192,7 +193,7 @@ SEARCHING --CANCEL_MATCH / MATCH_TIMEOUT--> IDLE;   PLAYING --GAME_OVER--> IDLE
 Theo mục "Xử lý đồng thời" của bản đầy đủ:
 
 - Mỗi kết nối có một reader thread. Reader thread đọc một dòng qua `Connection` (dòng được in ra), parse (mục 4, sai → `ERROR|BAD_FORMAT|type`), kiểm tra trạng thái (mục 5, sai → `ERROR|INVALID_STATE|type`).
-- Dữ liệu dùng chung (tài khoản, danh sách online, hàng đợi ghép trận, lời mời, các phòng đang mở) do một Lobby thread giữ (`server/.../lobby/Lobby.java`) và xử lý lần lượt qua hàng đợi; chỉ Lobby thread gửi `ONLINE_LIST`. Request nhóm A–E được bỏ vào hàng đợi đó, và Lobby kiểm tra trạng thái lần nữa trên thread của nó (nên `CANCEL_MATCH` đến sau `MATCH_FOUND` nhận `ERROR|INVALID_STATE|CANCEL_MATCH`). Bộ hẹn giờ (60 giây ghép trận, 30 giây lời mời, quét hàng đợi mỗi 5 giây) hết giờ thì chỉ bỏ một việc vào hàng đợi của Lobby.
+- Dữ liệu dùng chung (tài khoản, danh sách online, hàng đợi ghép trận, lời mời, các phòng đang mở) do một Lobby thread giữ (`server/.../lobby/Lobby.java`) và xử lý lần lượt qua hàng đợi; chỉ Lobby thread gửi `ONLINE_LIST`. Request nhóm A–E (kể cả `ADD_FRIEND` gửi khi đang chơi) được bỏ vào hàng đợi đó, và Lobby kiểm tra trạng thái lần nữa trên thread của nó (nên `CANCEL_MATCH` đến sau `MATCH_FOUND` nhận `ERROR|INVALID_STATE|CANCEL_MATCH`). Bộ hẹn giờ (60 giây ghép trận, 30 giây lời mời, quét hàng đợi mỗi 5 giây) hết giờ thì chỉ bỏ một việc vào hàng đợi của Lobby.
 - Ngoại lệ có đo đạc (`docs/benchmark.md`, mục 3): `REGISTER` và phần kiểm tra mật khẩu của `LOGIN` (băm PBKDF2, ~30 ms mỗi lần với MySQL) chạy trên reader thread của chính client đó; Lobby chỉ làm nửa sau của `LOGIN` (đã online chưa → IDLE, `LOGIN_OK`, `ONLINE_LIST`) và kiểm tra lại trạng thái. Nhờ vậy nhiều người đăng nhập cùng lúc không làm cả server phải chờ. Message của một client vẫn theo đúng thứ tự vì reader thread của nó xử lý lần lượt. Muốn làm đúng như message list (băm trong Lobby): `new MessageDispatcher(lobby, false)`.
 - `ONLINE_LIST` (gửi cho mọi người mỗi lần có thay đổi): Lobby sắp xếp người online một lần và dựng sẵn phần `id:name:rating:status:` của mỗi người, mỗi người nhận chỉ ghép chuỗi và thêm `Y`/`N`; dòng này không kiểm tra lại từng phần tử (dữ liệu đã đúng mẫu). Nếu một `ONLINE_LIST` cũ của một client còn nằm trong hàng đợi chưa ghi thì bị bỏ, chỉ gửi bản mới nhất (danh sách luôn đầy đủ). Client đọc chậm tới mức hàng đợi quá 8 MB thì bị ngắt (như mất kết nối).
 - Mỗi phòng có một lock (`server/.../game/GameRoom.java`); mọi message của ván (nhóm F), việc xử lý mất kết nối khi đang chơi và lúc đồng hồ cờ hết giờ (30 giây nước đầu, hết giờ của bên tới lượt) đều chạy trong lock đó. Phòng không bao giờ chờ Lobby: hết ván, phòng đưa hai người về IDLE, gửi `GAME_OVER`, rồi bỏ một việc vào hàng đợi của Lobby để gửi `ONLINE_LIST` và xóa phòng.
@@ -298,3 +299,4 @@ B< ONLINE_LIST|0
 22. **Mật khẩu trong database**: message list ghi BCrypt (jBCrypt, `CHAR(60)`); code giữ PBKDF2-SHA256 có sẵn của JDK (`PasswordHasher`, cột `VARCHAR(255)`) để không thêm thư viện. Cũng không lưu mật khẩu gốc.
 23. **Thứ tự ở F2 bước 3–4**: message list ghi "gửi GAME_OVER" rồi "cả hai → IDLE". Code làm ngược lại (IDLE trước, rồi mới gửi), vì client có thể gửi `FIND_MATCH` hoặc `INVITE` ngay khi nhận `GAME_OVER`; nếu lúc đó server chưa kịp đổi trạng thái thì client nhận `ERROR|INVALID_STATE`. Lỗi này tìm ra khi chạy benchmark; test `playersAreIdleBeforeTheyReceiveGameOver`.
 24. **Bỏ ONLINE_LIST cũ chưa gửi**: message list ghi gửi `ONLINE_LIST` mỗi lần có thay đổi. Server vẫn tạo một bản cho mỗi thay đổi; chỉ khi bản trước còn nằm trong hàng đợi (client đọc không kịp) thì bản trước bị bỏ. Client luôn nhận bản mới nhất, đúng thứ tự với các message khác. Khi chạy bình thường (client đọc kịp) log vẫn có đủ từng bản.
+25. **`ADD_FRIEND` khi đang chơi** (thêm 13/12/2026, ngoài message list): message list chỉ cho gửi khi IDLE. Nay cho thêm khi PLAYING để người chơi kết bạn với đối thủ ngay trong ván (nút "Kết bạn" trên màn hình ván cờ). Khi SEARCHING vẫn trả `ERROR|INVALID_STATE|ADD_FRIEND`.
