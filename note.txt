@@ -9,3 +9,4 @@ THAY ĐỔI GIAO DIỆN (FRONTEND) NGÀY 13/12/2026
    - Thêm nút "Kết bạn" (giữa nút ½ và nút xin thua) để kết bạn với đối thủ ngay trong ván;
      nút mờ đi khi đối thủ đã là bạn.
    - Bỏ khung "Nước đi" ở cột bên phải; nước vừa đi vẫn được tô sáng trên bàn cờ.
+- phần bỏ chỗ hiện nước đi có thể hiện thành khung chat cho 2 người trong ván dấu, kết thúc ván có thẻ xóa luôn
