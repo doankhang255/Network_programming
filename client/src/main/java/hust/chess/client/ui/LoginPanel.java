@@ -299,6 +299,12 @@ final class LoginPanel extends JPanel {
         message.setText("<html><div style='width:300px;text-align:center'>" + text + "</div></html>");
     }
 
+    /** Connected: the green dot next to the server address says it, so "Đang kết nối…" just goes away. */
+    void clearMessage() {
+        setBusy(false);
+        message.setText(" ");
+    }
+
     void reset() {
         setBusy(false);
         password.setText("");

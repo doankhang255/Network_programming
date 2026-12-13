@@ -1,0 +1,95 @@
+GHI CHÚ: BỎ KHUNG "LOG MESSAGE" KHỎI GIAO DIỆN CLIENT (CHƯA SỬA CODE)
+Ngày 13/12/2026
+
+1. Ý định
+---------
+Bỏ nút "Log message" / "Ẩn log" và khung chữ xanh hiện SEND/RECV ở đáy cửa sổ client Swing.
+Log chỉ xem trên terminal.
+
+2. Vì sao bỏ được mà không mất gì
+---------------------------------
+- Server đã in mọi message ở class Connection (SEND/RECV nguyên văn): đây là log chính để demo.
+- Client Swing cũng đã in ra terminal chạy nó:
+  ChessClientApp.java dòng 174: MessageLog.tee(MessageLog.console(), uiLog())
+  -> MessageLog.console() in ra terminal, uiLog() ghi vào khung trên giao diện.
+  Bỏ uiLog() thì terminal vẫn có đủ SEND/RECV.
+
+3. Những chỗ cần sửa khi làm
+----------------------------
+a) client/src/main/java/hust/chess/client/ui/ChessClientApp.java
+   - Xóa field logArea (dòng 60) và logScroll (dòng 63).
+   - Xóa đoạn dựng khung log (khoảng dòng 98-120): logArea.set..., nút showLog, logBar, panel bottom.
+     Nhớ xem panel bottom được add vào frame ở đâu và bỏ theo.
+   - Dòng 174: đổi MessageLog.tee(MessageLog.console(), uiLog()) thành MessageLog.console().
+   - Xóa hàm uiLog() và stamp() (khoảng dòng 193-209) nếu không còn ai dùng.
+   - Hàm appendLog(...) đang dùng cho các dòng cảnh báo "!! ..." (dòng 167, 227, 445, 464, 487, 503):
+     đổi thân hàm thành System.out.println(line) (hoặc System.err) để các cảnh báo này vẫn hiện trên terminal,
+     không xóa các chỗ gọi.
+   - Xóa import không còn dùng (JTextArea, JScrollPane, FlowLayout, Color... nếu thừa).
+
+b) tools/client-check/ClientCheck.java (test GUI 46 trường hợp) PHỤ THUỘC khung log:
+   - dòng 104: log() đọc field "logArea" bằng reflection; markLog()/newLog() dùng nó (12 chỗ);
+     dòng 561 ghi log ra client_log.txt.
+   - Bỏ logArea thì ClientCheck sẽ hỏng. Cách sửa gợi ý: trong ClientCheck, trước khi mở client,
+     chuyển System.out sang một PrintStream vừa in ra màn hình vừa ghi vào một StringBuilder
+     (tee), rồi log() đọc từ StringBuilder đó. Chạy lại đủ 46/46 sau khi sửa.
+
+c) Tài liệu:
+   - PROTOCOL.md dòng 231 (bảng tiến độ, dòng Client Swing): bỏ chữ "log message".
+   - README.md mục "Log message": thêm 1 câu "Client cũng in SEND/RECV ra terminal chạy nó".
+   - tools/client-check/README.md dòng 18 (log ở client_log.txt): kiểm tra lại sau khi sửa ClientCheck.
+   - docs/test-giao-dien.md (đang viết ở session khác): không hướng dẫn bấm "Log message";
+     bảo xem log ở terminal server / terminal client.
+
+4. Kiểm tra sau khi sửa
+-----------------------
+- mvn package: BUILD SUCCESS, 806 test, 0 lỗi.
+- Chạy client: không còn nút "Log message" ở đáy cửa sổ; terminal chạy client vẫn in SEND/RECV.
+- Chạy tools/client-check: 46/46.
+
+5. Lưu ý
+--------
+- Khi chạy client bằng cách bấm đúp file .jar (javaw, không có terminal) thì sẽ không thấy log
+  client ở đâu cả. Muốn xem log client phải chạy bằng lệnh java -jar trong terminal.
+  Log server không bị ảnh hưởng.
+
+
+======================================================================
+GHI CHÚ 2: BỎ KHUNG "NƯỚC ĐI" Ở CỘT BÊN PHẢI BÀN CỜ (CHƯA SỬA CODE)
+Ngày 13/12/2026
+======================================================================
+
+1. Ý định
+---------
+Bỏ khung "Nước đi" (danh sách 1. e4 e5, 2. Nf3 ...) ở cột bên phải bàn cờ.
+Nước vừa đi vẫn được tô trên bàn cờ (view.setLastMove), nên người chơi vẫn biết đối thủ vừa đi gì.
+
+2. Những chỗ cần sửa khi làm (client/src/main/java/hust/chess/client/ui/GamePanel.java)
+----------------------------------------------------------------------------------------
+- Field moves (DefaultListModel) và moveList (JList), khoảng dòng 58-59: xóa.
+- sidebar(), khoảng dòng 119-128: xóa đoạn moveList.setCellRenderer ... side.add(movesBox, CENTER).
+  Cột bên phải còn lại: phía trên là thanh đối thủ, phía dưới là dòng thông báo, nút ½ / Xin thua,
+  thanh của mình. Cần đặt lại cho đẹp, ví dụ để một khoảng trống co giãn ở giữa (side.add(Box/JPanel
+  trống, CENTER)) để thanh đối thủ vẫn ở trên, thanh của mình vẫn ở dưới, ngang hàng với bàn cờ.
+- Chỗ xóa danh sách khi vào ván mới (moves.clear(), khoảng dòng 249): xóa.
+- moved(...), khoảng dòng 291-305:
+  - xóa phần moves.addElement / moves.set / moveList.ensureIndexIsVisible;
+  - dòng String san = board.san(uci) chỉ dùng cho danh sách này -> xóa luôn;
+  - GIỮ moveCount++ (moveCount còn dùng cho đếm 30 giây nước đầu và các nút).
+- Class MoveRenderer (khoảng dòng 624 trở đi): xóa.
+- LocalBoard.san(...) (client/.../game/LocalBoard.java): nếu không còn ai gọi thì xóa, kèm test của nó
+  trong client/src/test/java/hust/chess/client/game/LocalBoardTest.java (3 dòng assert board.san, khoảng dòng 71-73).
+- Xóa import thừa (DefaultListModel, JList, JScrollPane, ListCellRenderer... nếu không còn dùng).
+
+3. Ảnh hưởng tới test
+---------------------
+- tools/client-check/ClientCheck.java không đọc moves / moveList, nên 46 trường hợp không bị ảnh hưởng
+  (đã grep ngày 13/12/2026).
+- Không đụng tới server hay protocol: MOVED vẫn như cũ.
+
+4. Kiểm tra sau khi sửa
+-----------------------
+- mvn package: BUILD SUCCESS, 0 lỗi.
+- Mở ván: cột phải không còn khung "Nước đi"; thanh đối thủ và thanh của mình vẫn đúng chỗ;
+  dòng thông báo không bị cắt chữ; đi vài nước vẫn thấy ô vừa đi được tô.
+- tools/client-check: 46/46.

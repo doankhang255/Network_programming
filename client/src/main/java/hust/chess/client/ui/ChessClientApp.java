@@ -175,7 +175,7 @@ public final class ChessClientApp {
                 connection = c;
                 SwingUtilities.invokeLater(() -> {
                     loginPanel.setConnected(true);
-                    loginPanel.showInfo("Đã kết nối tới " + host + ":" + port + ".");
+                    loginPanel.clearMessage();
                 });
             } catch (IOException e) {
                 SwingUtilities.invokeLater(() -> {

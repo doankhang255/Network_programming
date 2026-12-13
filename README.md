@@ -170,6 +170,7 @@ Copy `db.properties.example` thành `db.properties` (file này không commit), s
 - [PROTOCOL.md](PROTOCOL.md): đặc tả đầy đủ mọi message (A–G), kiểm tra trường, bảng trạng thái, xử lý đồng thời
   trên server, các quyết định cho chỗ đặc tả còn mơ hồ. Đây là tài liệu chuẩn, code theo file này.
 - [diagrams/](diagrams/): kiến trúc, use case, máy trạng thái, sequence (PlantUML, ảnh PNG trong các thư mục `png/`).
+- [docs/test-giao-dien.md](docs/test-giao-dien.md): các bước test tay trên client Swing cho mọi message A1–G1 và mọi lý do (case nào phải dùng `--console`).
 - [docs/](docs/): benchmark.
 
 ## Còn lại
