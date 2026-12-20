@@ -11,6 +11,7 @@ import hust.chess.common.protocol.Values.GameMode;
 import hust.chess.common.protocol.Values.GameResult;
 import hust.chess.server.auth.InMemoryUserStore;
 import hust.chess.server.auth.UserAccount;
+import hust.chess.server.auth.UserStore;
 import hust.chess.server.game.ChesslibRules;
 import hust.chess.server.game.GameRoom;
 import hust.chess.server.lobby.Scheduler;
@@ -41,10 +42,14 @@ import org.junit.jupiter.params.provider.MethodSource;
  */
 class MessageCaseMatrixTest {
 
-    /** A well-formed line of each request (room 1001-1002 is the game of alice and bob). */
+    /** A well-formed line of each request (room R00000001 is the game of alice and bob). */
     private static final Map<MessageType, String> SAMPLE = Map.ofEntries(
             Map.entry(MessageType.REGISTER, "REGISTER|zed|secret9"),
             Map.entry(MessageType.LOGIN, "LOGIN|carol|secret3"),
+            Map.entry(MessageType.CREATE_ROOM, "CREATE_ROOM"),
+            Map.entry(MessageType.CLOSE_ROOM, "CLOSE_ROOM|R00000001"),
+            Map.entry(MessageType.ACCEPT_FRIEND, "ACCEPT_FRIEND|K7X2"),
+            Map.entry(MessageType.DECLINE_FRIEND, "DECLINE_FRIEND|K7X2"),
             Map.entry(MessageType.ADD_FRIEND, "ADD_FRIEND|K7X2"),
             Map.entry(MessageType.LEADERBOARD, "LEADERBOARD"),
             Map.entry(MessageType.FIND_MATCH, "FIND_MATCH|RANDOM"),
@@ -54,17 +59,21 @@ class MessageCaseMatrixTest {
             Map.entry(MessageType.DECLINE_INVITE, "DECLINE_INVITE|K7X2"),
             Map.entry(MessageType.CANCEL_INVITE, "CANCEL_INVITE|K7X2"),
             Map.entry(MessageType.LOGOUT, "LOGOUT"),
-            Map.entry(MessageType.MOVE, "MOVE|1001-1002|e2e4"),
-            Map.entry(MessageType.OFFER_DRAW, "OFFER_DRAW|1001-1002"),
-            Map.entry(MessageType.ACCEPT_DRAW, "ACCEPT_DRAW|1001-1002"),
-            Map.entry(MessageType.DECLINE_DRAW, "DECLINE_DRAW|1001-1002"),
-            Map.entry(MessageType.RESIGN, "RESIGN|1001-1002"));
+            Map.entry(MessageType.MOVE, "MOVE|R00000001|e2e4"),
+            Map.entry(MessageType.OFFER_DRAW, "OFFER_DRAW|R00000001"),
+            Map.entry(MessageType.ACCEPT_DRAW, "ACCEPT_DRAW|R00000001"),
+            Map.entry(MessageType.DECLINE_DRAW, "DECLINE_DRAW|R00000001"),
+            Map.entry(MessageType.RESIGN, "RESIGN|R00000001"));
 
     /** "Gửi khi" of the message list (28/11). */
     private static final Map<MessageType, Set<SessionState>> SENT_WHEN = Map.ofEntries(
             Map.entry(MessageType.REGISTER, EnumSet.of(SessionState.CONNECTED)),
             Map.entry(MessageType.LOGIN, EnumSet.of(SessionState.CONNECTED)),
-            Map.entry(MessageType.ADD_FRIEND, EnumSet.of(SessionState.IDLE)),
+            Map.entry(MessageType.CREATE_ROOM, EnumSet.of(SessionState.IDLE)),
+            Map.entry(MessageType.CLOSE_ROOM, EnumSet.of(SessionState.IDLE)),
+            Map.entry(MessageType.ACCEPT_FRIEND, EnumSet.of(SessionState.IDLE, SessionState.PLAYING, SessionState.SEARCHING)),
+            Map.entry(MessageType.DECLINE_FRIEND, EnumSet.of(SessionState.IDLE, SessionState.PLAYING, SessionState.SEARCHING)),
+            Map.entry(MessageType.ADD_FRIEND, EnumSet.of(SessionState.IDLE, SessionState.PLAYING)),
             Map.entry(MessageType.LEADERBOARD, EnumSet.of(SessionState.IDLE)),
             Map.entry(MessageType.FIND_MATCH, EnumSet.of(SessionState.IDLE)),
             Map.entry(MessageType.CANCEL_MATCH, EnumSet.of(SessionState.SEARCHING)),
@@ -103,6 +112,7 @@ class MessageCaseMatrixTest {
                 FakeSink b = world.login("bob", "secret2");
                 world.send(a, "FIND_MATCH|RANDOM");
                 world.send(b, "FIND_MATCH|RANDOM");
+                world.advanceRandomWindow();
                 TestWorld.clearAll(a, b);
                 return new FakeSink[] {a, b};
             }
@@ -120,7 +130,7 @@ class MessageCaseMatrixTest {
                 }
             }
         }
-        assertEquals(16 * 4 - 17, cases.size(), "17 allowed (request, state) pairs in the spec");
+        assertEquals(20 * 4 - 26, cases.size(), "26 allowed (request, state) pairs in the spec");
         return cases.stream();
     }
 
@@ -151,7 +161,8 @@ class MessageCaseMatrixTest {
         FakeSink[] players = aliceIn(world, state);
         world.send(players[0], SAMPLE.get(type));
         String error = "ERROR|INVALID_STATE|" + type;
-        boolean conditional = type == MessageType.ACCEPT_INVITE || type == MessageType.DECLINE_INVITE
+        boolean conditional = type == MessageType.CLOSE_ROOM || type == MessageType.ACCEPT_FRIEND
+                || type == MessageType.DECLINE_FRIEND || type == MessageType.ACCEPT_INVITE || type == MessageType.DECLINE_INVITE
                 || type == MessageType.CANCEL_INVITE
                 || type == MessageType.ACCEPT_DRAW || type == MessageType.DECLINE_DRAW;
         if (conditional) { // "đang có lời mời" / "đối thủ đang đề nghị": not true here, so the condition refuses it
@@ -184,7 +195,7 @@ class MessageCaseMatrixTest {
             }
         }
         for (String move : new String[] {"z9", "e9e4", "e2e4k", "E2E4", "e2-e4", "", "e2e4qq"}) {
-            cases.add(Arguments.of("MOVE|1001-1002|" + move, "MOVE"));
+            cases.add(Arguments.of("MOVE|R00000001|" + move, "MOVE"));
         }
         for (String mode : new String[] {"INVITE", "random", "", "SKILL"}) {
             cases.add(Arguments.of("FIND_MATCH|" + mode, "FIND_MATCH"));
@@ -230,6 +241,9 @@ class MessageCaseMatrixTest {
         FakeSink b = world.login("bob", "secret2");
         world.send(a, "FIND_MATCH|" + mode);
         world.send(b, "FIND_MATCH|" + mode);
+        if (mode.equals("RANDOM")) {
+            world.advanceRandomWindow();
+        }
         if (mode.equals("RANKED")) {
             world.clock.advanceSeconds(30); // alice 1200 and bob 1450 fit after 30 s
         }
@@ -239,7 +253,7 @@ class MessageCaseMatrixTest {
     private void moves(TestWorld world, FakeSink[] p, String list) {
         String[] m = list.split(" ");
         for (int i = 0; i < m.length; i++) {
-            world.send(p[i % 2], "MOVE|1001-1002|" + m[i]);
+            world.send(p[i % 2], "MOVE|R00000001|" + m[i]);
         }
     }
 
@@ -256,6 +270,16 @@ class MessageCaseMatrixTest {
         w.send(y, "LOGIN|ZED|secret9");
         FakeSink bob = w.login("bob", "secret2");
         FakeSink carol = w.login("carol", "secret3");
+        FakeSink alice = w.login("alice", "secret1");
+        w.send(x, "ADD_FRIEND|1001");
+        w.send(alice, "ACCEPT_FRIEND|3001");
+        w.send(alice, "LOGOUT");
+        w.send(x, "ADD_FRIEND|1002");
+        w.send(bob, "ACCEPT_FRIEND|3001");
+        w.send(x, "ADD_FRIEND|K7X2");
+        w.send(carol, "DECLINE_FRIEND|3001");
+        w.send(x, "ADD_FRIEND|K7X2");
+        w.send(carol, "ACCEPT_FRIEND|3001");
         for (String line : new String[] {"ADD_FRIEND|9999", "ADD_FRIEND|3001", "ADD_FRIEND|1002", "ADD_FRIEND|1002",
                 "ADD_FRIEND|1001", "ADD_FRIEND|K7X2", "LEADERBOARD", "INVITE|9999", "INVITE|3001", "INVITE|2001",
                 "INVITE|1001", "INVITE|K7X2", "INVITE|K7X2", "CANCEL_INVITE|K7X2"}) {
@@ -272,7 +296,10 @@ class MessageCaseMatrixTest {
         w.clock.advanceSeconds(60);                 // MATCH_TIMEOUT
         w.send(x, "FIND_MATCH|RANDOM");
         w.send(x, "CANCEL_MATCH");
-        w.send(x, "MOVE|1001-1002|e2e4");          // ERROR|INVALID_STATE while IDLE
+        w.send(x, "MOVE|R00000001|e2e4");          // ERROR|INVALID_STATE while IDLE
+        w.send(x, "CREATE_ROOM");
+        w.send(x, "CREATE_ROOM");
+        w.send(x, "CLOSE_ROOM|R00000001");
         collect(x, y, bob, carol);
 
         // F: each way a game can end, both colours where it matters
@@ -291,8 +318,8 @@ class MessageCaseMatrixTest {
         for (int loser = 0; loser < 2; loser++) {
             TestWorld world = new TestWorld().withExampleAccounts();
             FakeSink[] p = game(world, "RANKED");
-            world.send(p[0], "MOVE|1001-1002|e2e4");
-            world.send(p[loser], "RESIGN|1001-1002");                  // RESIGN, Elo
+            world.send(p[0], "MOVE|R00000001|e2e4");
+            world.send(p[loser], "RESIGN|R00000001");                  // RESIGN, Elo
             collect(p);
 
             world = new TestWorld().withExampleAccounts();
@@ -302,22 +329,22 @@ class MessageCaseMatrixTest {
 
             world = new TestWorld().withExampleAccounts();
             p = game(world, "RANDOM");
-            world.send(p[0], "MOVE|1001-1002|e2e4");
+            world.send(p[0], "MOVE|R00000001|e2e4");
             if (loser == 0) {
-                world.send(p[1], "MOVE|1001-1002|e7e5");                // now white's clock runs
+                world.send(p[1], "MOVE|R00000001|e7e5");                // now white's clock runs
             }
             world.clock.advanceSeconds(600);                            // TIMEOUT
             collect(p);
         }
         TestWorld world = new TestWorld().withExampleAccounts();
         FakeSink[] p = game(world, "RANDOM");
-        world.send(p[0], "MOVE|1001-1002|e2e4");
-        world.send(p[0], "MOVE|1001-1002|d2d4");                        // NOT_YOUR_TURN
-        world.send(p[1], "MOVE|1001-1002|e7e4");                        // ILLEGAL_MOVE
-        world.send(p[1], "OFFER_DRAW|1001-1002");
-        world.send(p[0], "DECLINE_DRAW|1001-1002");
-        world.send(p[1], "OFFER_DRAW|1001-1002");
-        world.send(p[0], "ACCEPT_DRAW|1001-1002");                      // DRAW AGREED
+        world.send(p[0], "MOVE|R00000001|e2e4");
+        world.send(p[0], "MOVE|R00000001|d2d4");                        // NOT_YOUR_TURN
+        world.send(p[1], "MOVE|R00000001|e7e4");                        // ILLEGAL_MOVE
+        world.send(p[1], "OFFER_DRAW|R00000001");
+        world.send(p[0], "DECLINE_DRAW|R00000001");
+        world.send(p[1], "OFFER_DRAW|R00000001");
+        world.send(p[0], "ACCEPT_DRAW|R00000001");                      // DRAW AGREED
         world.send(p[0], "HELLO");
         collect(p);
         world = new TestWorld().withExampleAccounts();
@@ -334,12 +361,12 @@ class MessageCaseMatrixTest {
             expect(missing, "INVITE_EXPIRED|3001|" + r);
         }
         for (Values.MoveRejected r : Values.MoveRejected.values()) {
-            expect(missing, "MOVE_REJECTED|1001-1002|" + r);
+            expect(missing, "MOVE_REJECTED|R00000001|" + r);
         }
         for (GameResult result : GameResult.values()) {
             for (EndReason reason : EndReason.values()) {
                 if (result.kind() == reason.kind()) { // 4 × 2 wins, 3 draws, 1 abort = 12 combinations
-                    expectPrefix(missing, "GAME_OVER|1001-1002|" + result + "|" + reason + "|");
+                    expectPrefix(missing, "GAME_OVER|R00000001|" + result + "|" + reason + "|");
                 }
             }
         }
@@ -350,8 +377,8 @@ class MessageCaseMatrixTest {
         }
         expectPrefix(missing, "ERROR|BAD_FORMAT|");
         expectPrefix(missing, "ERROR|INVALID_STATE|");
-        expectPrefix(missing, "GAME_OVER|1001-1002|BLACK_WIN|RESIGN|+"); // RANKED rating changes, both signs
-        expectPrefix(missing, "GAME_OVER|1001-1002|BLACK_WIN|RESIGN|-");
+        expectPrefix(missing, "GAME_OVER|R00000001|BLACK_WIN|RESIGN|+"); // RANKED rating changes, both signs
+        expectPrefix(missing, "GAME_OVER|R00000001|BLACK_WIN|RESIGN|-");
         assertEquals(Set.of(), missing, "outcomes never produced");
     }
 
@@ -399,6 +426,37 @@ class MessageCaseMatrixTest {
         Session s = new Session(sink);
         s.loggedIn(new UserAccount(id, name, rating));
         return s;
+    }
+
+    @Test
+    void failedMoveWriteLeavesPositionUnchangedAndCanBeRetried() {
+        FakeSink ws = new FakeSink();
+        FakeSink bs = new FakeSink();
+        Session white = player("1001", "alice", 1200, ws);
+        Session black = player("1002", "bob", 1450, bs);
+        List<UserStore.MoveRecord> attempts = new ArrayList<>();
+        UserStore failingOnce = (UserStore) java.lang.reflect.Proxy.newProxyInstance(
+                UserStore.class.getClassLoader(), new Class<?>[]{UserStore.class}, (proxy, method, args) -> {
+                    assertEquals("saveMove", method.getName());
+                    attempts.add((UserStore.MoveRecord) args[0]);
+                    if (attempts.size() == 1) {
+                        throw new IllegalStateException("simulated write failure");
+                    }
+                    return null;
+                });
+        GameRoom room = new GameRoom(white, black, GameMode.RANDOM, failingOnce, r -> { },
+                new ChesslibRules(), new FrozenTimers(), Duration.ofSeconds(600), Duration.ofSeconds(30));
+        white.startGame(room);
+        black.startGame(room);
+        room.start();
+        room.handle(white, Messages.move(room.id(), "e2e4"));
+        assertEquals(List.of("ERROR|INVALID_STATE|MOVE"), ws.lines());
+        assertTrue(bs.lines().isEmpty());
+        room.handle(white, Messages.move(room.id(), "e2e4"));
+        assertEquals(2, attempts.size());
+        assertEquals(attempts.get(0), attempts.get(1));
+        assertTrue(ws.last().startsWith("MOVED|" + room.id() + "|e2e4|"));
+        assertEquals(ws.last(), bs.last());
     }
 
     @Test

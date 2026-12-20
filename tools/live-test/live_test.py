@@ -137,11 +137,15 @@ def fresh(port=None):
 
 
 def friends(a, b):
-    """a adds b and b adds a."""
+    """Two directed rows are required before INVITE."""
     a.send(f"ADD_FRIEND|{b.id}")
+    a.expect(rf"FRIEND_SENT\|{b.id}")
+    b.expect(rf"FRIEND_REQUEST\|{a.id}\|{a.name}")
+    b.send(f"ACCEPT_FRIEND|{a.id}")
     a.expect(rf"ADD_FRIEND_OK\|{b.id}\|{b.name}")
-    b.send(f"ADD_FRIEND|{a.id}")
     b.expect(rf"ADD_FRIEND_OK\|{a.id}\|{a.name}")
+    setattr(a, "_friend_" + b.id, True)
+    setattr(b, "_friend_" + a.id, True)
     a.drain()
     b.drain()
 
@@ -149,12 +153,13 @@ def friends(a, b):
 def game(a, b, port=None):
     """a invites b, b accepts; returns (room, white, black)."""
     if not getattr(a, "_friend_" + b.id, False):
-        a.send(f"ADD_FRIEND|{b.id}")
-        a.expect(r"ADD_FRIEND_OK\|.*|ADD_FRIEND_FAIL\|ALREADY_FRIEND")
-    a.send(f"INVITE|{b.id}")
+        friends(a, b)
+    a.send("CREATE_ROOM")
+    code = a.expect(r"CREATE_ROOM_OK\|R[0-9A-F]{8}").split("|")[1]
+    a.send(f"INVITE|{code}|{b.id}")
     a.expect(rf"INVITE_OK\|{b.id}")
-    b.expect(rf"INVITED\|{a.id}\|{a.name}")
-    b.send(f"ACCEPT_INVITE|{a.id}")
+    b.expect(rf"INVITED\|{code}\|{a.id}\|{a.name}")
+    b.send(f"ACCEPT_INVITE|{code}|{a.id}")
     la = a.expect(r"MATCH_FOUND\|.*")
     lb = b.expect(r"MATCH_FOUND\|.*")
     fa, fb = la.split("|"), lb.split("|")
@@ -162,7 +167,7 @@ def game(a, b, port=None):
     assert {fa[2], fb[2]} == {"WHITE", "BLACK"}, "one white, one black"
     room = fa[1]
     white, black = (a, b) if fa[2] == "WHITE" else (b, a)
-    assert room == f"{white.id}-{black.id}", f"room = whiteId-blackId: {room}"
+    assert room == code, f"expected {code}, got {room}"
     a.drain()
     b.drain()
     return room, white, black
@@ -346,12 +351,15 @@ def _():
     return r
 
 
-@case("B", "B2 ADD_FRIEND đúng → ADD_FRIEND_OK|id|tên, ONLINE_LIST có cờ Y")
+@case("B", "B2 ADD_FRIEND và ACCEPT_FRIEND → ADD_FRIEND_OK|id|tên, ONLINE_LIST có cờ Y")
 def _():
     a = fresh()
     b = fresh()
     a.drain()
     a.send(f"ADD_FRIEND|{b.id}")
+    a.expect(rf"FRIEND_SENT\|{b.id}")
+    b.expect(rf"FRIEND_REQUEST\|{a.id}\|{a.name}")
+    b.send(f"ACCEPT_FRIEND|{a.id}")
     r = a.expect(rf"ADD_FRIEND_OK\|{b.id}\|{b.name}")
     a.expect(rf"ONLINE_LIST\|.*{b.id}:{b.name}:1200:IDLE:Y.*", skip_online=False)
     bye(a, b)
@@ -362,6 +370,9 @@ def _():
 def _():
     a, b = fresh(), fresh()
     a.send(f"ADD_FRIEND|{b.id.lower()}")
+    a.expect(rf"FRIEND_SENT\|{b.id}")
+    b.expect(rf"FRIEND_REQUEST\|{a.id}\|{a.name}")
+    b.send(f"ACCEPT_FRIEND|{a.id}")
     r = a.expect(rf"ADD_FRIEND_OK\|{b.id}\|{b.name}")
     bye(a, b)
     return f"gửi ADD_FRIEND|{b.id.lower()} → {r}"
@@ -387,20 +398,28 @@ def _():
 
 @case("B", "B2 thêm lần hai → ADD_FRIEND_FAIL|ALREADY_FRIEND")
 def _():
-    a = fresh()
-    a.send("ADD_FRIEND|1001")
-    a.expect(r"ADD_FRIEND_OK\|1001\|khang")
-    a.send("ADD_FRIEND|1001")
+    a, b = fresh(), fresh()
+    friends(a, b)
+    a.send(f"ADD_FRIEND|{b.id}")
     r = a.expect(r"ADD_FRIEND_FAIL\|ALREADY_FRIEND")
-    bye(a)
+    bye(a, b)
     return r
 
 
-@case("B", "B2 thêm bạn đang offline → vẫn OK (lưu lại)")
+@case("B", "B2 lời mời offline được gửi lại khi đăng nhập và có thể từ chối")
 def _():
     a = fresh()
-    a.send("ADD_FRIEND|1004")
-    r = a.expect(r"ADD_FRIEND_OK\|1004\|anh")
+    name, uid, pw = new_user()
+    a.send(f"ADD_FRIEND|{uid}")
+    r = a.expect(rf"FRIEND_SENT\|{uid}")
+    b = C(PORT, name)
+    b.send(f"LOGIN|{name}|{pw}")
+    b.expect(r"LOGIN_OK\|.*")
+    b.expect(rf"FRIEND_REQUEST\|{a.id}\|{a.name}")
+    b.send(f"DECLINE_FRIEND|{a.id}")
+    a.expect(rf"FRIEND_DECLINED\|{uid}")
+    b.close()
+
     bye(a)
     return r
 
@@ -432,7 +451,7 @@ def _():
     return r
 
 
-@case("C", "C1+C2 hai người cùng RANDOM → MATCH_FOUND cho cả hai, room = trắng-đen, mode RANDOM")
+@case("C", "C1+C2 hai người cùng RANDOM → MATCH_FOUND cho cả hai, cùng mã phòng, mode RANDOM")
 def _():
     a = fresh()
     b = fresh()
@@ -440,8 +459,10 @@ def _():
     a.expect(r"FIND_MATCH_OK\|RANDOM")
     b.send("FIND_MATCH|RANDOM")
     b.expect(r"FIND_MATCH_OK\|RANDOM")
-    la = a.expect(r"MATCH_FOUND\|[A-Z0-9]{4}-[A-Z0-9]{4}\|(WHITE|BLACK)\|" + b.name + r"\|1200\|RANDOM\|\d+", 4)
-    lb = b.expect(r"MATCH_FOUND\|[A-Z0-9]{4}-[A-Z0-9]{4}\|(WHITE|BLACK)\|" + a.name + r"\|1200\|RANDOM\|\d+", 4)
+    la = a.expect(r"MATCH_FOUND\|R[0-9A-F]{8}\|(WHITE|BLACK)\|" + b.name + r"\|1200\|RANDOM\|\d+", 4)
+    lb = b.expect(r"MATCH_FOUND\|R[0-9A-F]{8}\|(WHITE|BLACK)\|" + a.name + r"\|1200\|RANDOM\|\d+", 4)
+    assert la.split("|")[1] == lb.split("|")[1]
+    assert la.split("|")[2] != lb.split("|")[2]
     bye(a, b)
     return la + "  /  " + lb
 
@@ -540,9 +561,12 @@ def _():
 @case("D", "D1 bạn đang offline → INVITE_FAIL|OFFLINE")
 def _():
     a = fresh()
-    a.send("ADD_FRIEND|1004")
-    a.expect(r"ADD_FRIEND_OK\|1004\|anh")
-    a.send("INVITE|1004")
+    b = fresh()
+    friends(a, b)
+    b.send("LOGOUT")
+    a.expect("ONLINE_LIST[|].*", skip_online=False)
+    b.close()
+    a.send(f"INVITE|{b.id}")
     r = a.expect(r"INVITE_FAIL\|OFFLINE")
     bye(a)
     return r
@@ -591,8 +615,8 @@ def _():
 def _():
     a, b, c = fresh(), fresh(), fresh()
     game(b, c)
-    a.send(f"ADD_FRIEND|{b.id}")
-    a.expect(r"ADD_FRIEND_OK\|.*")
+    friends(a, b)
+
     a.send(f"INVITE|{b.id}")
     r = a.expect(r"INVITE_FAIL\|BUSY")
     bye(a, b, c)
@@ -688,8 +712,8 @@ def _():
     x = fresh()
     p, q, r_ = fresh(), fresh(), fresh()
     for s in (p, q, r_):
-        s.send(f"ADD_FRIEND|{x.id}")
-        s.expect(r"ADD_FRIEND_OK\|.*")
+        friends(s, x)
+
     for s in (p, q, r_):
         s.send(f"INVITE|{x.id}")
         s.expect(rf"INVITE_OK\|{x.id}")
@@ -1169,6 +1193,90 @@ def _():
     return "không có MATCH_FOUND với người đã rời đi"
 
 
+@case("D", "Hai phòng cùng mời, bấm đồng ý hai lần chỉ vào phòng thứ nhất")
+def _():
+    a, b, x = fresh(), fresh(), fresh()
+    try:
+        friends(a, x)
+        friends(b, x)
+        codes = []
+        for owner in (a, b):
+            owner.send("CREATE_ROOM")
+            code = owner.expect(r"CREATE_ROOM_OK\|R[0-9A-F]{8}").split("|")[1]
+            codes.append(code)
+            owner.send(f"INVITE|{code}|{x.id}")
+            owner.expect(rf"INVITE_OK\|{x.id}")
+            x.expect(rf"INVITED\|{code}\|{owner.id}\|{owner.name}")
+        assert codes[0] != codes[1]
+        x.send(f"ACCEPT_INVITE|{codes[0]}|{a.id}")
+        x.send(f"ACCEPT_INVITE|{codes[1]}|{b.id}")
+        x.expect(rf"MATCH_FOUND\|{codes[0]}\|.*")
+        a.expect(rf"MATCH_FOUND\|{codes[0]}\|.*")
+        x.expect(r"ERROR\|INVALID_STATE\|ACCEPT_INVITE")
+        b.expect(rf"INVITE_EXPIRED\|{x.id}\|ACCEPTED_OTHER")
+        b.send(f"CLOSE_ROOM|{codes[1]}")
+        b.expect(rf"CLOSE_ROOM_OK\|{codes[1]}")
+        return str(codes)
+    finally:
+        bye(a, b, x)
+
+
+@case("D", "Chủ phòng hủy đúng lúc khách chấp nhận, chỉ một kết quả hợp lệ")
+def _():
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    a, b = fresh(), fresh()
+    try:
+        friends(a, b)
+        a.send("CREATE_ROOM")
+        code = a.expect(r"CREATE_ROOM_OK\|R[0-9A-F]{8}").split("|")[1]
+        a.send(f"INVITE|{code}|{b.id}")
+        a.expect(rf"INVITE_OK\|{b.id}")
+        b.expect(rf"INVITED\|{code}\|{a.id}\|{a.name}")
+        gate = Barrier(2)
+
+        def simultaneous(client, line):
+            gate.wait(timeout=2)
+            client.send(line)
+
+        with ThreadPoolExecutor(2) as pool:
+            cancel = pool.submit(simultaneous, a, f"CANCEL_INVITE|{code}|{b.id}")
+            accept = pool.submit(simultaneous, b, f"ACCEPT_INVITE|{code}|{a.id}")
+            cancel.result()
+            accept.result()
+        first = a.expect(rf"MATCH_FOUND\|{code}\|.*|CANCEL_INVITE_OK\|{b.id}")
+        if first.startswith("MATCH_FOUND"):
+            b.expect(rf"MATCH_FOUND\|{code}\|.*")
+            a.expect(r"ERROR\|INVALID_STATE\|CANCEL_INVITE")
+        else:
+            b.expect(rf"INVITE_EXPIRED\|{a.id}\|CANCELLED")
+            b.expect(r"ERROR\|INVALID_STATE\|ACCEPT_INVITE")
+        return first
+    finally:
+        bye(a, b)
+
+
+@case("F", "Ba phòng đồng thời, sai phòng bị chặn, MOVED và GAME_OVER chỉ đến đúng cặp")
+def _():
+    clients = [fresh() for _ in range(6)]
+    try:
+        rooms = [game(clients[i], clients[i+1]) for i in (0, 2, 4)]
+        assert len({r for r, _, _ in rooms}) == 3
+        for i, (room, white, black) in enumerate(rooms):
+            white.send(f"MOVE|{rooms[(i+1) % 3][0]}|e2e4")
+            white.expect(r"ERROR\|INVALID_STATE\|MOVE")
+            play(room, white, black, (("d2d4", "d7d5"), ("e2e4", "e7e5"), ("c2c4", "c7c5"))[i])
+        for room, white, black in rooms:
+            black.send(f"RESIGN|{room}")
+            for client in (white, black):
+                client.expect(rf"GAME_OVER\|{room}\|WHITE_WIN\|RESIGN\|0")
+        for client in clients:
+            client.nothing(0.1)
+        return ", ".join(r for r, _, _ in rooms)
+    finally:
+        bye(*clients)
+
+
 # =============================================================== run
 
 if __name__ == "__main__":
@@ -1189,3 +1297,4 @@ if __name__ == "__main__":
     total = sum(1 for r in results if r[2])
     out.append(f"\nTỔNG: {total}/{len(results)} trường hợp đạt  ({time.time() - t0:.0f} giây)")
     print("\n".join(out))
+    sys.exit(0 if results and total == len(results) else 1)

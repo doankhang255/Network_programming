@@ -40,8 +40,9 @@ class LobbyTest {
     void onlineListHasEverybodyButMeFriendsFirstThenByName() {
         FakeSink alice = world.login("alice", "secret1");
         world.login("bob", "secret2");
-        world.login("carol", "secret3");
+        FakeSink carol = world.login("carol", "secret3");
         world.send(alice, "ADD_FRIEND|K7X2");
+        world.send(carol, "ACCEPT_FRIEND|1001");
         world.send(alice, "ADD_FRIEND|5001"); // not an account: refused, nothing changes
         alice.clear();
         world.login("dung", "secret4");
@@ -50,18 +51,22 @@ class LobbyTest {
     }
 
     @Test
-    void addFriendAnswersAndSendsAListOnlyToMeIfTheFriendIsOnline() { // B1 (3)
+        void friendshipNeedsAcceptanceAndNotifiesBoth() {
         FakeSink alice = world.login("alice", "secret1");
         FakeSink bob = world.login("bob", "secret2");
         TestWorld.clearAll(alice, bob);
 
         world.send(alice, "ADD_FRIEND|1002");
+        assertEquals(List.of("FRIEND_SENT|1002"), alice.lines());
+        assertEquals(List.of("FRIEND_REQUEST|1001|alice"), bob.lines());
+        TestWorld.clearAll(alice, bob);
+        world.send(bob, "ACCEPT_FRIEND|1001");
         assertEquals(List.of("ADD_FRIEND_OK|1002|bob", "ONLINE_LIST|1|1002:bob:1450:IDLE:Y"), alice.lines());
-        assertEquals(List.of(), bob.lines(), "only the player who added gets a new list");
+        assertEquals(List.of("ADD_FRIEND_OK|1001|alice", "ONLINE_LIST|1|1001:alice:1200:IDLE:Y"), bob.lines());
 
         alice.clear();
         world.send(alice, "ADD_FRIEND|k7x2"); // offline, lower case
-        assertEquals(List.of("ADD_FRIEND_OK|K7X2|carol"), alice.lines());
+        assertEquals(List.of("FRIEND_SENT|K7X2"), alice.lines());
     }
 
     @Test
@@ -72,18 +77,20 @@ class LobbyTest {
         world.send(alice, "ADD_FRIEND|1001");
         assertEquals("ADD_FRIEND_FAIL|SELF_TARGET", alice.last());
         world.send(alice, "ADD_FRIEND|1002");
+        FakeSink bob = world.login("bob", "secret2");
+        world.send(bob, "ACCEPT_FRIEND|1001");
         world.send(alice, "ADD_FRIEND|1002");
         assertEquals("ADD_FRIEND_FAIL|ALREADY_FRIEND", alice.last());
     }
 
     @Test
-    void friendshipIsOneWay() {
+        void pendingDoesNotGrantFriendship() {
         FakeSink alice = world.login("alice", "secret1");
         FakeSink bob = world.login("bob", "secret2");
         world.send(alice, "ADD_FRIEND|1002");
         TestWorld.clearAll(alice, bob);
         world.send(bob, "FIND_MATCH|RANKED");
-        assertEquals(List.of("ONLINE_LIST|1|1002:bob:1450:SEARCHING:Y"), alice.lines(), "alice added bob");
+        assertEquals(List.of("ONLINE_LIST|1|1002:bob:1450:SEARCHING:N"), alice.lines());
         assertEquals(List.of("FIND_MATCH_OK|RANKED", "ONLINE_LIST|1|1001:alice:1200:IDLE:N"), bob.lines(),
                 "bob did not add alice");
     }
@@ -94,6 +101,7 @@ class LobbyTest {
         FakeSink bob = world.login("bob", "secret2");
         FakeSink carol = world.login("carol", "secret3");
         world.send(alice, "ADD_FRIEND|K7X2");
+        world.send(carol, "ACCEPT_FRIEND|1001");
         TestWorld.clearAll(alice, bob, carol);
 
         world.send(carol, "FIND_MATCH|RANKED");

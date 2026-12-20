@@ -38,6 +38,9 @@ public final class TestDb {
     }
 
     public static Database freshDatabase(DbConfig config) {
+        if (!config.url().split("[?]", 2)[0].endsWith("/chess_test")) {
+            throw new IllegalArgumentException("Destructive tests require chess_test");
+        }
         Database db = Database.open(config);
         reset(db);
         return db;
@@ -46,6 +49,7 @@ public final class TestDb {
     public static void reset(Database db) {
         db.withConnection(c -> {
             try (Statement s = c.createStatement()) {
+                s.execute("DROP TABLE IF EXISTS game_moves");
                 s.execute("DROP TABLE IF EXISTS games");
                 s.execute("DROP TABLE IF EXISTS friends");
                 s.execute("DROP TABLE IF EXISTS users");

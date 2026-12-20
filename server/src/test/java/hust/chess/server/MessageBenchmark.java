@@ -330,6 +330,11 @@ class MessageBenchmark {
             }
             Client a = new Client(port, true).login("p" + id(0));
             Client b = new Client(port, true).login("p" + id(1));
+            a.send("ADD_FRIEND|" + id(1));
+            b.await("FRIEND_REQUEST");
+            b.send("ACCEPT_FRIEND|" + id(0));
+            a.await("ADD_FRIEND_OK");
+            b.await("ADD_FRIEND_OK");
             int[] next = {2_000};
 
             r.put("ERROR (dòng sai)\tERROR", measure(20, runs, i -> {
@@ -373,17 +378,17 @@ class MessageBenchmark {
                     return since(t);
                 }
             }));
-            r.put("ADD_FRIEND (offline)\tADD_FRIEND_OK", measure(5, runs, i -> {
+            r.put("ADD_FRIEND (offline)\tFRIEND_SENT", measure(5, runs, i -> {
                 a.drain();
                 long t = System.nanoTime();
                 a.send("ADD_FRIEND|" + id(5_000 + i));
-                a.await("ADD_FRIEND_OK");
+                a.await("FRIEND_SENT");
                 return since(t);
             }));
             r.put("ADD_FRIEND đã là bạn\tADD_FRIEND_FAIL", measure(5, runs, i -> {
                 a.drain();
                 long t = System.nanoTime();
-                a.send("ADD_FRIEND|" + id(5_000));
+                a.send("ADD_FRIEND|" + id(1));
                 a.await("ADD_FRIEND_FAIL");
                 return since(t);
             }));
@@ -443,9 +448,8 @@ class MessageBenchmark {
                 b.drain();
                 long t = System.nanoTime();
                 b.send("ACCEPT_INVITE|" + id(0));
-                a.await("MATCH_FOUND");
+                String room = a.await("MATCH_FOUND").split("[|]")[1];
                 double accept = since(t);
-                String room = id(0) + "-" + id(1);
                 t = System.nanoTime();
                 a.send("MOVE|" + room + "|e2e4");
                 a.await("MOVED");
@@ -474,7 +478,7 @@ class MessageBenchmark {
                 a.send("INVITE|" + id(1));
                 b.await("INVITED");
                 b.send("ACCEPT_INVITE|" + id(0));
-                a.await("MATCH_FOUND");
+                room = a.await("MATCH_FOUND").split("[|]")[1];
                 a.send("MOVE|" + room + "|e2e4");
                 b.await("MOVED");
                 a.drain();

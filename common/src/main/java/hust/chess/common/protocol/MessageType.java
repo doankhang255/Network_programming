@@ -46,6 +46,11 @@ public enum MessageType {
     ONLINE_LIST(null, Signature.list(ONLINE_PLAYER, 0, NUMBER)),
     /** B2 {@code ADD_FRIEND|id}. */
     ADD_FRIEND(request(ID), null),
+    FRIEND_SENT(null, reply(ID)),
+    FRIEND_REQUEST(null, reply(ID, NAME)),
+    ACCEPT_FRIEND(request(ID), null),
+    DECLINE_FRIEND(request(ID), null),
+    FRIEND_DECLINED(null, reply(ID)),
     ADD_FRIEND_OK(null, reply(ID, NAME)),
     ADD_FRIEND_FAIL(null, reply(FieldKind.ADD_FRIEND_FAIL)),
     /** B3 {@code LEADERBOARD} / {@code LEADERBOARD|myRank|count|row|...}, row = {@code rank:id:name:rating}. */
@@ -63,6 +68,11 @@ public enum MessageType {
     CANCEL_MATCH_OK(null, reply()),
 
     // ---- D. invitations ----
+    CREATE_ROOM(request(), null),
+    CREATE_ROOM_OK(null, reply(ROOM)),
+    CREATE_ROOM_FAIL(null, reply(TEXT)),
+    CLOSE_ROOM(request(ROOM), null),
+    CLOSE_ROOM_OK(null, reply(ROOM)),
     /** D1 {@code INVITE|inviteeId}. */
     INVITE(request(ID), null),
     INVITE_OK(null, reply(ID)),

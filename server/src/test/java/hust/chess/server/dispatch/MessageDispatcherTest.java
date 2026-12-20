@@ -135,6 +135,7 @@ class MessageDispatcherTest {
         FakeSink bob = world.login("bob", "secret2");
         world.send(alice, "FIND_MATCH|RANDOM");
         world.send(bob, "FIND_MATCH|RANDOM");
+        world.advanceRandomWindow();
         world.send(alice, "LOGOUT");
         assertEquals("ERROR|INVALID_STATE|LOGOUT", alice.last(), "must RESIGN before LOGOUT");
         assertFalse(alice.isClosed());

@@ -47,12 +47,12 @@ final class Widgets {
 
     /** Font with a little space between letters, for upper-case titles and buttons. */
     static Font tracked(Font font) {
-        return font.deriveFont(java.util.Map.of(java.awt.font.TextAttribute.TRACKING, 0.04f));
+        return font.deriveFont(java.util.Map.of(java.awt.font.TextAttribute.TRACKING, 0.005f));
     }
 
     /** Section title in upper case: "ĐANG ONLINE". */
     static JLabel title(String text, float size) {
-        JLabel label = new JLabel(Theme.caps(text));
+        JLabel label = new JLabel(text);
         label.setFont(tracked(Theme.font(Font.BOLD, size)));
         label.setForeground(Theme.TEXT);
         return label;
@@ -118,7 +118,7 @@ final class Widgets {
         }
 
         private String shown() {
-            return Theme.caps(getText());
+            return getText();
         }
 
         @Override
@@ -128,7 +128,7 @@ final class Widgets {
             String text = shown();
             int textWidth = text == null || text.isEmpty() ? 0 : fm.stringWidth(text);
             int iconWidth = glyph == null ? 0 : glyphSize + (textWidth > 0 ? 10 : 0);
-            int h = Math.max(Math.round(fontSize * 2.9f), glyph == null ? 0 : glyphSize + 20);
+            int h = Math.max(Math.round(fontSize * 2.6f), glyph == null ? 0 : glyphSize + 16);
             int w = in.left + in.right + textWidth + iconWidth;
             if (textWidth == 0 && glyph != null) {
                 w = Math.max(h + 4, glyphSize + 24); // icon only: about square
@@ -175,11 +175,15 @@ final class Widgets {
                 g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.4f));
             }
             int shift = pressed ? 2 : 0;
-            int edgeHeight = kind == Kind.GHOST ? 0 : 4;
+            int edgeHeight = kind == Kind.GHOST ? 0 : 1;
             g2.setColor(edge);
             g2.fillRoundRect(0, shift, w, h - shift, Theme.RADIUS, Theme.RADIUS);
             g2.setColor(face);
             g2.fillRoundRect(0, shift, w, h - edgeHeight - shift + (pressed ? edgeHeight : 0), Theme.RADIUS, Theme.RADIUS);
+            if (isFocusOwner() && enabled) {
+                g2.setColor(kind == Kind.PRIMARY ? Theme.INK : Theme.TEXT_2);
+                g2.drawRoundRect(3, 3, w - 7, h - 7, 12, 12);
+            }
             g2.setFont(getFont());
             FontMetrics fm = g2.getFontMetrics();
             String text = shown() == null ? "" : shown();
@@ -206,11 +210,11 @@ final class Widgets {
     }
 
     static FlatButton button(String text, Kind kind) {
-        return new FlatButton(text, kind, 15f);
+        return new FlatButton(text, kind, 14f);
     }
 
     static FlatButton bigButton(String text, Kind kind) {
-        FlatButton b = new FlatButton(text, kind, 20f);
+        FlatButton b = new FlatButton(text, kind, 17f);
         b.setBorder(BorderFactory.createEmptyBorder(14, 24, 18, 24));
         return b;
     }

@@ -83,6 +83,10 @@ public final class TestWorld {
         }
     }
 
+    public void advanceRandomWindow() {
+        clock.advance(Lobby.RANDOM_WINDOW);
+    }
+
     public void disconnect(FakeSink sink) {
         dispatcher.onDisconnected(sink);
     }

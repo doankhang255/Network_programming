@@ -1,5 +1,16 @@
 "The application needs to allow players to play chess against others in an online environment. The required features include:
 
+## Chơi với bạn
+
+1. Mở hai client. Chọn người đang online hoặc nhập ID để gửi lời mời kết bạn. Người nhận chọn **Chấp nhận**. Lời mời gửi lúc offline xuất hiện khi đăng nhập.
+2. Nhấn **Tạo phòng**. Mã trên nút **Đóng phòng** là mã phòng chờ của bạn. Chọn **Mời** ở dòng bạn bè đang rảnh.
+3. Mỗi người có thể gửi một lời mời chơi và nhận nhiều lời mời. Người nhận chọn một phòng. Server kết thúc các lời mời khác của cả hai và báo lý do cho người liên quan.
+4. Trong ván có thể gửi yêu cầu kết bạn với đối thủ, xem danh sách nước đi và đồng hồ. Sau khi server xác nhận nước đi, hai client cập nhật cùng FEN.
+5. Chọn **Log message** để xem SEND và RECV. Chỉ dùng tài khoản thử nghiệm khi trình chiếu log gốc vì log có thể chứa mật khẩu.
+
+Dùng [message list](message_list.txt), [protocol](PROTOCOL.md) và [luồng kết bạn, tạo phòng](docs/luong/ket-ban-phong.md) cho phiên bản này. PDF cũ chưa có các lệnh mới. MySQL giữ các dòng friends cũ. Một dòng đơn được hiểu là yêu cầu chờ, hai dòng đối ứng là bạn bè đã xác nhận.
+
+
 -User login and authentication.
 
 -View a list of online players.
@@ -16,7 +27,7 @@
 
 -Propose a draw, accept or decline draw proposals.
 
--Calculate player ratings, with a rating system determined by the 
+-Calculate player ratings, with a rating system determined by the
 server.
 
 -View player rankings based on their ratings."
@@ -48,7 +59,7 @@ Build và chạy toàn bộ test:
 mvn -q package
 ```
 
-Chạy server ở cổng 5050 (không ghi cổng thì dùng 5000):
+Cấu hình [MySQL](#mysql) trước khi chạy. Chạy server ở cổng 5050 (không ghi cổng thì dùng 5000):
 
 ```bash
 java -jar server/target/chess-server.jar 5050
@@ -97,32 +108,46 @@ Trên macOS nếu cổng 5000 bị AirPlay Receiver chiếm, chạy server ở c
 | anh | 123456 | 1004 | 1320 |
 | binh | 123456 | 1005 | 1610 |
 
-Danh sách nằm ở `server/.../auth/TestAccounts.java`, dùng chung cho cả hai cách lưu:
-
-- **Không có `--db`**: lưu trong bộ nhớ (`InMemoryUserStore`, `InMemoryFriendStore`). Tắt server là mất tài khoản mới, bạn bè và rating.
-- **Có `--db=db.properties`**: lưu trong MySQL. Lần đầu chạy, server tự tạo bảng và thêm 5 tài khoản trên nếu bảng `users` trống.
+Server đọc `db.properties` từ thư mục chạy lệnh, hoặc dùng đường dẫn trong `--db=...`. Server dừng nếu thiếu cấu hình hoặc không kết nối được MySQL. Lần đầu chạy, server tạo các bảng và thêm tài khoản demo trong `TestAccounts.java` nếu bảng `users` trống.
 
 ## MySQL
 
-Cần MySQL 8. Tạo database và user một lần (chạy bằng tài khoản root):
+### Instance cục bộ của project trên Windows
+
+MySQL riêng lắng nghe ở `127.0.0.1:3307`. Dữ liệu nằm trong `%LOCALAPPDATA%\OnlineChess\mysql3307\data`. Trên máy đã cấu hình, Task Scheduler chạy `OnlineChess-MySQL3307` khi Windows khởi động. Kiểm tra trạng thái bằng `Get-ScheduledTask -TaskName OnlineChess-MySQL3307`. Khi MySQL đang chạy, chỉ cần khởi động server Java từ thư mục có `pom.xml`. Đoạn PowerShell dưới đây có thêm bước khởi động thủ công nếu cổng 3307 chưa mở.
+
+```powershell
+$ini = Join-Path $env:LOCALAPPDATA 'OnlineChess\mysql3307\my.ini'
+if (-not (Get-NetTCPConnection -State Listen -LocalPort 3307 -ErrorAction SilentlyContinue)) {
+    Start-Process 'C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqld.exe' -WindowStyle Hidden -ArgumentList ('--defaults-file="' + $ini + '"')
+    for ($i = 0; $i -lt 30; $i++) {
+        if (Get-NetTCPConnection -State Listen -LocalPort 3307 -ErrorAction SilentlyContinue) { break }
+        Start-Sleep -Seconds 1
+    }
+}
+java -jar server/target/chess-server.jar 5050
+```
+
+Trong MySQL Workbench mở kết nối `Online Chess 3307` hoặc tạo kết nối với host `127.0.0.1`, port `3307`, schema và username `chess`. Lấy mật khẩu từ `db.password` trong `db.properties` trên máy. Không đưa file này lên Git.
+
+### Cài trên máy khác
+
+Tạo database MySQL 8 tên `chess` và user riêng có quyền SELECT, INSERT, UPDATE, DELETE, CREATE và REFERENCES trên schema này. Sao chép `db.properties.example` thành `db.properties`, chỉnh host, port, tên user và mật khẩu. Tạo riêng database `chess_test` và user có quyền tạo, xóa bảng trong database test. Không cấp quyền trên `chess` cho user test.
+
+### Xem lịch sử
+
+`users` lưu tài khoản và Elo, `friends` lưu quan hệ bạn bè, `games` lưu kết quả. Server ghi từng nước hợp lệ vào `game_moves` trước khi phát `MOVED`. `ply` tăng sau mỗi lượt của một bên. Khi ván kết thúc, server gắn `game_id` và cập nhật Elo trong cùng transaction với kết quả. Khi chưa kết thúc, tra cứu bằng `match_uuid`. Ván bị gián đoạn do server dừng có thể còn các nước chưa gắn `game_id`.
 
 ```sql
-CREATE DATABASE chess;
-CREATE DATABASE chess_test;          -- chỉ để chạy test, test sẽ xóa và tạo lại bảng
-CREATE USER 'chess'@'localhost' IDENTIFIED BY 'chess123';
-GRANT ALL ON chess.* TO 'chess'@'localhost';
-GRANT ALL ON chess_test.* TO 'chess'@'localhost';
+SELECT m.game_id, m.match_uuid, m.ply, u.username, m.uci, m.fen,
+       m.white_ms, m.black_ms, m.played_at, g.result, g.reason
+FROM chess.game_moves AS m
+JOIN chess.users AS u ON u.id = m.player_id
+LEFT JOIN chess.games AS g ON g.game_id = m.game_id
+ORDER BY m.match_uuid, m.ply;
 ```
 
-Copy `db.properties.example` thành `db.properties`, sửa mật khẩu, rồi chạy:
-
-```bash
-java -jar server/target/chess-server.jar 5050 --db=db.properties
-```
-
-Dòng đầu server in ra cho biết đang dùng MySQL hay bộ nhớ. Bảng: `server/src/main/resources/db/schema.sql`
-(`users`: id, username, password_hash, rating, rating_updated_at; `friends`: user_id, friend_id). Mật khẩu lưu dạng
-PBKDF2 (`pbkdf2-sha256$<số vòng>$<salt>$<hash>`), không lưu mật khẩu gốc.
+Xem [luồng kiểm tra message và lưu nước đi](docs/luong/message-mysql.md).
 
 ### Test với MySQL
 

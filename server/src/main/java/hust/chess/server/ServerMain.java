@@ -2,8 +2,6 @@ package hust.chess.server;
 
 import hust.chess.common.net.MessageLog;
 import hust.chess.common.protocol.Protocol;
-import hust.chess.server.auth.InMemoryUserStore;
-import hust.chess.server.auth.UserStore;
 import hust.chess.server.db.Database;
 import hust.chess.server.db.DbConfig;
 import hust.chess.server.db.MySqlFriendStore;
@@ -11,8 +9,6 @@ import hust.chess.server.db.MySqlUserStore;
 import hust.chess.server.db.PasswordHasher;
 import hust.chess.server.db.Schema;
 import hust.chess.server.dispatch.MessageDispatcher;
-import hust.chess.server.friend.FriendStore;
-import hust.chess.server.friend.InMemoryFriendStore;
 import hust.chess.server.lobby.Lobby;
 import hust.chess.server.lobby.LobbyConfig;
 import hust.chess.server.net.Server;
@@ -45,7 +41,7 @@ public final class ServerMain {
         Duration inviteTimeout = standard.inviteTimeout();
         Duration clock = standard.clock();
         Duration firstMove = standard.firstMoveTimeout();
-        Path dbFile = null;
+        Path dbFile = Path.of("db.properties");
         for (String arg : args) {
             if (arg.startsWith("--db=")) {
                 dbFile = Path.of(arg.substring("--db=".length()));
@@ -74,34 +70,20 @@ public final class ServerMain {
         }
         LobbyConfig config = new LobbyConfig(scan, widen, matchTimeout, inviteTimeout, clock, firstMove);
 
-        UserStore users;
-        FriendStore friends;
-        Database db = null;
-        String storeInfo;
-        if (dbFile == null) {
-            users = InMemoryUserStore.withTestAccounts();
-            friends = new InMemoryFriendStore();
-            storeInfo = "accounts in memory (lost when the server stops; use --db=db.properties for MySQL)";
-        } else {
-            DbConfig dbConfig = DbConfig.load(dbFile);
-            db = Database.open(dbConfig);
-            Schema.create(db);
-            MySqlUserStore mysqlUsers = new MySqlUserStore(db, new PasswordHasher(dbConfig.hashIterations()));
-            boolean seeded = mysqlUsers.addTestAccountsIfEmpty();
-            users = mysqlUsers;
-            friends = new MySqlFriendStore(db);
-            storeInfo = "accounts in MySQL " + dbConfig.url() + ", " + mysqlUsers.count() + " players"
-                    + (seeded ? " (test accounts added)" : "");
-        }
-        Database openedDb = db;
+        DbConfig dbConfig = DbConfig.load(dbFile);
+        Database db = Database.open(dbConfig);
+        Schema.create(db);
+        MySqlUserStore users = new MySqlUserStore(db, new PasswordHasher(dbConfig.hashIterations()));
+        boolean seeded = users.addTestAccountsIfEmpty();
+        MySqlFriendStore friends = new MySqlFriendStore(db);
+        String storeInfo = "accounts in MySQL, " + users.count() + " players"
+                + (seeded ? " (test accounts added)" : "");
 
         Lobby lobby = Lobby.start(users, friends, config);
         Server server = new Server(port, new MessageDispatcher(lobby), MessageLog.console());
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             lobby.stop();
-            if (openedDb != null) {
-                openedDb.close();
-            }
+            db.close();
             try {
                 server.close();
             } catch (IOException ignored) {

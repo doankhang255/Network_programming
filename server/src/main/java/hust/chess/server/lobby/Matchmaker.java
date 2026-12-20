@@ -3,15 +3,17 @@ package hust.chess.server.lobby;
 import hust.chess.common.protocol.Values.MatchMode;
 import hust.chess.server.session.Session;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
 
 /**
  * The matchmaking queues (C1). Only used by the Lobby thread, so not thread-safe.
  * <ul>
- *   <li>RANDOM: first come, first matched.</li>
+ *   <li>RANDOM: keep the oldest player first and shuffle all other candidates.</li>
  *   <li>RANKED: go through the queue from the player who has waited longest; pair them with the
  *       player whose rating is closest, if the gap is within the range of the one who waited longer
  *       (range = 100 + 50 × floor(waited / 10 s)).</li>
@@ -24,7 +26,7 @@ final class Matchmaker {
     record Entry(Session session, MatchMode mode, int rating, long joinedAt) {
     }
 
-    /** Two players to put in a game; {@code first} has waited longer. */
+    /** Two players to put in a game; {@code first} has waited longer in RANKED. */
     record Pair(Entry first, Entry second) {
     }
 
@@ -53,25 +55,35 @@ final class Matchmaker {
         return queue.size();
     }
 
-    /** Finds every pair that can be matched now and removes those players from the queue. */
-    List<Pair> match(long now) {
-        List<Pair> pairs = new ArrayList<>();
-        Set<Entry> taken = new HashSet<>();
+    boolean hasRandomPair() {
+        return queue.stream().filter(e -> e.mode() == MatchMode.RANDOM).limit(2).count() == 2;
+    }
 
-        Entry waitingRandom = null;
+    List<Pair> matchRandom(Random random) {
+        List<Entry> pool = new ArrayList<>();
         for (Entry entry : queue) {
-            if (entry.mode() != MatchMode.RANDOM) {
-                continue;
-            }
-            if (waitingRandom == null) {
-                waitingRandom = entry;
-            } else {
-                pairs.add(new Pair(waitingRandom, entry));
-                taken.add(waitingRandom);
-                taken.add(entry);
-                waitingRandom = null;
+            if (entry.mode() == MatchMode.RANDOM) {
+                pool.add(entry);
             }
         }
+        if (pool.size() < 2) {
+            return List.of();
+        }
+        // Keep the oldest player in the draw even for an odd pool. Their opponent
+        // is uniform over the other candidates, as are the remaining pairings.
+        Collections.shuffle(pool.subList(1, pool.size()), random);
+        List<Pair> pairs = new ArrayList<>();
+        for (int i = 1; i < pool.size(); i += 2) {
+            pairs.add(new Pair(pool.get(i - 1), pool.get(i)));
+        }
+        Entry leftover = pool.size() % 2 == 1 ? pool.get(pool.size() - 1) : null;
+        queue.removeIf(e -> e.mode() == MatchMode.RANDOM && e != leftover);
+        return pairs;
+    }
+
+    List<Pair> matchRanked(long now) {
+        List<Pair> pairs = new ArrayList<>();
+        Set<Entry> taken = new HashSet<>();
 
         List<Entry> ranked = queue.stream().filter(e -> e.mode() == MatchMode.RANKED).toList();
         for (int i = 0; i < ranked.size(); i++) {

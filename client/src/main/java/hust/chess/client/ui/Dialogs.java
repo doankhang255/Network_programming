@@ -38,11 +38,18 @@ final class Dialogs {
         dialog.setUndecorated(true);
 
         JPanel content = new JPanel(new BorderLayout(0, 18));
-        content.setBackground(Theme.BACKGROUND);
+        content.setBackground(Theme.SURFACE);
         content.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(Theme.SURFACE_2, 2), BorderFactory.createEmptyBorder(22, 26, 20, 26)));
         JLabel heading = Widgets.title(title, 22);
-        content.add(heading, BorderLayout.NORTH);
+        JPanel head = Widgets.clear(new BorderLayout(16, 0));
+        FlatButton close = Widgets.iconButton(Icons.Glyph.CLOSE, Kind.GHOST, "Đóng", 18);
+        close.addActionListener(e -> dialog.dispatchEvent(new java.awt.event.WindowEvent(dialog,
+                java.awt.event.WindowEvent.WINDOW_CLOSING)));
+        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        head.add(heading, BorderLayout.CENTER);
+        head.add(close, BorderLayout.EAST);
+        content.add(head, BorderLayout.NORTH);
         content.add(body, BorderLayout.CENTER);
         if (buttons.length > 0) {
             JPanel row = Widgets.clear(new FlowLayout(FlowLayout.RIGHT, 8, 0));
@@ -67,7 +74,7 @@ final class Dialogs {
                 dialog.setLocation(p.x + e.getX() - start[0].x, p.y + e.getY() - start[0].y);
             }
         });
-        content.registerKeyboardAction(e -> dialog.dispose(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
+        content.registerKeyboardAction(e -> close.doClick(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
                 JComponent.WHEN_IN_FOCUSED_WINDOW);
         dialog.pack();
         dialog.setLocationRelativeTo(window);
@@ -75,7 +82,7 @@ final class Dialogs {
     }
 
     static JLabel text(String html) {
-        JLabel label = Widgets.label("<html><div style='width:320px'>" + html + "</div></html>", Font.PLAIN, 17,
+        JLabel label = Widgets.label("<html><div style='width:270px'>" + html + "</div></html>", Font.PLAIN, 17,
                 Theme.TEXT_2);
         return label;
     }
@@ -145,39 +152,68 @@ final class Dialogs {
                     b.repaint();
                 }
             });
-            grid.add(b);
+            JPanel piece = Widgets.clear(new BorderLayout(0, 6));
+            piece.add(b, BorderLayout.CENTER);
+            JLabel label = Widgets.label(names[i], Font.PLAIN, 14, Theme.TEXT_2);
+            label.setHorizontalAlignment(JLabel.CENTER);
+            piece.add(label, BorderLayout.SOUTH);
+            grid.add(piece);
         }
         FlatButton cancel = Widgets.button("Hủy", Kind.GHOST);
-        holder[0] = create(owner, "Phong thành", grid, cancel);
+        holder[0] = create(owner, "Phong cấp", grid, cancel);
         cancel.addActionListener(e -> holder[0].dispose());
         holder[0].setVisible(true);
         return choice[0];
     }
 
-    /**
-     * F2: the end of the game, big: an icon, "CHIẾN THẮNG" / "THẤT BẠI" / "HÒA" in upper case, the reason and the
-     * Elo change; "Xem bàn" closes it (the board stays on the screen), "Về sảnh" goes back to the lobby.
-     */
+    private static JPanel resultPlayer(String name) {
+        JPanel panel = Widgets.clear(new java.awt.GridBagLayout());
+        var c = new java.awt.GridBagConstraints();
+        c.gridx = 0;
+        Widgets.Avatar avatar = new Widgets.Avatar(42);
+        avatar.setPlayerName(name);
+        panel.add(avatar, c);
+        JLabel label = Widgets.title(name, 15);
+        label.setPreferredSize(new Dimension(128, 28));
+        label.setHorizontalAlignment(JLabel.CENTER);
+        label.setToolTipText(name);
+        panel.add(label, c);
+        return panel;
+    }
+
+    /** F2: final score from the local player's perspective and actions for this match. */
     static void result(Component owner, Icons.Glyph glyph, String title, java.awt.Color tone, String reason,
-                       String rating, java.awt.Color ratingTone, Runnable toLobby) {
+                       String rating, java.awt.Color ratingTone, String me, String opponent, String score,
+                       Runnable toLobby, Runnable newGame) {
         JPanel body = Widgets.clear(new java.awt.GridBagLayout());
         java.awt.GridBagConstraints c = new java.awt.GridBagConstraints();
         c.gridx = 0;
         c.insets = new java.awt.Insets(0, 0, 4, 0);
-        JLabel icon = new JLabel(Icons.of(glyph, 64, tone));
-        body.add(icon, c);
-        JLabel big = Widgets.title(title, 40);
+        JLabel big = Widgets.title(title, 26);
+        big.setIcon(Icons.of(glyph, 32, tone));
+        big.setIconTextGap(10);
         big.setForeground(tone);
         body.add(big, c);
-        body.add(Widgets.label(Texts.capitalize(reason), Font.BOLD, 20, Theme.TEXT_2), c);
+        JPanel pair = Widgets.clear(new BorderLayout(18, 0));
+        pair.add(resultPlayer(me), BorderLayout.WEST);
+        pair.add(Widgets.title(score, 26), BorderLayout.CENTER);
+        pair.add(resultPlayer(opponent), BorderLayout.EAST);
+        pair.setBorder(BorderFactory.createEmptyBorder(16, 0, 16, 0));
+        body.add(pair, c);
+        body.add(Widgets.label(Texts.capitalize(reason), Font.PLAIN, 16, Theme.TEXT_2), c);
         c.insets = new java.awt.Insets(10, 0, 6, 0);
-        body.add(Widgets.label(rating, Font.BOLD, 24, ratingTone), c);
+        body.add(Widgets.label(rating, Font.BOLD, 17, ratingTone), c);
         body.setBorder(BorderFactory.createEmptyBorder(6, 40, 6, 40));
-        FlatButton look = Widgets.button("Xem bàn", Kind.SECONDARY);
+        FlatButton look = Widgets.button("Xem lại", Kind.SECONDARY);
         look.setGlyph(Icons.Glyph.EYE, 18);
         FlatButton lobby = Widgets.button("Về sảnh", Kind.PRIMARY);
         lobby.setGlyph(Icons.Glyph.HOME, 18);
-        JDialog d = create(owner, "Kết thúc ván", body, look, lobby);
+        FlatButton again = Widgets.button("Ván mới", Kind.GOLD);
+        JDialog d = create(owner, "Kết thúc ván", body, look, again, lobby);
+        again.addActionListener(e -> {
+            d.dispose();
+            newGame.run();
+        });
         look.addActionListener(e -> d.dispose());
         lobby.addActionListener(e -> {
             d.dispose();

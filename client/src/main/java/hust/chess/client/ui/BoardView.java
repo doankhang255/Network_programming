@@ -26,7 +26,7 @@ import javax.swing.SwingUtilities;
  */
 final class BoardView extends JComponent {
 
-    private final LocalBoard board;
+    private LocalBoard board;
     private final Consumer<String> onMove;
 
     private Colour bottom = Colour.WHITE;
@@ -71,6 +71,12 @@ final class BoardView extends JComponent {
     }
 
     /** The player's colour is drawn at the bottom. */
+    void showBoard(LocalBoard position, String uci, boolean interactive) {
+        board = position;
+        setLastMove(uci);
+        setInteractive(interactive);
+    }
+
     void setPlayer(Colour colour) {
         this.myColour = colour;
         this.bottom = colour;
@@ -135,7 +141,7 @@ final class BoardView extends JComponent {
 
     /** Width of the wooden frame around the squares. */
     private int frame() {
-        return Math.max(8, Math.min(getWidth(), getHeight()) / 45);
+        return Math.max(4, Math.min(getWidth(), getHeight()) / 90);
     }
 
     private int cell() {
@@ -220,7 +226,7 @@ final class BoardView extends JComponent {
         g.setColor(new Color(0x111214));
         g.setStroke(new BasicStroke(2f));
         g.drawRect(ox - 1, oy - 1, c * 8 + 1, c * 8 + 1);
-        g.setClip(new java.awt.Rectangle(ox, oy, c * 8, c * 8));
+        g.clip(new java.awt.geom.RoundRectangle2D.Float(ox, oy, c * 8, c * 8, 14, 14));
         int[] check = board.checkedKing();
         Font coordFont = Theme.font(Font.BOLD, Math.max(10f, c * 0.17f));
         for (int row = 0; row < 8; row++) {
@@ -293,7 +299,7 @@ final class BoardView extends JComponent {
         if (myTurn && interactive) { // my turn: the frame lights up
             g.setClip(null);
             g.setColor(Theme.LIME);
-            g.setStroke(new BasicStroke(Math.max(4f, f * 0.55f)));
+            g.setStroke(new BasicStroke(Math.max(2f, f * 0.4f)));
             g.drawRoundRect(ox - f / 2, oy - f / 2, c * 8 + f, c * 8 + f, 10, 10);
         }
         g.dispose();

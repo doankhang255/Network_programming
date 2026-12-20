@@ -29,6 +29,9 @@ public interface ChessRules {
      */
     Optional<Outcome> play(String uci);
 
+    /** Roll back the last legal move if persistence failed before MOVED. */
+    void undoMove();
+
     /** Side to move. */
     Colour turn();
 

@@ -4,6 +4,7 @@ import hust.chess.server.game.GameRecord;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Player accounts (table {@code users}: id PRIMARY KEY, username UNIQUE and not case-sensitive,
@@ -77,5 +78,14 @@ public interface UserStore {
      * F2 step 2: in one transaction, adds the game to {@code games} and, for a RANKED game, saves both
      * new ratings. Not called for an ABORTED game.
      */
-    void saveGame(GameRecord game);
+    default void saveGame(GameRecord game) {
+        saveGame(game, UUID.randomUUID());
+    }
+
+    void saveGame(GameRecord game, UUID matchId);
+
+    record MoveRecord(UUID matchId, int ply, String room, String player, String uci,
+                      String fen, long whiteMs, long blackMs) {}
+
+    void saveMove(MoveRecord move);
 }

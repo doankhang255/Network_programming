@@ -10,8 +10,10 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.Map;
 import java.util.Optional;
 
@@ -223,13 +225,33 @@ public final class MySqlUserStore implements UserStore {
         });
     }
 
+    @Override
+    public void saveMove(MoveRecord move) {
+        db.withConnection(c -> {
+            try (PreparedStatement s = c.prepareStatement(
+                    "INSERT INTO game_moves (match_uuid, ply, room, player_id, uci, fen, white_ms, black_ms)"
+                            + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)")) {
+                s.setString(1, move.matchId().toString());
+                s.setInt(2, move.ply());
+                s.setString(3, move.room());
+                s.setString(4, move.player());
+                s.setString(5, move.uci());
+                s.setString(6, move.fen());
+                s.setLong(7, move.whiteMs());
+                s.setLong(8, move.blackMs());
+                s.executeUpdate();
+            }
+            return null;
+        });
+    }
+
     /** F2: one row in games and, for RANKED, both new ratings, in one transaction (all or nothing). */
     @Override
-    public void saveGame(GameRecord game) {
+    public void saveGame(GameRecord game, UUID matchId) {
         db.inTransaction(c -> {
             try (PreparedStatement s = c.prepareStatement(
                     "INSERT INTO games (room, white_id, black_id, mode, result, reason, white_change, black_change,"
-                            + " started_at, ended_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+                            + " started_at, ended_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", Statement.RETURN_GENERATED_KEYS)) {
                 s.setString(1, game.room());
                 s.setString(2, game.whiteId());
                 s.setString(3, game.blackId());
@@ -241,6 +263,16 @@ public final class MySqlUserStore implements UserStore {
                 s.setTimestamp(9, new Timestamp(game.startedAt()));
                 s.setTimestamp(10, new Timestamp(game.endedAt()));
                 s.executeUpdate();
+                try (ResultSet keys = s.getGeneratedKeys();
+                     PreparedStatement link = c.prepareStatement(
+                             "UPDATE game_moves SET game_id = ? WHERE match_uuid = ? AND game_id IS NULL")) {
+                    if (!keys.next()) {
+                        throw new SQLException("Missing game id");
+                    }
+                    link.setInt(1, keys.getInt(1));
+                    link.setString(2, matchId.toString());
+                    link.executeUpdate();
+                }
             }
             if (game.ranked()) {
                 try (PreparedStatement s = c.prepareStatement(

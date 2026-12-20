@@ -95,20 +95,23 @@ class MySqlEndToEndTest {
         minh.clear();
 
         send(alice, "ADD_FRIEND|1002");
+        assertEquals("FRIEND_SENT|1002", alice.last());
+        alice.clear();
+        send(minh, "ACCEPT_FRIEND|1009");
         assertEquals(List.of("ADD_FRIEND_OK|1002|minh", "ONLINE_LIST|1|1002:minh:1450:IDLE:Y"), alice.lines());
         alice.clear();
 
         send(alice, "INVITE|1002");
         send(minh, "ACCEPT_INVITE|1009");
-        assertTrue(alice.lines().contains("MATCH_FOUND|1009-1002|WHITE|minh|1450|INVITE|600"), alice.lines().toString());
+        assertTrue(alice.lines().contains("MATCH_FOUND|R00000001|WHITE|minh|1450|INVITE|600"), alice.lines().toString());
         alice.clear();
         minh.clear();
 
-        send(alice, "MOVE|1009-1002|e2e4");
-        assertEquals("MOVED|1009-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|600000|600000",
+        send(alice, "MOVE|R00000001|e2e4");
+        assertEquals("MOVED|R00000001|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|600000|600000",
                 minh.lines().get(0));
-        send(minh, "RESIGN|1009-1002");
-        assertTrue(alice.lines().contains("GAME_OVER|1009-1002|WHITE_WIN|RESIGN|0")); // INVITE: no Elo
+        send(minh, "RESIGN|R00000001");
+        assertTrue(alice.lines().contains("GAME_OVER|R00000001|WHITE_WIN|RESIGN|0")); // INVITE: no Elo
         assertEquals(1200, users.findById("1009").orElseThrow().rating());
         assertEquals(1, users.gameCount(), "the INVITE game is saved in games");
     }
@@ -121,12 +124,12 @@ class MySqlEndToEndTest {
         send(khang, "FIND_MATCH|RANKED");
         send(minh, "FIND_MATCH|RANKED");
         clock.advanceSeconds(5); // scan
-        assertTrue(khang.lines().contains("MATCH_FOUND|1001-1002|WHITE|minh|1450|RANKED|600"), khang.lines().toString());
+        assertTrue(khang.lines().contains("MATCH_FOUND|R00000001|WHITE|minh|1450|RANKED|600"), khang.lines().toString());
         khang.clear();
 
-        send(khang, "RESIGN|1001-1002"); // the favourite loses: minh gains
+        send(khang, "RESIGN|R00000001"); // the favourite loses: minh gains
         String over = khang.lastOf("GAME_OVER");
-        assertTrue(over.startsWith("GAME_OVER|1001-1002|BLACK_WIN|RESIGN|-"), over);
+        assertTrue(over.startsWith("GAME_OVER|R00000001|BLACK_WIN|RESIGN|-"), over);
         int change = -Integer.parseInt(over.substring(over.lastIndexOf('|') + 1));
         assertTrue(change > 16, "upset should be worth more than 16, got " + change);
 
@@ -156,7 +159,7 @@ class MySqlEndToEndTest {
         send(minh, "FIND_MATCH|RANKED");
         clock.advanceSeconds(5);
         clock.advanceSeconds(30);
-        assertEquals("GAME_OVER|1001-1002|ABORTED|NO_FIRST_MOVE|0", khang.lastOf("GAME_OVER"));
+        assertEquals("GAME_OVER|R00000001|ABORTED|NO_FIRST_MOVE|0", khang.lastOf("GAME_OVER"));
         assertEquals(0, users.gameCount());
         assertEquals(1500, users.findById("1001").orElseThrow().rating());
     }
@@ -165,7 +168,10 @@ class MySqlEndToEndTest {
     void friendsAreKeptInMySql() {
         FakeSink khang = login("khang", "123456");
         send(khang, "ADD_FRIEND|1002");
-        assertEquals("ADD_FRIEND_OK|1002|minh", khang.lines().get(0));
+        assertEquals("FRIEND_SENT|1002", khang.last());
+        FakeSink minh = login("minh", "123456");
+        send(minh, "ACCEPT_FRIEND|1001");
+        assertTrue(friends.isFriend("1002", "1001"));
         assertTrue(friends.isFriend("1001", "1002"));
         khang.clear();
         send(khang, "ADD_FRIEND|1002");
@@ -188,7 +194,7 @@ class MySqlEndToEndTest {
                 assertEquals("LOGIN_OK|1200|1009", c.read());
                 assertEquals("ONLINE_LIST|0", c.read());
                 c.send("ADD_FRIEND|1001");
-                assertEquals("ADD_FRIEND_OK|1001|khang", c.read());
+                assertEquals("FRIEND_SENT|1001", c.read());
             }
         } finally {
             first.stop();
@@ -207,7 +213,7 @@ class MySqlEndToEndTest {
                     assertEquals("LOGIN_OK|1200|1009", c.read());
                     assertEquals("ONLINE_LIST|0", c.read());
                     c.send("ADD_FRIEND|1001");
-                    assertEquals("ADD_FRIEND_FAIL|ALREADY_FRIEND", c.read());
+                    assertEquals("ERROR|INVALID_STATE|ADD_FRIEND", c.read());
                 }
             } finally {
                 second.stop();

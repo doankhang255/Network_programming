@@ -16,11 +16,12 @@ import hust.chess.common.protocol.Values.MatchMode;
 import hust.chess.common.protocol.Values.RegisterFail;
 import hust.chess.server.auth.UserAccount;
 import hust.chess.server.auth.UserStore;
-import hust.chess.server.dispatch.StateTable;
+import hust.chess.server.dispatch.ServerValidator;
 import hust.chess.server.friend.FriendStore;
 import hust.chess.server.game.GameRoom;
 import hust.chess.server.session.Session;
 import hust.chess.server.session.SessionState;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -88,6 +89,15 @@ public final class Lobby implements GameRoom.Listener {
     /** The invitations each player has received, by invitee id, then by inviter id in the order they came. */
     private final Map<String, Map<String, Invitation>> incoming = new HashMap<>();
     private final Map<String, GameRoom> rooms = new HashMap<>();
+    public static final Duration RANDOM_WINDOW = Duration.ofMillis(500);
+    private final Map<String, String> waitingRooms = new HashMap<>();
+    private long nextRoom = 1;
+
+    private String newRoomId() {
+        return "R%08X".formatted(nextRoom++ & 0xffff_ffffL);
+    }
+
+    private Scheduler.Timer randomTimer;
     private Scheduler.Timer scanTimer;
     private ExecutorService ownThread;
     private Consumer<RuntimeException> onTaskFailure = e -> LOG.log(Level.SEVERE, "Lobby task failed", e);
@@ -136,6 +146,9 @@ public final class Lobby implements GameRoom.Listener {
     }
 
     public void stop() {
+        if (randomTimer != null) {
+            randomTimer.cancel();
+        }
         if (scanTimer != null) {
             scanTimer.cancel();
         }
@@ -167,9 +180,23 @@ public final class Lobby implements GameRoom.Listener {
      */
     public void handle(Session player, Message message) {
         MessageType type = message.type();
-        if (!StateTable.isAllowed(player.state(), type)) {
+        if (!ServerValidator.allowed(player, message)) {
             invalidState(player, type);
             return;
+        }
+        if (type == MessageType.FIND_MATCH && waitingRooms.containsKey(player.id())) {
+            invalidState(player, type);
+            return;
+        }
+        if (type == MessageType.INVITE || type == MessageType.CANCEL_INVITE
+                || type == MessageType.ACCEPT_INVITE || type == MessageType.DECLINE_INVITE) {
+            String owner = type == MessageType.INVITE || type == MessageType.CANCEL_INVITE
+                    ? player.id() : message.field(message.fields().size() - 1);
+            String requested = message.fields().size() == 2 ? message.field(0) : null;
+            if (!java.util.Objects.equals(requested, waitingRooms.get(owner))) {
+                invalidState(player, type);
+                return;
+            }
         }
         switch (type) {
             case REGISTER -> register(player, message);
@@ -179,10 +206,31 @@ public final class Lobby implements GameRoom.Listener {
             case LEADERBOARD -> leaderboard(player);
             case FIND_MATCH -> findMatch(player, message.enumField(0, MatchMode.class));
             case CANCEL_MATCH -> cancelMatch(player);
-            case INVITE -> invite(player, message.field(0));
-            case ACCEPT_INVITE -> acceptInvite(player, message.field(0));
-            case DECLINE_INVITE -> declineInvite(player, message.field(0));
-            case CANCEL_INVITE -> cancelInvite(player, message.field(0));
+            case ACCEPT_FRIEND, DECLINE_FRIEND -> answerFriend(player, message);
+            case CREATE_ROOM -> {
+                if (waitingRooms.containsKey(player.id()) || outgoing.containsKey(player.id())) {
+                    player.send(Message.of(MessageType.CREATE_ROOM_FAIL, "BUSY"));
+                } else {
+                    String room = newRoomId();
+                    waitingRooms.put(player.id(), room);
+                    player.send(Message.of(MessageType.CREATE_ROOM_OK, room));
+                }
+            }
+            case CLOSE_ROOM -> {
+                if (!waitingRooms.remove(player.id(), message.field(0))) {
+                    invalidState(player, type);
+                    return;
+                }
+                Invitation pending = outgoing.get(player.id());
+                if (pending != null) {
+                    cancelInvite(player, pending.invitee.id());
+                }
+                player.send(Message.of(MessageType.CLOSE_ROOM_OK, message.field(0)));
+            }
+            case INVITE -> invite(player, message.field(message.fields().size() - 1));
+            case ACCEPT_INVITE -> acceptInvite(player, message.field(message.fields().size() - 1));
+            case DECLINE_INVITE -> declineInvite(player, message.field(message.fields().size() - 1));
+            case CANCEL_INVITE -> cancelInvite(player, message.field(message.fields().size() - 1));
             default -> invalidState(player, type);
         }
     }
@@ -231,11 +279,9 @@ public final class Lobby implements GameRoom.Listener {
     public Message registerAnswer(Message message) {
         String username = message.field(0);
         String password = message.field(1);
-        if (!Protocol.isValidUsername(username)) {
-            return Messages.registerFail(RegisterFail.INVALID_USERNAME);
-        }
-        if (!Protocol.isValidPassword(password)) {
-            return Messages.registerFail(RegisterFail.INVALID_PASSWORD);
+        Optional<RegisterFail> failure = ServerValidator.credentials(message);
+        if (failure.isPresent()) {
+            return Messages.registerFail(failure.get());
         }
         UserStore.Registration registration = users.register(username, password);
         return registration.result() == UserStore.RegisterResult.OK
@@ -245,6 +291,9 @@ public final class Lobby implements GameRoom.Listener {
 
     /** A2 first half: the password check (the slow hash). Safe to call from any thread. */
     public Optional<UserAccount> authenticate(Message login) {
+        if (ServerValidator.credentials(login).isPresent()) {
+            return Optional.empty();
+        }
         return users.authenticate(login.field(0), login.field(1));
     }
 
@@ -272,9 +321,17 @@ public final class Lobby implements GameRoom.Listener {
             return;
         }
         online.put(account.get().id(), player);
-        friendsOfOnline.put(account.get().id(), new HashSet<>(friends.friendsOf(account.get().id())));
+        String id = account.get().id();
+        Set<String> confirmed = new HashSet<>(friends.friendsOf(id));
+        Set<String> received = new HashSet<>(friends.followersOf(id));
+        confirmed.retainAll(received);
+        received.removeAll(confirmed);
+        friendsOfOnline.put(id, confirmed);
         player.loggedIn(account.get());
         player.send(Messages.loginOk(account.get().rating(), account.get().id()));
+        for (String sender : received) {
+            users.findById(sender).ifPresent(u -> player.send(Message.of(MessageType.FRIEND_REQUEST, sender, u.username())));
+        }
         broadcastOnlineList();
     }
 
@@ -293,6 +350,9 @@ public final class Lobby implements GameRoom.Listener {
         if (matchmaker.remove(player)) {
             cancelMatchTimer(player);
         }
+        if (player.id() != null && online.get(player.id()) == player) {
+            waitingRooms.remove(player.id());
+        }
         endInvitations(player, InviteExpired.LEFT);
         String id = player.id();
         if (id != null && online.remove(id, player)) {
@@ -304,21 +364,53 @@ public final class Lobby implements GameRoom.Listener {
 
     // =========================== B. online list, friends, leaderboard ===========================
 
-    /** B2: one-way; works for players who are offline. If the new friend is online, the player gets a new ONLINE_LIST. */
+    /** One directed edge is pending. The recipient alone may add the reverse edge. */
     private void addFriend(Session player, String friendId) {
-        Optional<UserAccount> friend = users.findById(friendId);
-        if (friend.isEmpty()) {
+        if (users.findById(friendId).isEmpty()) {
             player.send(Messages.addFriendFail(AddFriendFail.USER_NOT_FOUND));
         } else if (friendId.equals(player.id())) {
             player.send(Messages.addFriendFail(AddFriendFail.SELF_TARGET));
-        } else if (!friends.add(player.id(), friendId)) {
+        } else if (friendsOfOnline.get(player.id()).contains(friendId)) {
             player.send(Messages.addFriendFail(AddFriendFail.ALREADY_FRIEND));
+        } else if (friends.isFriend(friendId, player.id()) || !friends.add(player.id(), friendId)) {
+            invalidState(player, MessageType.ADD_FRIEND);
         } else {
-            friendsOfOnline.computeIfAbsent(player.id(), k -> new HashSet<>()).add(friendId);
-            player.send(Messages.addFriendOk(friendId, friend.get().username()));
-            if (online.containsKey(friendId)) {
-                sendOnlineList(snapshot(), player);
+            player.send(Message.of(MessageType.FRIEND_SENT, friendId));
+            Session target = online.get(friendId);
+            if (target != null) {
+                target.send(Message.of(MessageType.FRIEND_REQUEST, player.id(), player.username()));
             }
+        }
+    }
+
+    private void answerFriend(Session player, Message request) {
+        String id = request.field(0);
+        String me = player.id();
+        if (!friends.isFriend(id, me) || friends.isFriend(me, id)) {
+            invalidState(player, request.type());
+            return;
+        }
+        Session other = online.get(id);
+        if (request.type() == MessageType.DECLINE_FRIEND) {
+            friends.remove(id, me);
+            player.send(Message.of(MessageType.FRIEND_DECLINED, id));
+            if (other != null) {
+                other.send(Message.of(MessageType.FRIEND_DECLINED, me));
+            }
+            return;
+        }
+        if (!friends.add(me, id)) {
+            invalidState(player, request.type());
+            return;
+        }
+        friendsOfOnline.get(me).add(id);
+        player.send(Messages.addFriendOk(id, users.findById(id).orElseThrow().username()));
+        if (other != null) {
+            friendsOfOnline.get(id).add(me);
+            other.send(Messages.addFriendOk(me, player.username()));
+            Snapshot current = snapshot();
+            sendOnlineList(current, player);
+            sendOnlineList(current, other);
         }
     }
 
@@ -409,7 +501,16 @@ public final class Lobby implements GameRoom.Listener {
         matchTimers.put(player, scheduler.schedule(config.matchTimeout(), () -> submit(() -> matchTimedOut(entry))));
         player.setState(SessionState.SEARCHING);
         broadcastOnlineList();
-        scan();
+        if (mode == MatchMode.RANKED) {
+            scan();
+        } else if (randomTimer == null && matchmaker.hasRandomPair()) {
+            // Later arrivals do not reset the deadline. Read the live queue after
+            // cancellations and disconnects have been processed by the lobby.
+            randomTimer = scheduler.schedule(RANDOM_WINDOW, () -> submit(() -> {
+                randomTimer = null;
+                startMatches(matchmaker.matchRandom(ThreadLocalRandom.current()));
+            }));
+        }
     }
 
     /** Timer task: still in the queue after 60 s → MATCH_TIMEOUT, back to IDLE. Ignored if already matched or cancelled. */
@@ -434,9 +535,13 @@ public final class Lobby implements GameRoom.Listener {
         broadcastOnlineList();
     }
 
-    /** Runs on every FIND_MATCH and every {@code scanInterval}. */
+    /** Runs on every ranked request and every {@code scanInterval}. */
     void scan() {
-        for (Matchmaker.Pair pair : matchmaker.match(scheduler.now())) {
+        startMatches(matchmaker.matchRanked(scheduler.now()));
+    }
+
+    private void startMatches(List<Matchmaker.Pair> pairs) {
+        for (Matchmaker.Pair pair : pairs) {
             cancelMatchTimer(pair.first().session());
             cancelMatchTimer(pair.second().session());
             GameMode mode = pair.first().mode() == MatchMode.RANKED ? GameMode.RANKED : GameMode.RANDOM;
@@ -452,31 +557,39 @@ public final class Lobby implements GameRoom.Listener {
     }
 
     /**
-     * C2: random colours, room {@code <white id>-<black id>}, both PLAYING, MATCH_FOUND to each (with the clock),
-     * every other invitation of the two players ends (the other players get INVITE_EXPIRED|id|ACCEPTED_OTHER),
-     * white's first-move timer starts, then one ONLINE_LIST to everybody after both changed state.
+     * C2: random colours, server-issued room code, both PLAYING, white's first-move timer starts,
+     * MATCH_FOUND to each (with the clock), every other invitation of the two players ends (the other players get
+     * INVITE_EXPIRED|id|ACCEPTED_OTHER), then one ONLINE_LIST to everybody after both changed state.
      */
     private void startGame(Session first, Session second, GameMode mode) {
         boolean firstWhite = firstPlaysWhite.getAsBoolean();
         Session white = firstWhite ? first : second;
         Session black = firstWhite ? second : first;
-        GameRoom room = new GameRoom(white, black, mode, users, this, scheduler, config.clock(), config.firstMoveTimeout());
+        String code = waitingRooms.remove(first.id());
+        waitingRooms.remove(second.id());
+        if (code == null) {
+            code = newRoomId();
+        }
+        GameRoom room = new GameRoom(white, black, mode, users, this, new hust.chess.server.game.ChesslibRules(),
+                scheduler, config.clock(), config.firstMoveTimeout(), code);
         rooms.put(room.id(), room);
         white.startGame(room);
         black.startGame(room);
+        // before MATCH_FOUND leaves: white may answer with a MOVE (reader thread) while this task still runs,
+        // and starting the room after that move would replace black's clock by the first-move timer
+        room.start();
         int clock = config.clockSeconds();
         white.send(Messages.matchFound(room.id(), Colour.WHITE, black.username(), black.rating(), mode, clock));
         black.send(Messages.matchFound(room.id(), Colour.BLACK, white.username(), white.rating(), mode, clock));
         endInvitations(white, InviteExpired.ACCEPTED_OTHER);
         endInvitations(black, InviteExpired.ACCEPTED_OTHER);
-        room.start();
         broadcastOnlineList();
     }
 
     // =========================== D. invitations ===========================
 
     /**
-     * D1: only a player the inviter has added as a friend (B2), online and not SEARCHING / PLAYING.
+     * D1: only a confirmed friend (B2), online and not SEARCHING / PLAYING.
      * Checks in this order, first failure wins: USER_NOT_FOUND, SELF_TARGET, NOT_FRIEND, OFFLINE,
      * INVITE_PENDING (the inviter already has an invitation out, even to the same player), BUSY (the invitee is
      * SEARCHING or PLAYING). A player may receive several invitations at once, each with its own 30 s timer.
@@ -490,7 +603,7 @@ public final class Lobby implements GameRoom.Listener {
             fail = InviteFail.USER_NOT_FOUND;
         } else if (inviteeId.equals(inviter.id())) {
             fail = InviteFail.SELF_TARGET;
-        } else if (!friends.isFriend(inviter.id(), inviteeId)) {
+        } else if (!friendsOfOnline.get(inviter.id()).contains(inviteeId)) {
             fail = InviteFail.NOT_FRIEND;
         } else if (invitee == null) {
             fail = InviteFail.OFFLINE;
@@ -514,7 +627,9 @@ public final class Lobby implements GameRoom.Listener {
         incoming.computeIfAbsent(inviteeId, k -> new LinkedHashMap<>()).put(inviter.id(), invitation);
         invitation.timer = scheduler.schedule(config.inviteTimeout(), () -> submit(() -> inviteTimedOut(invitation)));
         inviter.send(Messages.inviteOk(inviteeId));
-        invitee.send(Messages.invited(inviter.id(), inviter.username()));
+        String room = waitingRooms.get(inviter.id());
+        invitee.send(room == null ? Messages.invited(inviter.id(), inviter.username())
+                : Message.of(MessageType.INVITED, room, inviter.id(), inviter.username()));
     }
 
     /**

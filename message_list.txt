@@ -1,11 +1,30 @@
-MESSAGE LIST – ĐÃ THAY
-======================
+ONLINE CHESS • A–G
+C → S là yêu cầu từ client. S → C là phản hồi hoặc sự kiện từ server.
+Xem PROTOCOL.md để biết định dạng trường, trạng thái và ví dụ.
 
-File này là bản cũ (29/11, có CHANGE_ID, REGISTER tự chọn id, ONLINE_LIST chỉ có bạn bè).
-Bản dùng để code từ 01/12/2026:
+A • Tài khoản
+C → S   REGISTER LOGIN
+S → C   REGISTER_OK REGISTER_FAIL LOGIN_OK LOGIN_FAIL
 
-  - Message_list_Online_Chess.pdf           (bản đầy đủ, 28/11/2026)
-  - Message_list_Online_Chess_ban_ngan.pdf  (bản ngắn)
-  - PROTOCOL.md                             (tóm tắt + các chỗ đã chọn khi code)
+B • Người chơi, kết bạn hai chiều và xếp hạng
+C → S   ADD_FRIEND ACCEPT_FRIEND DECLINE_FRIEND LEADERBOARD
+S → C   ONLINE_LIST FRIEND_SENT FRIEND_REQUEST FRIEND_DECLINED ADD_FRIEND_OK ADD_FRIEND_FAIL LEADERBOARD
 
-Bản cũ vẫn xem được trong lịch sử git: git show HEAD:message_list.txt
+C • Tìm trận
+C → S   FIND_MATCH CANCEL_MATCH
+S → C   FIND_MATCH_OK MATCH_TIMEOUT MATCH_FOUND CANCEL_MATCH_OK
+
+D • Phòng chờ và lời mời
+C → S   CREATE_ROOM CLOSE_ROOM INVITE ACCEPT_INVITE DECLINE_INVITE CANCEL_INVITE
+S → C   CREATE_ROOM_OK CREATE_ROOM_FAIL CLOSE_ROOM_OK INVITE_OK INVITE_FAIL INVITED INVITE_DECLINED INVITE_EXPIRED CANCEL_INVITE_OK
+
+E • Đăng xuất
+C → S   LOGOUT
+Server đóng kết nối và cập nhật ONLINE_LIST của người còn lại.
+
+F • Trong ván
+C → S   MOVE OFFER_DRAW ACCEPT_DRAW DECLINE_DRAW RESIGN
+S → C   MOVED MOVE_REJECTED GAME_OVER DRAW_OFFERED DRAW_DECLINED
+
+G • Lỗi
+S → C   ERROR

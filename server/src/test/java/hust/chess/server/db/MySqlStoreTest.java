@@ -128,6 +128,41 @@ class MySqlStoreTest {
     }
 
     @Test
+    void movesAreDurableBeforeGameOverAndRepeatedRoomsStaySeparate() {
+        users.register("alice", "secret1");
+        users.register("bob", "secret2");
+        var first = java.util.UUID.randomUUID();
+        var second = java.util.UUID.randomUUID();
+        var rules = new hust.chess.server.game.ChesslibRules();
+        String fen = rules.play("e2e4").orElseThrow().fen();
+        var move = new hust.chess.server.auth.UserStore.MoveRecord(first, 1, "1001-1002", "1001",
+                "e2e4", fen, 600000, 600000);
+        users.saveMove(move);
+        assertThrows(StoreException.class, () -> users.saveMove(move));
+        users.saveMove(new hust.chess.server.auth.UserStore.MoveRecord(second, 1, "1001-1002",
+                "1001", "e2e4", fen, 600000, 600000));
+        try (Database again = Database.open(TestDb.config())) {
+            assertEquals(2, countMoves(again, "game_id IS NULL"));
+            GameRecord game = new GameRecord("1001-1002", "1001", "1002", GameMode.RANDOM,
+                    GameResult.WHITE_WIN, EndReason.RESIGN, 0, 0, 1200, 1200, 1000, 2000);
+            users.saveGame(game, first);
+            assertEquals(1, countMoves(again, "game_id IS NULL"));
+            users.saveGame(game, second);
+            assertEquals(2, countMoves(again, "game_id IS NOT NULL AND ply=1 AND uci='e2e4'"));
+        }
+    }
+
+    private int countMoves(Database database, String condition) {
+        return database.withConnection(c -> {
+            try (var s = c.createStatement();
+                 var rows = s.executeQuery("SELECT COUNT(*) FROM game_moves WHERE " + condition)) {
+                rows.next();
+                return rows.getInt(1);
+            }
+        });
+    }
+
+    @Test
     void gameAndRatingsAreSavedTogether() {
         users.register("alice", "secret1");
         users.register("bob", "secret2");

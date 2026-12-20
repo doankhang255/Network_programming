@@ -83,7 +83,7 @@ public final class MessageDispatcher implements ConnectionListener {
             return;
         }
         GameRoom room = session.room();
-        if (!StateTable.isAllowed(session.state(), type) || room == null) {
+        if (!ServerValidator.allowed(session, message) || room == null) {
             session.send(Messages.error(ErrorCode.INVALID_STATE, type.name()));
             return;
         }
