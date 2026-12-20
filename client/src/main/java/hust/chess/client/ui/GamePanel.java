@@ -62,6 +62,7 @@ final class GamePanel extends JPanel {
     private final JLabel modeLabel = Widgets.title(" ", 18);
     private final JLabel roomLabel = Widgets.label(" ", Font.PLAIN, 14, Theme.TEXT_3);
     private final JLabel status = Widgets.label(" ", Font.BOLD, 16, Theme.TEXT);
+    private String statusText = " ";
     private final DefaultListModel<String[]> moves = new DefaultListModel<>();
     private final JList<String[]> moveList = new JList<>(moves);
     private final FlatButton offerDraw = Widgets.button("½   Hòa", Kind.SECONDARY);
@@ -158,6 +159,11 @@ final class GamePanel extends JPanel {
         JPanel south = Widgets.clear(new BorderLayout(0, 10));
         status.setHorizontalAlignment(JLabel.CENTER);
         south.add(status, BorderLayout.NORTH);
+        south.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override public void componentResized(java.awt.event.ComponentEvent e) {
+                renderStatus();
+            }
+        });
 
         drawBox.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
         drawBox.add(drawTitle, BorderLayout.NORTH);
@@ -522,9 +528,8 @@ final class GamePanel extends JPanel {
             long left = Protocol.FIRST_MOVE_SECONDS - (System.nanoTime() - matchFoundNanos) / 1_000_000_000L;
             if (left >= 0) {
                 String countdown = (myColour == Colour.WHITE ? "Nước đầu · " : "Chờ Trắng · ") + left + " giây";
-                if (!countdown.equals(status.getText())) {
-                    status.setForeground(Theme.TEXT_2);
-                    status.setText(countdown);
+                if (!countdown.equals(statusText)) {
+                    info(countdown, false);
                 }
             }
         }
@@ -541,8 +546,35 @@ final class GamePanel extends JPanel {
 
     void info(String text, boolean error) {
         status.setForeground(error ? new Color(0xFF6B6B) : Theme.TEXT_2);
-        status.setText("<html><div style='width:" + Math.max(100, status.getWidth() > 0
-                ? (int) (status.getWidth() * 0.72) : 205) + "px'>" + text + "</div></html>");
+        statusText = text;
+        renderStatus();
+    }
+
+    /**
+     * Breaks the status line into lines that fit the real width of the side column, measured with the label's
+     * font (an HTML width in px does not match the screen exactly, so the last word could be cut off).
+     */
+    private void renderStatus() {
+        int width = status.getParent() == null ? 0 : status.getParent().getWidth();
+        if (width <= 0) {
+            width = 270; // not laid out yet: the side column is 310 px minus its padding
+        }
+        width -= 4; // a little room so a line never touches the edge
+        FontMetrics fm = status.getFontMetrics(status.getFont());
+        StringBuilder html = new StringBuilder("<html>");
+        StringBuilder line = new StringBuilder();
+        for (String word : statusText.trim().split(" +")) {
+            if (line.length() > 0 && fm.stringWidth(line + " " + word) > width) {
+                html.append(line).append(" <br>");
+                line.setLength(0);
+            }
+            if (line.length() > 0) {
+                line.append(' ');
+            }
+            line.append(word);
+        }
+        html.append(line.length() > 0 ? line : " ").append("</html>");
+        status.setText(html.toString());
     }
 
     // ------------------------------------------------------------------ parts

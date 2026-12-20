@@ -1,35 +1,36 @@
 @startuml 05_seq_ranked_match
 !include ../../style.iuml
 autonumber
-title Sequence – Ranked match: find opponent, server creates game room
+title Sequence – Ranked match: find an opponent, the Lobby opens a game room
 
-participant "Client A\n(rating 1500)" as A
-box "Server" #fbfcfe
+participant "Client A\n(id 1001, rating 1500)" as A
+box "Server – Lobby thread" #fbfcfe
   participant "Matchmaking\n(ranked queue)" as MM
-  participant "Game room manager" as GRM
+  participant "startGame" as GRM
 end box
-participant "Client B\n(rating 1650)" as B
+participant "Client B\n(id 1002, rating 1650)" as B
 
 A -> MM : FIND_MATCH|RANKED
-MM -> MM : A: IDLE -> SEARCHING\nrange ±100
-MM --> A : SEARCHING|RANKED
+MM -> MM : A: IDLE -> SEARCHING\n60 s timer starts
+MM --> A : FIND_MATCH_OK|RANKED
 B -> MM : FIND_MATCH|RANKED
-MM -> MM : B: IDLE -> SEARCHING\nrange ±100
-MM --> B : SEARCHING|RANKED
+MM -> MM : B: IDLE -> SEARCHING\n60 s timer starts
+MM --> B : FIND_MATCH_OK|RANKED
 
-loop every 1 s until a pair is found
-  MM -> MM : for each waiting player:\nrange = 100 + 100 × (seconds waited / 10)
-  MM -> MM : |1500 − 1650| = 150\n0–9 s: 150 > 100, keep waiting\n10 s: 150 ≤ 200, match!
+loop every 5 s (and on every FIND_MATCH) until a pair is found
+  MM -> MM : range of the player who waited longer:\n100 + 50 × floor(seconds waited / 10)
+  MM -> MM : |1500 − 1650| = 150\n0–9 s: 150 > 100, keep waiting\n10 s: 150 ≤ 150, match!
 end
 
-MM -> GRM : createGameRoom(A, B, RANKED)
-GRM -> GRM : game room 12 = PLAYING\ncolours at random: A = WHITE
-GRM --> A : MATCH_FOUND|12|WHITE|<B's name>|1650
-GRM --> B : MATCH_FOUND|12|BLACK|<A's name>|1500
+MM -> GRM : startGame(A, B, RANKED)
+GRM -> GRM : colours at random: A = WHITE\nroom 1001-1002, both PLAYING\nwhite's 30 s for the first move start
+GRM --> A : MATCH_FOUND|1001-1002|WHITE|<B's name>|1650|RANKED|600
+GRM --> B : MATCH_FOUND|1001-1002|BLACK|<A's name>|1500|RANKED|600
+GRM --> A : ONLINE_LIST (to everybody online)
 
 note over A, B
-  Before a match is found, CANCEL_MATCH removes the player
-  from the queue (SEARCHING -> IDLE).
+  Before a match is found: CANCEL_MATCH -> CANCEL_MATCH_OK (SEARCHING -> IDLE);
+  after 60 s without a match: MATCH_TIMEOUT|RANKED (-> IDLE).
   FIND_MATCH|RANDOM works the same way without the rating range
   (first come, first matched) and the game is unrated.
 end note

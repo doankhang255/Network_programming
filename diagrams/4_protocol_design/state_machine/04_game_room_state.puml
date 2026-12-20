@@ -1,28 +1,34 @@
 @startuml 04_game_room_state
 !include ../../style.iuml
 hide empty description
-title Game room state machine (one per match, many in parallel)
+title Game room state machine (one per game, many in parallel)
 
 state "<b>FINISHED</b>" as FINISHED
+state "<b>ABORTED</b>" as ABORTED
 state "<b>CLOSED</b>" as CLOSED
 
-[*] --> WHITE_TURN : server creates room\n(match found / invite accepted)\ncolours chosen at random
+[*] --> FIRST_MOVE : Lobby creates room <white id>-<black id>\n(match found / invitation accepted)\ncolours chosen at random
 
 state "<b>PLAYING</b>" as PLAYING {
-  state "<b>WHITE_TURN</b>" as WHITE_TURN : accepts MOVE from white\nillegal move -> MOVE_REJECTED
-  state "<b>BLACK_TURN</b>" as BLACK_TURN : accepts MOVE from black\nillegal move -> MOVE_REJECTED
+  state "<b>FIRST_MOVE</b>" as FIRST_MOVE : white has 30 s\nfor the first move\n(clocks not running)
+  state "<b>WHITE_TURN</b>" as WHITE_TURN : white's clock runs\nillegal move -> MOVE_REJECTED
+  state "<b>BLACK_TURN</b>" as BLACK_TURN : black's clock runs\nillegal move -> MOVE_REJECTED
+  FIRST_MOVE --> BLACK_TURN : white\nmoves
   WHITE_TURN --> BLACK_TURN : white\nmoves
   BLACK_TURN --> WHITE_TURN : black\nmoves
 }
 
-PLAYING --> FINISHED : checkmate · stalemate (draw)\ndraw agreed · resign / leave\nconnection lost
-FINISHED --> CLOSED : GAME_OVER sent to both,\nElo updated (ranked only),\ngame saved
-CLOSED --> [*] : players go back\nto their own rooms
+FIRST_MOVE --> ABORTED : 30 s without\na first move
+PLAYING --> FINISHED : checkmate · stalemate · draw rule\ndraw agreed · resign · time out\nconnection lost
+ABORTED --> CLOSED : GAME_OVER ABORTED|NO_FIRST_MOVE|0\nno Elo, not saved
+FINISHED --> CLOSED : Elo (ranked only),\ngame + ratings saved (one transaction),\nboth players IDLE, GAME_OVER to both
+CLOSED --> [*] : Lobby sends ONLINE_LIST\nand drops the room
 
 note right of PLAYING
+  Clock: 10 min per side, no increment.
   OFFER_DRAW / ACCEPT_DRAW / DECLINE_DRAW
-  and RESIGN are accepted in both turns.
-  Every message to this room is handled
-  under the room's own lock.
+  and RESIGN are accepted on both turns.
+  Every message to this room (and its timers)
+  is handled under the room's own lock.
 end note
 @enduml

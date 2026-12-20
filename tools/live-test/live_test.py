@@ -1167,6 +1167,29 @@ def _():
     return r[:80]
 
 
+@case("B", "B2 ADD_FRIEND giữa ván RANDOM (hai bên xác nhận) → ADD_FRIEND_OK, ONLINE_LIST có cờ Y, ván vẫn tiếp tục")
+def _():
+    a, b = fresh(), fresh()
+    for player in (a, b):
+        player.send("FIND_MATCH|RANDOM")
+        player.expect(r"FIND_MATCH_OK\|RANDOM")
+    match = a.expect(r"MATCH_FOUND\|.*", 4).split("|")
+    room = match[1]
+    w, bl = (a, b) if match[2] == "WHITE" else (b, a)
+    b.expect(rf"MATCH_FOUND\|{room}\|.*", 4)
+    b.send(f"ADD_FRIEND|{a.id}")
+    b.expect(rf"FRIEND_SENT\|{a.id}")
+    a.expect(rf"FRIEND_REQUEST\|{b.id}\|{b.name}")
+    a.send(f"ACCEPT_FRIEND|{b.id}")
+    a.expect(rf"ADD_FRIEND_OK\|{b.id}\|{b.name}")
+    a.expect(rf"ONLINE_LIST\|.*{b.id}:{b.name}:\d+:PLAYING:Y.*", skip_online=False)
+    r = b.expect(rf"ADD_FRIEND_OK\|{a.id}\|{a.name}")
+    b.expect(rf"ONLINE_LIST\|.*{a.id}:{a.name}:\d+:PLAYING:Y.*", skip_online=False)
+    play(room, w, bl, ["e2e4"])
+    bye(a, b)
+    return r
+
+
 @case("E", "E1 LOGOUT giữa ván → ERROR|INVALID_STATE (phải xin thua trước)")
 def _():
     a, b = fresh(), fresh()

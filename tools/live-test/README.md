@@ -1,7 +1,7 @@
 # Live test toàn bộ message (phía server)
 
 Gửi message thật qua TCP tới server đang chạy và so từng dòng server trả về, theo nhóm A–G
-(86 trường hợp: mọi lý do `_FAIL`, mọi lý do `INVITE_EXPIRED`, mọi cách kết thúc ván gồm chiếu hết,
+(87 trường hợp: mọi lý do `_FAIL`, mọi lý do `INVITE_EXPIRED`, mọi cách kết thúc ván gồm chiếu hết,
 hết nước đi, lặp thế cờ, không đủ quân, luật 50 nước, hết giờ, không đi nước đầu, mất kết nối;
 lỗi định dạng và trạng thái, hủy và nhận đồng thời, chọn giữa hai phòng, cách ly ba ván song song).
 

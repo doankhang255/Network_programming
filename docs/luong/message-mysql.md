@@ -120,6 +120,27 @@ sequenceDiagram
 
 Chọn lưu FEN vì server đã gửi dữ liệu này sau mỗi nước hợp lệ. Client giữ lịch sử của ván hiện tại đến khi bắt đầu ván khác. Các nút xem lại không gửi MOVE hay ghi thêm vào MySQL. Lịch sử lâu dài vẫn nằm trong `game_moves`.
 
+## Hiển thị trạng thái trong ván
+
+```mermaid
+flowchart TD
+    A[Thông báo trong ván hoặc số giây còn lại thay đổi] --> B[GamePanel.info lưu statusText và đặt màu]
+    B --> C[renderStatus đọc chiều rộng của khung]
+    D[componentResized khi đổi kích thước] --> C
+    C --> E{Khung đã có chiều rộng?}
+    E -->|Có| F[Đo từng cụm từ bằng FontMetrics]
+    E -->|Chưa| G[Tạm dùng 270 px]
+    G --> F
+    F --> H[Ngắt dòng trước từ vượt chiều rộng và cập nhật JLabel]
+```
+
+| Cách hiển thị | Ưu điểm | Nhược điểm |
+|---|---|---|
+| Đặt chiều rộng trong HTML của JLabel | Ít code | Chữ cuối có thể bị cắt khi đổi kích thước |
+| Đo bằng FontMetrics và vẽ lại khi khung đổi kích thước | Giữ được thông báo và đếm ngược theo chiều rộng thực tế | Phải đo lại từng dòng |
+
+Chọn FontMetrics vì cột thông báo thay đổi chiều rộng theo cửa sổ. Khi thay đổi kích thước, Swing dùng lại nội dung đã lưu trong `statusText`, không cần chờ message tiếp theo.
+
 ## Các phương án
 
 | Cách làm | Ưu điểm | Nhược điểm |
