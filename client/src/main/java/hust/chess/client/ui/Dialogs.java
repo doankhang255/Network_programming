@@ -204,17 +204,14 @@ final class Dialogs {
         c.insets = new java.awt.Insets(10, 0, 6, 0);
         body.add(Widgets.label(rating, Font.BOLD, 17, ratingTone), c);
         body.setBorder(BorderFactory.createEmptyBorder(6, 40, 6, 40));
-        FlatButton look = Widgets.button("Xem lại", Kind.SECONDARY);
-        look.setGlyph(Icons.Glyph.EYE, 18);
         FlatButton lobby = Widgets.button("Về sảnh", Kind.PRIMARY);
         lobby.setGlyph(Icons.Glyph.HOME, 18);
         FlatButton again = Widgets.button("Ván mới", Kind.GOLD);
-        JDialog d = create(owner, "Kết thúc ván", body, look, again, lobby);
+        JDialog d = create(owner, "Kết thúc ván", body, again, lobby);
         again.addActionListener(e -> {
             d.dispose();
             newGame.run();
         });
-        look.addActionListener(e -> d.dispose());
         lobby.addActionListener(e -> {
             d.dispose();
             toLobby.run();

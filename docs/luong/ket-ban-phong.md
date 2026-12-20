@@ -91,7 +91,7 @@ flowchart TD
     K -->|CREATE_ROOM_OK| M[roomCreated lưu mã phòng và hiện ghế]
     M -->|Có ID và vẫn là bạn| N[ChessClientApp.invite gửi INVITE]
     I -->|Có, đủ điều kiện| N
-    N --> O[INVITED mở cửa sổ riêng và thêm vào danh sách chuông]
+    N --> O[INVITED hiện tạm và thêm vào chuông]
     O --> P[answerInvite dùng mã phòng theo ID người mời]
     P -->|MATCH_FOUND| Q[Đóng lời mời và mở GamePanel]
     O -->|INVITE_EXPIRED| R[Xóa đúng người mời và hiển thị lý do]
@@ -102,7 +102,7 @@ flowchart TD
 | Tạo phòng rồi chọn bạn | Thấy mã và chỗ trống trước | Có thêm bước khi đã biết người muốn mời |
 | Chọn bạn rồi xác nhận tạo phòng | Giữ người nhận trong lúc chờ server | Cần xóa ID khi tạo phòng lỗi, đăng xuất hoặc vào ván |
 
-Swing hỗ trợ cả hai cách. Server cấp mã qua `CREATE_ROOM_OK`. Danh sách bạn online dựa trên cờ bạn bè trong `ONLINE_LIST`. Nút chuông gom lời mời cùng lúc, còn cửa sổ riêng vẫn cho phép trả lời từng người.
+Swing hỗ trợ cả hai cách. Server cấp mã qua `CREATE_ROOM_OK`. Danh sách bạn online dựa trên cờ bạn bè trong `ONLINE_LIST`. Chuông giữ từng lời mời đến khi được xử lý hoặc hết hiệu lực.
 
 ## Lựa chọn
 
@@ -116,3 +116,26 @@ Swing hỗ trợ cả hai cách. Server cấp mã qua `CREATE_ROOM_OK`. Danh sá
 Swing chọn hai dòng đối ứng và phòng chờ trong Lobby. MySQL giữ dữ liệu qua lần đăng nhập, còn vòng đời phòng chờ gắn với socket. Dạng mời nhanh cũ còn dùng được qua ConsoleClient khi người mời chưa có phòng. Mã phòng chỉ có ý nghĩa trong phiên server. Lịch sử phân biệt các ván bằng match_uuid và game_id.
 
 Xem thêm [luồng xác nhận nước đi](message-mysql.md) và [thuật toán ghép trận](ghep-tran.md).
+
+## Trả lời từ chuông
+
+```mermaid
+flowchart TD
+    A[INVITED hoặc FRIEND_REQUEST] --> B[ChessClientApp hiện thông báo ngắn]
+    B --> C[LobbyPanel.IncomingCard lưu theo loại và ID]
+    C --> D[showIncoming hiển thị từng người]
+    D --> E{Loại yêu cầu}
+    E -->|Kết bạn| F[answerFriend]
+    E -->|Chơi| G[answerInvite]
+    F --> H{FRIEND_DECLINED}
+    H -->|ID có trong declinedHere| I[Bạn đã từ chối]
+    H -->|ID khác| J[Đối phương đã từ chối]
+    C -->|Hết hạn hoặc vào ván| K[Xóa lời mời chơi liên quan, giữ yêu cầu kết bạn]
+```
+
+| Cách hiển thị | Ưu điểm | Nhược điểm |
+|---|---|---|
+| Cửa sổ riêng | Trả lời ngay | Nhiều lời mời che bàn cờ |
+| Thông báo ngắn và chuông | Đọc lại từng yêu cầu khi đang chơi | Cần mở chuông để trả lời |
+
+Chọn chuông vì cùng một người có thể nhận nhiều lời mời trong khi vẫn thao tác trên bàn cờ.

@@ -270,6 +270,11 @@ public final class GameRoom {
     /** F3: one offer at a time, at most 3 per player per game (refused ones count, ERRORs do not). */
     private void offerDraw(Session from, Message message) {
         int used = from == white ? whiteOffers : blackOffers;
+        // Two independent offers in the same room express mutual consent.
+        if (drawOfferBy == opponentOf(from)) {
+            finish(GameResult.DRAW, EndReason.AGREED);
+            return;
+        }
         if (drawOfferBy != null || used >= Protocol.MAX_DRAW_OFFERS_PER_GAME) {
             invalidState(from, message);
             return;

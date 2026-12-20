@@ -178,8 +178,43 @@ class GameRoomTest {
         assertEquals("ERROR|INVALID_STATE|OFFER_DRAW", alice.last(), "own offer still pending");
         world.send(alice, "ACCEPT_DRAW|" + ROOM);
         assertEquals("ERROR|INVALID_STATE|ACCEPT_DRAW", alice.last(), "cannot accept own offer");
+    }
+
+    @Test
+    void crossedOffersEndOnceAndLateActionsDoNotChangeTheResult() {
+        startGame("RANDOM");
+        world.send(alice, "OFFER_DRAW|" + ROOM);
         world.send(bob, "OFFER_DRAW|" + ROOM);
-        assertEquals("ERROR|INVALID_STATE|OFFER_DRAW", bob.last(), "the opponent's offer is waiting for bob");
+        world.send(alice, "ACCEPT_DRAW|" + ROOM);
+        world.send(bob, "RESIGN|" + ROOM);
+        for (FakeSink player : List.of(alice, bob)) {
+            assertEquals(List.of("GAME_OVER|" + ROOM + "|DRAW|AGREED|0"), player.linesOf("GAME_OVER"));
+            assertEquals(SessionState.IDLE, world.state(player));
+        }
+        assertEquals(0, world.lobby.roomCount());
+    }
+
+    @Test
+    void firstResignationWinsTheRace() {
+        startGame("RANDOM");
+        world.send(bob, "RESIGN|" + ROOM);
+        world.send(alice, "RESIGN|" + ROOM);
+        for (FakeSink player : List.of(alice, bob)) {
+            assertEquals(List.of("GAME_OVER|" + ROOM + "|WHITE_WIN|RESIGN|0"), player.linesOf("GAME_OVER"));
+        }
+    }
+
+    @Test
+    void rejectedMoveKeepsOfferButLegalReplyClearsIt() {
+        startGame("RANDOM");
+        world.send(bob, "OFFER_DRAW|" + ROOM);
+        world.send(alice, "MOVE|" + ROOM + "|e2e5");
+        assertEquals(List.of(), bob.linesOf("DRAW_DECLINED"));
+        world.send(alice, "MOVE|" + ROOM + "|e2e4");
+        assertEquals(List.of("DRAW_DECLINED|" + ROOM), bob.linesOf("DRAW_DECLINED"));
+        world.send(alice, "OFFER_DRAW|" + ROOM);
+        assertEquals(SessionState.PLAYING, world.state(alice));
+        assertEquals("DRAW_OFFERED|" + ROOM, bob.last());
     }
 
     @Test

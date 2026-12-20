@@ -85,9 +85,12 @@ final class GamePanel extends JPanel {
     private boolean finished;
     /** MOVE sent, no MOVED / MOVE_REJECTED yet: the board stays locked (the board itself only changes on MOVED). */
     private boolean waitingServer;
+    private boolean endingPending;
     private int myOffers;
     private boolean myOfferPending;
     private boolean opponentOffering;
+    private final FlatButton accept = Widgets.button("Đồng ý", Kind.PRIMARY);
+    private final FlatButton decline = Widgets.button("Không", Kind.SECONDARY);
     private long whiteMs;
     private long blackMs;
     private boolean clockRunning;
@@ -167,8 +170,6 @@ final class GamePanel extends JPanel {
 
         drawBox.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
         drawBox.add(drawTitle, BorderLayout.NORTH);
-        FlatButton accept = Widgets.button("Đồng ý", Kind.PRIMARY);
-        FlatButton decline = Widgets.button("Không", Kind.SECONDARY);
         JPanel offerButtons = Widgets.clear(new GridLayout(1, 2, 8, 0));
         offerButtons.add(decline);
         offerButtons.add(accept);
@@ -215,8 +216,15 @@ final class GamePanel extends JPanel {
         side.add(south, BorderLayout.SOUTH);
 
         offerDraw.addActionListener(e -> {
+            String originalRoom = room;
             if (!Dialogs.confirm(this, "Đề nghị hòa?", "Gửi đề nghị cho " + opponentName + "?",
-                    "Gửi đề nghị", "Hủy", false) || !isPlaying() || !offerDraw.isEnabled()) {
+                    "Gửi đề nghị", "Hủy", false) || !isPlaying()
+                    || !originalRoom.equals(room) || waitingServer || myOfferPending) {
+                return;
+            }
+            // A draw offer can arrive inside the confirmation dialog's event loop.
+            if (opponentOffering) {
+                answerDraw(true);
                 return;
             }
             myOffers++;
@@ -225,26 +233,46 @@ final class GamePanel extends JPanel {
             updateButtons();
             app.offerDraw(room);
         });
-        accept.addActionListener(e -> {
-            opponentOffering = false;
-            drawBox.setVisible(false);
-            app.acceptDraw(room);
-        });
-        decline.addActionListener(e -> {
-            opponentOffering = false;
-            drawBox.setVisible(false);
-            updateButtons();
-            app.declineDraw(room);
-        });
+        accept.addActionListener(e -> answerDraw(true));
+        decline.addActionListener(e -> answerDraw(false));
         resign.addActionListener(e -> {
             if (Dialogs.confirm(this, "Xin thua?", "Ván sẽ kết thúc và đối thủ thắng.", "Xin thua", "Chơi tiếp", true)
-                    && !finished) {
+                    && isPlaying() && resign.isEnabled()) {
+                lockUntilResult(true);
                 app.resign(room);
             }
         });
         back.addActionListener(e -> app.backToLobby());
         again.addActionListener(e -> newGame());
         return side;
+    }
+
+    private void lockUntilResult(boolean ending) {
+        endingPending = ending;
+        waitingServer = true;
+        view.setWaiting(true);
+        updateButtons();
+    }
+
+    private void answerDraw(boolean agreed) {
+        if (!isPlaying() || waitingServer || !opponentOffering) {
+            return;
+        }
+        clearDrawOffer();
+        if (agreed) {
+            lockUntilResult(true);
+            app.acceptDraw(room);
+        } else {
+            updateButtons();
+            app.declineDraw(room);
+        }
+    }
+
+    private void clearDrawOffer() {
+        opponentOffering = false;
+        drawBox.setVisible(false);
+        revalidate();
+        repaint();
     }
 
     private void newGame() {
@@ -293,6 +321,7 @@ final class GamePanel extends JPanel {
         myColour = colour;
         mode = newMode;
         finished = false;
+        endingPending = false;
         waitingServer = false;
         view.setWaiting(false);
         myOffers = 0;
@@ -341,16 +370,17 @@ final class GamePanel extends JPanel {
         if (!isPlaying() || waitingServer || shownPly != moveCount) {
             return;
         }
-        waitingServer = true;
-        view.setWaiting(true);
+        lockUntilResult(false);
         info("Chờ xác nhận…", false);
-        updateButtons();
         updateTurn();
         app.move(room, uci);
     }
 
     /** MOVE_REJECTED or an ERROR for MOVE: the board is unlocked again. */
     void moveAnswered() {
+        if (endingPending) {
+            return;
+        }
         waitingServer = false;
         view.setWaiting(false);
         updateButtons();
@@ -358,6 +388,9 @@ final class GamePanel extends JPanel {
 
     /** F1 MOVED: the board (FEN) the server accepted, times; the side to move is read from the FEN. */
     void moved(String uci, String fen, long newWhiteMs, long newBlackMs) {
+        if (opponentOffering && board.sideToMove() == myColour) {
+            clearDrawOffer();
+        }
         moveAnswered();
         String san = board.san(uci); // on the position before the move: e4, Nf3, O-O… for the move list
         board.load(fen);
@@ -395,6 +428,9 @@ final class GamePanel extends JPanel {
 
     /** F3: the opponent offers a draw. */
     void drawOffered() {
+        if (myOfferPending) {
+            return; // crossed offers: the server will send GAME_OVER
+        }
         opponentOffering = true;
         drawBox.setVisible(true);
         updateButtons();
@@ -409,19 +445,30 @@ final class GamePanel extends JPanel {
     }
 
     /** An ERROR answer to one of my draw messages: the offer is gone or not allowed (an ERROR is not counted). */
-    void drawError(boolean wasMyOffer) {
+    void drawError(String type) {
+        boolean wasMyOffer = type.equals("OFFER_DRAW");
         if (wasMyOffer && myOfferPending) {
             myOffers--;
         }
         myOfferPending = false;
-        opponentOffering = false;
-        drawBox.setVisible(false);
+        clearDrawOffer();
+        if (type.equals("ACCEPT_DRAW")) {
+            endRejected();
+        }
         updateButtons();
+        info("Đề nghị hòa không còn hiệu lực.", true);
+    }
+
+    void endRejected() {
+        endingPending = false;
+        moveAnswered();
+        updateTurn();
     }
 
     /** F2 GAME_OVER: the result replaces the buttons, and a dialog tells it once. */
     void gameOver(GameResult result, EndReason reason, int ratingChange) {
         finished = true;
+        endingPending = false;
         moveAnswered();
         showPly(moveCount);
         clockRunning = false;
@@ -481,7 +528,9 @@ final class GamePanel extends JPanel {
     }
 
     private void updateButtons() {
-        boolean playing = isPlaying();
+        boolean playing = isPlaying() && !waitingServer;
+        accept.setEnabled(playing && opponentOffering);
+        decline.setEnabled(playing && opponentOffering);
         offerDraw.setEnabled(playing && !myOfferPending && !opponentOffering
                 && myOffers < Protocol.MAX_DRAW_OFFERS_PER_GAME);
         offerDraw.setToolTipText("Mỗi ván tối đa " + Protocol.MAX_DRAW_OFFERS_PER_GAME + " lần, còn "
