@@ -27,7 +27,7 @@ public final class Values {
     /** {@code status} of a player in ONLINE_LIST. */
     public enum PlayerStatus { IDLE, SEARCHING, PLAYING }
 
-    /** {@code friend} of a player in ONLINE_LIST: Y = the receiver added this player (B2). */
+    /** {@code friend} of a player in ONLINE_LIST: Y = both players confirmed friendship (B2). */
     public enum FriendFlag { Y, N }
 
     /** {@code result} in GAME_OVER. ABORTED = the game was cancelled (white made no first move). */
@@ -84,7 +84,7 @@ public final class Values {
     public enum AddFriendFail { USER_NOT_FOUND, SELF_TARGET, ALREADY_FRIEND }
 
     /**
-     * {@code INVITE_FAIL|reason}, in the order the server checks them (D1). NOT_FRIEND = the inviter has not added
+     * {@code INVITE_FAIL|reason}, in the order the server checks them (D1). NOT_FRIEND = the inviter is not a confirmed friend of
      * the invitee (B2); INVITE_PENDING = the inviter already has an invitation out; BUSY = the invitee is SEARCHING or
      * PLAYING (a player who already has invitations can still receive more).
      */

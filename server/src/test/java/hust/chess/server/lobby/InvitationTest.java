@@ -13,7 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * D1–D5: only a friend can be invited (one-way: the inviter must have added the invitee); a player has at most one
+ * D1–D5: only a friend can be invited (both players must agree); a player has at most one
  * invitation out but may receive several; INVITE_EXPIRED says why an invitation ended; CANCEL_INVITE.
  */
 class InvitationTest {
@@ -28,7 +28,7 @@ class InvitationTest {
         alice = world.login("alice", "secret1");
         bob = world.login("bob", "secret2");
         world.send(alice, "ADD_FRIEND|1002");
-        world.send(bob, "ADD_FRIEND|1001");
+        world.send(bob, "ACCEPT_FRIEND|1001");
         TestWorld.clearAll(alice, bob);
     }
 
@@ -40,8 +40,8 @@ class InvitationTest {
         assertEquals(SessionState.IDLE, world.state(alice), "states do not change on INVITE");
 
         world.send(bob, "ACCEPT_INVITE|1001");
-        assertEquals("MATCH_FOUND|1001-1002|WHITE|bob|1450|INVITE|600", alice.lines().get(1));
-        assertEquals("MATCH_FOUND|1001-1002|BLACK|alice|1200|INVITE|600", bob.lines().get(1));
+        assertEquals("MATCH_FOUND|R00000001|WHITE|bob|1450|INVITE|600", alice.lines().get(1));
+        assertEquals("MATCH_FOUND|R00000001|BLACK|alice|1200|INVITE|600", bob.lines().get(1));
         assertEquals("ONLINE_LIST|1|1002:bob:1450:PLAYING:Y", alice.last());
         assertEquals("ONLINE_LIST|1|1001:alice:1200:PLAYING:Y", bob.last(), "one list each, after both changed");
         assertEquals(3, alice.lines().size());
@@ -104,6 +104,11 @@ class InvitationTest {
         assertEquals("INVITE_FAIL|NOT_FRIEND", alice.last(), "NOT_FRIEND is checked before OFFLINE");
         world.send(alice, "ADD_FRIEND|K7X2");
         world.send(alice, "INVITE|K7X2");
+        assertEquals("INVITE_FAIL|NOT_FRIEND", alice.last());
+        FakeSink carol = world.login("carol", "secret3");
+        world.send(carol, "ACCEPT_FRIEND|1001");
+        world.send(carol, "LOGOUT");
+        world.send(alice, "INVITE|K7X2");
         assertEquals("INVITE_FAIL|OFFLINE", alice.last());
     }
 
@@ -112,8 +117,8 @@ class InvitationTest {
         FakeSink carol = world.login("carol", "secret3");
         world.send(alice, "ADD_FRIEND|K7X2"); // alice added carol, carol has not added alice
         world.send(carol, "INVITE|1001");
-        assertEquals("INVITE_FAIL|NOT_FRIEND", carol.last(), "one-way: the inviter must have added the invitee");
-        world.send(carol, "ADD_FRIEND|1001");
+        assertEquals("INVITE_FAIL|NOT_FRIEND", carol.last(), "both players must agree");
+        world.send(carol, "ACCEPT_FRIEND|1001");
         world.send(carol, "INVITE|1001");
         assertEquals("INVITE_OK|1001", carol.last());
     }
@@ -129,7 +134,9 @@ class InvitationTest {
     void busyOnlyWhenSearchingOrPlaying() {
         FakeSink carol = world.login("carol", "secret3");
         world.send(carol, "ADD_FRIEND|1002");
+        world.send(bob, "ACCEPT_FRIEND|K7X2");
         world.send(carol, "ADD_FRIEND|1001");
+        world.send(alice, "ACCEPT_FRIEND|K7X2");
 
         world.send(alice, "INVITE|1002");
         world.send(carol, "INVITE|1002");
@@ -151,7 +158,9 @@ class InvitationTest {
         FakeSink carol = world.login("carol", "secret3");
         FakeSink dung = world.login("dung", "secret4");
         world.send(carol, "ADD_FRIEND|1001");
+        world.send(alice, "ACCEPT_FRIEND|K7X2");
         world.send(dung, "ADD_FRIEND|1001");
+        world.send(alice, "ACCEPT_FRIEND|2001");
         TestWorld.clearAll(alice, bob, carol, dung);
 
         world.send(bob, "INVITE|1001");
@@ -162,8 +171,8 @@ class InvitationTest {
         TestWorld.clearAll(alice, bob, carol, dung);
 
         world.send(alice, "ACCEPT_INVITE|K7X2");
-        assertEquals("MATCH_FOUND|K7X2-1001|BLACK|carol|1500|INVITE|600", alice.lines().get(0));
-        assertEquals("MATCH_FOUND|K7X2-1001|WHITE|alice|1200|INVITE|600", carol.lines().get(0));
+        assertEquals("MATCH_FOUND|R00000001|BLACK|carol|1500|INVITE|600", alice.lines().get(0));
+        assertEquals("MATCH_FOUND|R00000001|WHITE|alice|1200|INVITE|600", carol.lines().get(0));
         assertEquals("INVITE_EXPIRED|1001|ACCEPTED_OTHER", bob.lines().get(0), "alice started another game");
         assertEquals("INVITE_EXPIRED|1001|ACCEPTED_OTHER", dung.lines().get(0));
         assertTrue(alice.linesOf("INVITE_EXPIRED").isEmpty(), "alice chose herself: MATCH_FOUND is enough");
@@ -180,6 +189,7 @@ class InvitationTest {
     void acceptingEndsTheAcceptorsOwnInvitationToo() {
         FakeSink carol = world.login("carol", "secret3");
         world.send(carol, "ADD_FRIEND|1001");
+        world.send(alice, "ACCEPT_FRIEND|K7X2");
         world.send(alice, "INVITE|1002");     // alice's own invitation, still waiting
         world.send(carol, "INVITE|1001");
         TestWorld.clearAll(alice, bob, carol);
@@ -194,8 +204,8 @@ class InvitationTest {
         world.send(alice, "INVITE|1002");
         TestWorld.clearAll(alice, bob);
         world.send(bob, "INVITE|1001");      // bob invites alice while her invitation to him is waiting
-        assertEquals("MATCH_FOUND|1001-1002|BLACK|alice|1200|INVITE|600", bob.lines().get(0), "no INVITE_OK");
-        assertEquals("MATCH_FOUND|1001-1002|WHITE|bob|1450|INVITE|600", alice.lines().get(0));
+        assertEquals("MATCH_FOUND|R00000001|BLACK|alice|1200|INVITE|600", bob.lines().get(0), "no INVITE_OK");
+        assertEquals("MATCH_FOUND|R00000001|WHITE|bob|1450|INVITE|600", alice.lines().get(0));
         assertEquals(SessionState.PLAYING, world.state(alice));
         assertFalse(world.lobby.hasInvitation("1001"));
     }
@@ -227,6 +237,7 @@ class InvitationTest {
     void findMatchEndsAllInvitationsOfThePlayer() {
         FakeSink carol = world.login("carol", "secret3");
         world.send(carol, "ADD_FRIEND|1002");
+        world.send(bob, "ACCEPT_FRIEND|K7X2");
         world.send(alice, "INVITE|1002");
         world.send(carol, "INVITE|1002");
         TestWorld.clearAll(alice, bob, carol);

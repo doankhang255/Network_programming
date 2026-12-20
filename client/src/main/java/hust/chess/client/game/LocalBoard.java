@@ -2,6 +2,7 @@ package hust.chess.client.game;
 
 import com.github.bhlangonijr.chesslib.Board;
 import com.github.bhlangonijr.chesslib.Piece;
+import com.github.bhlangonijr.chesslib.PieceType;
 import com.github.bhlangonijr.chesslib.Side;
 import com.github.bhlangonijr.chesslib.Square;
 import com.github.bhlangonijr.chesslib.move.Move;
@@ -90,6 +91,88 @@ public final class LocalBoard {
         }
         Square king = board.getKingSquare(board.getSideToMove());
         return new int[] {king.getFile().ordinal(), king.getRank().ordinal()};
+    }
+
+    /**
+     * The move in the notation chess players read (SAN): {@code e4}, {@code Nf3}, {@code exd5}, {@code O-O},
+     * {@code e8=Q}, with {@code +} for check and {@code #} for mate. Only for the move list on the screen; the
+     * protocol keeps UCI. Must be called on the position <em>before</em> the move (before loading the FEN of MOVED).
+     *
+     * @return the SAN text, or the UCI text itself if the move is not legal here
+     */
+    public String san(String uci) {
+        try {
+            Square from = Square.valueOf(uci.substring(0, 2).toUpperCase());
+            Square to = Square.valueOf(uci.substring(2, 4).toUpperCase());
+            Move move = null;
+            for (Move m : board.legalMoves()) {
+                boolean promotes = m.getPromotion() != null && m.getPromotion() != Piece.NONE;
+                if (m.getFrom() == from && m.getTo() == to && (uci.length() == 5
+                        ? promotes && m.getPromotion().getFenSymbol().equalsIgnoreCase(uci.substring(4))
+                        : !promotes)) {
+                    move = m;
+                }
+            }
+            if (move == null) {
+                return uci;
+            }
+            Piece piece = board.getPiece(from);
+            PieceType type = piece.getPieceType();
+            int fileFrom = from.getFile().ordinal();
+            int fileTo = to.getFile().ordinal();
+            StringBuilder text = new StringBuilder();
+            if (type == PieceType.KING && Math.abs(fileTo - fileFrom) == 2) {
+                text.append(fileTo > fileFrom ? "O-O" : "O-O-O");
+            } else {
+                boolean capture = board.getPiece(to) != Piece.NONE || (type == PieceType.PAWN && fileFrom != fileTo);
+                if (type == PieceType.PAWN) {
+                    if (capture) {
+                        text.append((char) ('a' + fileFrom));
+                    }
+                } else {
+                    text.append(piece.getFenSymbol().toUpperCase());
+                    boolean other = false;
+                    boolean sameFile = false;
+                    boolean sameRank = false;
+                    for (Move m : board.legalMoves()) { // another piece of the same kind can go to the same square
+                        if (m.getTo() == to && m.getFrom() != from && board.getPiece(m.getFrom()) == piece) {
+                            other = true;
+                            sameFile |= m.getFrom().getFile() == from.getFile();
+                            sameRank |= m.getFrom().getRank() == from.getRank();
+                        }
+                    }
+                    if (other) {
+                        if (!sameFile) {
+                            text.append((char) ('a' + fileFrom));
+                        } else if (!sameRank) {
+                            text.append((char) ('1' + from.getRank().ordinal()));
+                        } else {
+                            text.append(uci, 0, 2);
+                        }
+                    }
+                }
+                if (capture) {
+                    text.append('x');
+                }
+                text.append(uci, 2, 4);
+                if (uci.length() == 5) {
+                    text.append('=').append(uci.substring(4).toUpperCase());
+                }
+            }
+            board.doMove(move);
+            try {
+                if (board.isMated()) {
+                    text.append('#');
+                } else if (board.isKingAttacked()) {
+                    text.append('+');
+                }
+            } finally {
+                board.undoMove();
+            }
+            return text.toString();
+        } catch (RuntimeException e) {
+            return uci;
+        }
     }
 
     /** UCI text of a move, e.g. {@code e2e4}, {@code e7e8q}. */

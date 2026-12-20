@@ -13,6 +13,8 @@ class MessageTypeTest {
     /** Client -> server: type and number of fields. */
     private static final Map<String, Integer> REQUESTS = new TreeMap<>(Map.ofEntries(
             Map.entry("REGISTER", 2), Map.entry("LOGIN", 2),
+            Map.entry("ACCEPT_FRIEND", 1), Map.entry("DECLINE_FRIEND", 1),
+            Map.entry("CREATE_ROOM", 0), Map.entry("CLOSE_ROOM", 1),
             Map.entry("ADD_FRIEND", 1), Map.entry("LEADERBOARD", 0),
             Map.entry("FIND_MATCH", 1), Map.entry("CANCEL_MATCH", 0),
             Map.entry("INVITE", 1), Map.entry("ACCEPT_INVITE", 1), Map.entry("DECLINE_INVITE", 1), Map.entry("CANCEL_INVITE", 1),
@@ -24,6 +26,8 @@ class MessageTypeTest {
     private static final Map<String, Integer> SERVER = new TreeMap<>(Map.ofEntries(
             Map.entry("REGISTER_OK", 1), Map.entry("REGISTER_FAIL", 1),
             Map.entry("LOGIN_OK", 2), Map.entry("LOGIN_FAIL", 1),
+            Map.entry("FRIEND_SENT", 1), Map.entry("FRIEND_REQUEST", 2), Map.entry("FRIEND_DECLINED", 1),
+            Map.entry("CREATE_ROOM_OK", 1), Map.entry("CREATE_ROOM_FAIL", 1), Map.entry("CLOSE_ROOM_OK", 1),
             Map.entry("ONLINE_LIST", 1),
             Map.entry("ADD_FRIEND_OK", 2), Map.entry("ADD_FRIEND_FAIL", 1),
             Map.entry("LEADERBOARD", 2),

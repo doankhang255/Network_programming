@@ -111,6 +111,14 @@ public final class MessageCodec {
     private static List<String> check(MessageType type, Signature signature, List<String> fields)
             throws ProtocolException {
         String name = type.name();
+        // Room invitations prefix the classic quick-invite fields with the waiting room id.
+        if (fields.size() == signature.fixedCount() + 1) {
+            signature = switch (type) {
+                case INVITE, ACCEPT_INVITE, DECLINE_INVITE, CANCEL_INVITE -> Signature.of(FieldKind.ROOM, FieldKind.ID);
+                case INVITED -> Signature.of(FieldKind.ROOM, FieldKind.ID, FieldKind.NAME);
+                default -> signature;
+            };
+        }
         int fixed = signature.fixedCount();
         if (!signature.hasList() && fields.size() != fixed) {
             throw ProtocolException.badFormat(name, name + " needs " + fixed + " field(s), got " + fields.size());

@@ -18,8 +18,8 @@ public enum FieldKind {
     /** Player id, 4 letters or digits. Not case-sensitive: stored in upper case. */
     ID("an id of 4 letters or digits", Protocol::isValidId, Protocol::normalizeId),
 
-    /** Game room {@code <white id>-<black id>}, two different ids. Stored in upper case. */
-    ROOM("a room <id>-<id>", FieldKind::isRoom, s -> s.toUpperCase(Locale.ROOT)),
+    /** Server room code or legacy pair of distinct player ids. Stored in upper case. */
+    ROOM("a room Rxxxxxxxx or <id>-<id>", FieldKind::isRoom, s -> s.toUpperCase(Locale.ROOT)),
 
     /** Username shown to players. */
     NAME("a username of 3-16 letters, digits or _", Protocol::isValidUsername),
@@ -94,6 +94,9 @@ public enum FieldKind {
     }
 
     private static boolean isRoom(String s) {
+        if (s.matches("[Rr][0-9A-Fa-f]{8}")) {
+            return true;
+        }
         int dash = s.indexOf('-');
         if (dash != 4 || s.length() != 9) {
             return false;

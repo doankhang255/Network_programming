@@ -21,6 +21,16 @@ public final class InMemoryFriendStore implements FriendStore {
     }
 
     @Override
+    public synchronized boolean remove(String userId, String friendId) {
+        Set<String> targets = friends.get(userId);
+        if (targets == null || !targets.remove(friendId)) {
+            return false;
+        }
+        followers.get(friendId).remove(userId);
+        return true;
+    }
+
+    @Override
     public synchronized boolean isFriend(String userId, String friendId) {
         return friends.getOrDefault(userId, Set.of()).contains(friendId);
     }

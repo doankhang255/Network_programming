@@ -26,7 +26,7 @@ import javax.swing.Icon;
 final class Icons {
 
     enum Glyph { SWORDS, USER_PLUS, USER, LOCK, FLAG, CLOSE, CHECK, BOLT, TROPHY, PODIUM, LOGOUT, HEART, CROWN, HOME,
-        EYE, PLUS }
+        EYE, PLUS, LOG, BELL, PEOPLE, FIRST, PREV, NEXT, LAST }
 
     private Icons() {
     }
@@ -60,6 +60,37 @@ final class Icons {
         g2.setColor(colour);
         g2.setStroke(new BasicStroke(2.1f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         switch (glyph) {
+            case LOG -> {
+                g2.drawLine(4, 6, 10, 12);
+                g2.drawLine(10, 12, 4, 18);
+                g2.drawLine(13, 18, 21, 18);
+            }
+            case BELL -> {
+                Path2D bell = new Path2D.Float();
+                bell.moveTo(3, 17);
+                bell.curveTo(7, 12, 2, 4, 12, 3);
+                bell.curveTo(22, 4, 17, 12, 21, 17);
+                bell.closePath();
+                g2.draw(bell);
+                g2.drawArc(10, 18, 4, 3, 180, 180);
+            }
+            case PEOPLE -> {
+                g2.drawOval(5, 4, 7, 7);
+                g2.drawArc(2, 14, 13, 11, 0, 180);
+                g2.drawArc(11, 4, 7, 7, -70, 140);
+                g2.drawArc(10, 14, 12, 11, 0, 65);
+            }
+            case FIRST, PREV, NEXT, LAST -> {
+                if (glyph == Glyph.NEXT || glyph == Glyph.LAST) {
+                    g2.translate(24, 0);
+                    g2.scale(-1, 1);
+                }
+                g2.drawLine(16, 6, 10, 12);
+                g2.drawLine(10, 12, 16, 18);
+                if (glyph == Glyph.FIRST || glyph == Glyph.LAST) {
+                    g2.drawLine(5, 5, 5, 19);
+                }
+            }
             case SWORDS -> { // two crossed swords: blade, cross guard, grip, pommel
                 g2.draw(new Line2D.Float(19.5f, 4.5f, 8.5f, 15.5f));
                 g2.draw(new Line2D.Float(6, 13, 11, 18));

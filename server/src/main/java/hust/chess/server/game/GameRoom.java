@@ -10,10 +10,12 @@ import hust.chess.common.protocol.Values.GameMode;
 import hust.chess.common.protocol.Values.GameResult;
 import hust.chess.common.protocol.Values.MoveRejected;
 import hust.chess.server.auth.UserStore;
+import hust.chess.server.dispatch.ServerValidator;
 import hust.chess.server.lobby.Scheduler;
 import hust.chess.server.session.Session;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -37,6 +39,8 @@ public final class GameRoom {
         void gameEnded(GameRoom room);
     }
 
+    private final UUID matchId = UUID.randomUUID();
+    private int ply;
     private final String id;
     private final Session white;
     private final Session black;
@@ -73,7 +77,13 @@ public final class GameRoom {
 
     public GameRoom(Session white, Session black, GameMode mode, UserStore users, Listener listener, ChessRules rules,
                     Scheduler scheduler, Duration clock, Duration firstMoveTimeout) {
-        this.id = Protocol.roomId(white.id(), black.id());
+        this(white, black, mode, users, listener, rules, scheduler, clock, firstMoveTimeout,
+                Protocol.roomId(white.id(), black.id()));
+    }
+
+    public GameRoom(Session white, Session black, GameMode mode, UserStore users, Listener listener, ChessRules rules,
+                    Scheduler scheduler, Duration clock, Duration firstMoveTimeout, String roomId) {
+        this.id = roomId;
         this.white = white;
         this.black = black;
         this.mode = mode;
@@ -138,7 +148,7 @@ public final class GameRoom {
      * Wrong room, or a message that arrives after the game ended → ERROR|INVALID_STATE|type.
      */
     public synchronized void handle(Session from, Message message) {
-        if (finished || (from != white && from != black) || !id.equals(message.field(0))) {
+        if (finished || !ServerValidator.inRoom(from, white, black, id, message)) {
             invalidState(from, message);
             return;
         }
@@ -192,11 +202,21 @@ public final class GameRoom {
             from.send(Messages.moveRejected(id, MoveRejected.ILLEGAL_MOVE));
             return;
         }
+        try {
+            users.saveMove(new UserStore.MoveRecord(matchId, ply + 1, id, from.id(), uci, outcome.get().fen(),
+                    side == Colour.WHITE ? left : whiteMs, side == Colour.BLACK ? left : blackMs));
+        } catch (RuntimeException e) {
+            rules.undoMove();
+            LOG.log(Level.SEVERE, "Could not persist move in " + id, e);
+            invalidState(from, message);
+            return;
+        }
+        ply++;
         if (clockRunning) {
             setStored(side, left);
         }
         clockRunning = true;
-        turnStartedAt = now;
+        turnStartedAt = scheduler.now();
         setTimer(Duration.ofMillis(stored(side.opposite())), this::flagFall);
 
         Message moved = Messages.moved(id, uci, outcome.get().fen(), whiteMs, blackMs);
@@ -307,7 +327,7 @@ public final class GameRoom {
                     whiteChange, -whiteChange, whiteRating + whiteChange, blackRating - whiteChange,
                     startedAt, scheduler.now());
             try {
-                users.saveGame(record);
+                users.saveGame(record, matchId);
                 white.setRating(whiteRating + whiteChange);
                 black.setRating(blackRating - whiteChange);
             } catch (RuntimeException e) { // the transaction saved nothing: ratings stay as they were

@@ -45,6 +45,11 @@ public final class ChesslibRules implements ChessRules {
         return Optional.of(new Outcome(fen(), turn(), ending()));
     }
 
+    @Override
+    public void undoMove() {
+        board.undoMove();
+    }
+
     private Optional<EndReason> ending() {
         if (board.isMated()) {
             return Optional.of(EndReason.CHECKMATE);

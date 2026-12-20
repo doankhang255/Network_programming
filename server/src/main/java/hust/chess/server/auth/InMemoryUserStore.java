@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.UUID;
 import java.util.Map;
 import java.util.Optional;
 import java.util.PriorityQueue;
@@ -41,6 +42,17 @@ public final class InMemoryUserStore implements UserStore {
 
     private final Map<String, Entry> byUsernameKey = new HashMap<>();
     private final Map<String, Entry> byId = new HashMap<>();
+    private final List<MoveRecord> moves = new ArrayList<>();
+
+    @Override
+    public synchronized void saveMove(MoveRecord move) {
+        moves.add(move);
+    }
+
+    public synchronized List<MoveRecord> moves() {
+        return List.copyOf(moves);
+    }
+
     private final List<GameRecord> games = new ArrayList<>();
     private final IdGenerator ids;
     private long clock;
@@ -157,7 +169,7 @@ public final class InMemoryUserStore implements UserStore {
     }
 
     @Override
-    public synchronized void saveGame(GameRecord game) {
+    public synchronized void saveGame(GameRecord game, UUID matchId) {
         games.add(game);
         if (game.ranked()) {
             updateRatings(Map.of(game.whiteId(), game.whiteRatingAfter(), game.blackId(), game.blackRatingAfter()));

@@ -26,15 +26,19 @@ import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.LayoutManager;
 import javax.swing.BorderFactory;
+import javax.swing.DefaultListModel;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.ListCellRenderer;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
 /**
  * One game (group F), laid out like chess.com: the opponent's bar above the board, yours below, each with its clock;
- * on the right the draw offers and the result. The clocks count down locally from the
+ * on the right the moves, draw offers and the result. The clocks count down locally from the
  * {@code whiteMs}/{@code blackMs} of the last MOVED; the server's clock decides (GAME_OVER TIMEOUT).
  */
 final class GamePanel extends JPanel {
@@ -45,22 +49,28 @@ final class GamePanel extends JPanel {
     private final ChessClientApp app;
     private final LocalBoard board = new LocalBoard();
     private final BoardView view;
+    private record Position(String fen, String uci) {}
+    private final java.util.List<Position> history = new java.util.ArrayList<>();
+    private final LocalBoard replay = new LocalBoard();
+    private int shownPly;
+    private final FlatButton first = Widgets.iconButton(Icons.Glyph.FIRST, Kind.GHOST, "Vị trí đầu", 19);
+    private final FlatButton previous = Widgets.iconButton(Icons.Glyph.PREV, Kind.GHOST, "Nước trước", 19);
+    private final FlatButton next = Widgets.iconButton(Icons.Glyph.NEXT, Kind.GHOST, "Nước sau", 19);
+    private final FlatButton last = Widgets.iconButton(Icons.Glyph.LAST, Kind.GHOST, "Mới nhất", 19);
     private final PlayerBar opponentBar = new PlayerBar();
     private final PlayerBar myBar = new PlayerBar();
     private final JLabel modeLabel = Widgets.title(" ", 18);
     private final JLabel roomLabel = Widgets.label(" ", Font.PLAIN, 14, Theme.TEXT_3);
     private final JLabel status = Widgets.label(" ", Font.BOLD, 16, Theme.TEXT);
     private String statusText = " ";
-    private final FlatButton offerDraw = new FlatButton("½", Kind.SECONDARY, 28f);
-    private final FlatButton resign = Widgets.iconButton(Icons.Glyph.FLAG, Kind.DANGER, "Xin thua", 28);
-    private final FlatButton addFriend = Widgets.iconButton(Icons.Glyph.USER_PLUS, Kind.SECONDARY, "Kết bạn", 28);
+    private final DefaultListModel<String[]> moves = new DefaultListModel<>();
+    private final JList<String[]> moveList = new JList<>(moves);
+    private final FlatButton offerDraw = Widgets.button("½   Hòa", Kind.SECONDARY);
+    private final FlatButton addFriend = Widgets.iconButton(Icons.Glyph.USER_PLUS, Kind.SECONDARY, "Kết bạn", 26);
+    private final FlatButton resign = Widgets.button("Xin thua", Kind.DANGER).setGlyph(Icons.Glyph.FLAG, 17);
     private final Card drawBox = new Card(new BorderLayout(0, 10), Theme.GOLD_SOFT, 16);
     private final JLabel drawTitle = Widgets.label(" ", Font.BOLD, 19, Theme.TEXT_2);
     private String opponentName = "";
-    /** The other half of the room id ({@code white-black}). */
-    private String opponentId;
-    /** ADD_FRIEND sent for the opponent, no answer yet: the button stays off so it is not sent twice. */
-    private boolean friendRequestSent;
     private final JPanel bottom = Widgets.clear(new BorderLayout());
     private JComponent actionsPanel;
     private JComponent resultPanel;
@@ -93,8 +103,12 @@ final class GamePanel extends JPanel {
         view = new BoardView(board, this::sendMove);
 
         // the board takes the whole height (about 2/3 of the width); names and clocks sit in the side column,
-        // the opponent at the top and me at the bottom, in the same order as on the board
-        add(view, BorderLayout.CENTER);
+        // the opponent above the moves and me below them, in the same order as on the board
+        JPanel column = Widgets.clear(new BoardColumnLayout());
+        column.add(opponentBar);
+        column.add(view);
+        column.add(myBar);
+        add(column, BorderLayout.CENTER);
         add(sidebar(), BorderLayout.EAST);
 
         ticker = new Timer(100, e -> updateClocks());
@@ -103,23 +117,50 @@ final class GamePanel extends JPanel {
     private JComponent sidebar() {
         Card side = new Card(new BorderLayout(0, 12), Theme.SURFACE, 18);
         side.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
-        side.setPreferredSize(new Dimension(310, 10));
+        side.setPreferredSize(new Dimension(304, 10));
         offerDraw.setToolTipText("Đề nghị hòa");
-        offerDraw.setFont(Theme.font(Font.BOLD, 28));
-
-        JPanel header = Widgets.clear(new GridLayout(1, 1));
-        header.add(modeLabel);
-
-        JPanel top = Widgets.clear(new BorderLayout(0, 12));
-        top.add(header, BorderLayout.NORTH);
-        top.add(opponentBar, BorderLayout.CENTER);
+        JPanel top = Widgets.clear(new GridLayout(2, 1, 0, 5));
+        top.add(modeLabel);
+        top.add(roomLabel);
         side.add(top, BorderLayout.NORTH);
 
+        moveList.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mousePressed(java.awt.event.MouseEvent e) {
+                int row = moveList.locationToIndex(e.getPoint());
+                if (row >= 0 && moveList.getCellBounds(row, row).contains(e.getPoint())) {
+                    int column = e.getX() < moveList.getWidth() / 2 + 26 ? 1 : 2;
+                    showPly(row * 2 + column);
+                }
+            }
+        });
+        moveList.setCellRenderer(new MoveRenderer());
+        moveList.setBackground(Theme.SURFACE);
+        moveList.setFocusable(false);
+        moveList.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+        JScrollPane scroll = new JScrollPane(moveList);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.getViewport().setBackground(Theme.SURFACE);
+        JPanel movesBox = Widgets.clear(new BorderLayout(0, 6));
+        movesBox.add(Widgets.title("Nước đi", 16), BorderLayout.NORTH);
+        movesBox.add(scroll, BorderLayout.CENTER);
+        JPanel nav = Widgets.clear(new GridLayout(1, 4, 4, 0));
+        nav.add(first);
+        nav.add(previous);
+        nav.add(next);
+        nav.add(last);
+        first.addActionListener(e -> showPly(0));
+        previous.addActionListener(e -> showPly(shownPly - 1));
+        next.addActionListener(e -> showPly(shownPly + 1));
+        last.addActionListener(e -> showPly(moveCount));
+        movesBox.add(nav, BorderLayout.SOUTH);
+        side.add(movesBox, BorderLayout.CENTER);
+
         JPanel south = Widgets.clear(new BorderLayout(0, 10));
+        status.setHorizontalAlignment(JLabel.CENTER);
         south.add(status, BorderLayout.NORTH);
         south.addComponentListener(new java.awt.event.ComponentAdapter() {
-            @Override
-            public void componentResized(java.awt.event.ComponentEvent e) {
+            @Override public void componentResized(java.awt.event.ComponentEvent e) {
                 renderStatus();
             }
         });
@@ -135,9 +176,16 @@ final class GamePanel extends JPanel {
         drawBox.setVisible(false);
         south.add(drawBox, BorderLayout.CENTER);
 
-        JPanel actions = Widgets.clear(new GridLayout(1, 3, 10, 0));
+        JPanel actions = Widgets.clear(new GridLayout(1, 2, 10, 0));
         actions.add(offerDraw);
-        actions.add(addFriend);
+        opponentBar.tools.add(addFriend, BorderLayout.WEST);
+        addFriend.addActionListener(e -> {
+            String id = app.playerId(opponentName);
+            if (id != null && !app.isFriend(id)) {
+                addFriend.setEnabled(false);
+                app.addFriend(id);
+            }
+        });
         actions.add(resign);
 
         Card result = new Card(new GridBagLayout(), Theme.SURFACE_2, 16);
@@ -163,13 +211,14 @@ final class GamePanel extends JPanel {
         actionsPanel = actions;
         resultPanel = result;
         showBottom(ACTIONS);
-        JPanel lower = Widgets.clear(new BorderLayout(0, 12));
-        lower.add(bottom, BorderLayout.NORTH);
-        lower.add(myBar, BorderLayout.SOUTH);
-        south.add(lower, BorderLayout.SOUTH);
+        south.add(bottom, BorderLayout.SOUTH);
         side.add(south, BorderLayout.SOUTH);
 
         offerDraw.addActionListener(e -> {
+            if (!Dialogs.confirm(this, "Đề nghị hòa?", "Gửi đề nghị cho " + opponentName + "?",
+                    "Gửi đề nghị", "Hủy", false) || !isPlaying() || !offerDraw.isEnabled()) {
+                return;
+            }
             myOffers++;
             myOfferPending = true;
             info("Đã đề nghị hòa, chờ đối thủ trả lời.", false);
@@ -193,19 +242,32 @@ final class GamePanel extends JPanel {
                 app.resign(room);
             }
         });
-        addFriend.addActionListener(e -> { // B2 during the game: add the opponent as a friend
-            if (opponentId != null && !friendRequestSent) {
-                friendRequestSent = true;
-                updateButtons();
-                app.addFriend(opponentId);
-            }
-        });
         back.addActionListener(e -> app.backToLobby());
-        again.addActionListener(e -> {
-            app.backToLobby();
-            app.findMatch(mode == GameMode.RANKED ? MatchMode.RANKED : MatchMode.RANDOM);
-        });
+        again.addActionListener(e -> newGame());
         return side;
+    }
+
+    private void newGame() {
+        app.backToLobby();
+        app.findMatch(mode == GameMode.RANKED ? MatchMode.RANKED : MatchMode.RANDOM);
+    }
+
+    private void showPly(int ply) {
+        if (waitingServer || history.isEmpty()) {
+            return;
+        }
+        shownPly = Math.max(0, Math.min(ply, moveCount));
+        Position position = history.get(shownPly);
+        boolean live = shownPly == moveCount;
+        if (!live) {
+            replay.load(position.fen());
+        }
+        view.showBoard(live ? board : replay, position.uci(), live && isPlaying());
+        info(live ? " " : "Xem lại · " + shownPly + "/" + moveCount, false);
+        moveList.ensureIndexIsVisible(Math.max(0, (shownPly - 1) / 2));
+        moveList.repaint();
+        updateButtons();
+        updateTurn();
     }
 
     /** The action buttons during the game, the result card after it (only one is in the layout, at its own height). */
@@ -237,26 +299,35 @@ final class GamePanel extends JPanel {
         myOfferPending = false;
         opponentOffering = false;
         moveCount = 0;
-        String[] ids = newRoom.split("-");
-        opponentId = colour == Colour.WHITE ? ids[1] : ids[0];
-        friendRequestSent = false;
         whiteMs = clockSeconds * 1000L;
         blackMs = clockSeconds * 1000L;
         clockRunning = false;
         matchFoundNanos = System.nanoTime();
         board.load(LocalBoard.START_FEN);
+        history.clear();
+        history.add(new Position(LocalBoard.START_FEN, null));
+        shownPly = 0;
+        moves.clear();
         view.setPlayer(colour);
-        view.setLastMove(null);
-        view.setInteractive(true);
+        view.showBoard(board, null, true);
+        info(" ", false);
         drawBox.setVisible(false);
         showBottom(ACTIONS);
         this.opponentName = opponentName;
+        friendsChanged();
         drawTitle.setText("½  " + opponentName + " muốn hòa");
         opponentBar.setPlayer(opponentName, opponentRating, colour.opposite());
         myBar.setPlayer(myName, myRating, colour);
         String clock = clockSeconds % 60 == 0 ? clockSeconds / 60 + " phút" : clockSeconds + " giây";
-        modeLabel.setText(Theme.caps(Texts.mode(newMode) + " · " + clock));
-        roomLabel.setText("Phòng " + newRoom);
+        modeLabel.setText(switch (newMode) {
+            case RANKED -> "Đấu xếp hạng";
+            case RANDOM -> "Đấu nhanh";
+            case INVITE -> "Phòng bạn bè";
+        });
+        modeLabel.setIcon(Icons.of(newMode == GameMode.RANKED ? Icons.Glyph.TROPHY : Icons.Glyph.SWORDS,
+                20, Theme.GOLD));
+        modeLabel.setIconTextGap(9);
+        roomLabel.setText(newRoom + "    ·    " + clock);
         ticker.start();
         updateClocks();
         updateButtons();
@@ -267,12 +338,13 @@ final class GamePanel extends JPanel {
      * MOVED (the server is the referee: turn, legality, clock). Locked until then, so no second move is sent.
      */
     private void sendMove(String uci) {
-        if (!isPlaying() || waitingServer) {
+        if (!isPlaying() || waitingServer || shownPly != moveCount) {
             return;
         }
         waitingServer = true;
         view.setWaiting(true);
-        info("Đã gửi nước đi, chờ server xác nhận…", false);
+        info("Chờ xác nhận…", false);
+        updateButtons();
         updateTurn();
         app.move(room, uci);
     }
@@ -281,11 +353,13 @@ final class GamePanel extends JPanel {
     void moveAnswered() {
         waitingServer = false;
         view.setWaiting(false);
+        updateButtons();
     }
 
     /** F1 MOVED: the board (FEN) the server accepted, times; the side to move is read from the FEN. */
     void moved(String uci, String fen, long newWhiteMs, long newBlackMs) {
         moveAnswered();
+        String san = board.san(uci); // on the position before the move: e4, Nf3, O-O… for the move list
         board.load(fen);
         Colour turn = board.sideToMove();
         whiteMs = newWhiteMs;
@@ -293,7 +367,16 @@ final class GamePanel extends JPanel {
         clockRunning = true;
         turnStartedNanos = System.nanoTime();
         moveCount++;
-        view.setLastMove(uci);
+        history.add(new Position(fen, uci));
+        shownPly = moveCount;
+        if (moveCount % 2 == 1) {
+            moves.addElement(new String[] {String.valueOf((moveCount + 1) / 2), san, ""});
+        } else {
+            String[] last = moves.get(moves.size() - 1);
+            moves.set(moves.size() - 1, new String[] {last[0], last[1], san});
+        }
+        moveList.ensureIndexIsVisible(moves.size() - 1);
+        view.showBoard(board, uci, true);
         if (board.checkedKing() != null) {
             info(turn == myColour ? "Bạn đang bị chiếu!" : "Chiếu!", turn == myColour);
         } else {
@@ -340,6 +423,7 @@ final class GamePanel extends JPanel {
     void gameOver(GameResult result, EndReason reason, int ratingChange) {
         finished = true;
         moveAnswered();
+        showPly(moveCount);
         clockRunning = false;
         ticker.stop();
         if (reason == EndReason.TIMEOUT) {
@@ -358,7 +442,7 @@ final class GamePanel extends JPanel {
         String big = won ? "Chiến thắng" : lost ? "Thất bại" : result == GameResult.ABORTED ? "Ván bị hủy" : "Hòa";
         Color tone = won ? Theme.GOLD : lost ? Theme.RED : Theme.TEXT;
         String why = Texts.reason(reason);
-        resultTitle.setText(Theme.caps(big));
+        resultTitle.setText(big);
         resultTitle.setForeground(tone);
         resultReason.setText(Texts.capitalize(why));
         String ratingText;
@@ -373,8 +457,15 @@ final class GamePanel extends JPanel {
         resultRating.setText(ratingText);
         resultRating.setForeground(ratingTone);
         Icons.Glyph glyph = won ? Icons.Glyph.CROWN : lost ? Icons.Glyph.FLAG : Icons.Glyph.CHECK;
-        SwingUtilities.invokeLater(() -> Dialogs.result(this, glyph, big, tone, why, ratingText, ratingTone,
-                app::backToLobby));
+        String score = won ? "1 – 0" : lost ? "0 – 1" : result == GameResult.DRAW ? "½ – ½" : "–";
+        String endedRoom = room;
+        SwingUtilities.invokeLater(() -> {
+            if (finished && endedRoom.equals(room)) {
+                Dialogs.result(this, glyph, big, tone, why, ratingText, ratingTone,
+                        myBar.name.getText(), opponentName, score, app::backToLobby, this::newGame);
+            }
+        });
+        addFriend.setVisible(false);
         showBottom(RESULT);
         info(" ", false);
         updateButtons();
@@ -396,28 +487,10 @@ final class GamePanel extends JPanel {
         offerDraw.setToolTipText("Mỗi ván tối đa " + Protocol.MAX_DRAW_OFFERS_PER_GAME + " lần, còn "
                 + (Protocol.MAX_DRAW_OFFERS_PER_GAME - myOffers));
         resign.setEnabled(playing);
-        boolean friend = opponentId != null && app.isFriend(opponentId);
-        addFriend.setEnabled(playing && !friend && !friendRequestSent);
-        addFriend.setToolTipText(friend ? opponentName + " đã là bạn của bạn" : "Kết bạn với " + opponentName);
-    }
-
-    /** A new ONLINE_LIST: the opponent may now be marked as a friend. */
-    void friendsChanged() {
-        updateButtons();
-    }
-
-    /** ADD_FRIEND_OK: if it is the opponent, keep the button off (the ONLINE_LIST that follows also says so). */
-    void friendAdded(String id) {
-        if (id.equals(opponentId)) {
-            info("Đã kết bạn với " + opponentName + ".", false);
-        }
-        updateButtons();
-    }
-
-    /** ADD_FRIEND_FAIL: the button can be used again (the reason is shown by the caller). */
-    void friendRequestFailed() {
-        friendRequestSent = false;
-        updateButtons();
+        first.setEnabled(!waitingServer && shownPly > 0);
+        previous.setEnabled(first.isEnabled());
+        last.setEnabled(!waitingServer && shownPly < moveCount);
+        next.setEnabled(last.isEnabled());
     }
 
     /**
@@ -451,14 +524,24 @@ final class GamePanel extends JPanel {
         myBar.setClock(myColour == Colour.WHITE ? white : black, running && turn == myColour);
         opponentBar.setClock(myColour == Colour.WHITE ? black : white, running && turn != myColour);
         updateTurn();
-        if (!clockRunning && !finished && moveCount == 0) {
+        if (!clockRunning && !finished && moveCount == 0 && !waitingServer) {
             long left = Protocol.FIRST_MOVE_SECONDS - (System.nanoTime() - matchFoundNanos) / 1_000_000_000L;
             if (left >= 0) {
-                info(myColour == Colour.WHITE
-                        ? "Bạn cầm trắng: hãy đi nước đầu trong " + left + " giây, nếu không ván bị hủy."
-                        : "Bạn cầm đen. Trắng còn " + left + " giây để đi nước đầu.", false);
+                String countdown = (myColour == Colour.WHITE ? "Nước đầu · " : "Chờ Trắng · ") + left + " giây";
+                if (!countdown.equals(statusText)) {
+                    info(countdown, false);
+                }
             }
         }
+    }
+
+    void friendsChanged() {
+        String id = app.playerId(opponentName);
+        boolean friend = id != null && app.isFriend(id);
+        addFriend.setVisible(isPlaying() && !friend);
+        addFriend.setEnabled(id != null && !friend && !app.friendPending(id));
+        addFriend.setToolTipText(friend ? "Đã là bạn" : id != null && app.friendPending(id)
+                ? "Đang chờ trả lời" : "Kết bạn");
     }
 
     void info(String text, boolean error) {
@@ -498,8 +581,8 @@ final class GamePanel extends JPanel {
 
     /** Lays out [opponent bar, board, my bar] so the bars are exactly as wide as the square board. */
     private static final class BoardColumnLayout implements LayoutManager {
-        private static final int BAR = 56;
-        private static final int GAP = 10;
+        private static final int BAR = 48;
+        private static final int GAP = 6;
 
         @Override
         public void layoutContainer(Container parent) {
@@ -510,9 +593,11 @@ final class GamePanel extends JPanel {
             size -= size % 8;
             int x = in.left + (w - size) / 2;
             int y = in.top + (h - size - 2 * (BAR + GAP)) / 2;
-            parent.getComponent(0).setBounds(x, y, size, BAR);
+            int width = Math.min(w, Math.max(size, 460));
+            int start = in.left + (w - width) / 2;
+            parent.getComponent(0).setBounds(start, y, width, BAR);
             parent.getComponent(1).setBounds(x, y + BAR + GAP, size, size);
-            parent.getComponent(2).setBounds(x, y + BAR + GAP + size + GAP, size, BAR);
+            parent.getComponent(2).setBounds(start, y + BAR + GAP + size + GAP, width, BAR);
         }
 
         @Override
@@ -540,6 +625,7 @@ final class GamePanel extends JPanel {
         private final JLabel name = Widgets.label(" ", Font.BOLD, 19, Theme.TEXT);
         private final JLabel detail = Widgets.label(" ", Font.BOLD, 16, Theme.TEXT_3);
         private final Clock clock = new Clock();
+        private final JPanel tools = Widgets.clear(new BorderLayout(7, 0));
         private final TurnTag turn = new TurnTag();
 
         PlayerBar() {
@@ -553,14 +639,12 @@ final class GamePanel extends JPanel {
             avatarBox.add(avatar);
             who.add(avatarBox, BorderLayout.WEST);
             who.add(text, BorderLayout.CENTER);
-            add(who, BorderLayout.NORTH);
-            JPanel row = Widgets.clear(new BorderLayout(10, 0));
-            row.add(turn, BorderLayout.CENTER);
-            row.add(clock, BorderLayout.EAST);
-            add(row, BorderLayout.SOUTH);
+            add(who, BorderLayout.CENTER);
+            tools.add(turn, BorderLayout.CENTER);
+            tools.add(clock, BorderLayout.EAST);
+            add(tools, BorderLayout.EAST);
         }
 
-        /** @param text "Lượt của bạn", "Đối thủ đang nghĩ…", or null for nothing */
         void setTurn(String text) {
             turn.set(text);
         }
@@ -568,7 +652,8 @@ final class GamePanel extends JPanel {
         void setPlayer(String playerName, int rating, Colour colour) {
             avatar.setPlayerName(playerName);
             name.setText(playerName);
-            detail.setText(String.valueOf(rating));
+            name.setToolTipText(playerName);
+            detail.setText(rating + (colour == Colour.WHITE ? " · Trắng" : " · Đen"));
             detail.setIcon(Icons.of(Icons.Glyph.TROPHY, 16, Theme.TEXT_3));
             detail.setIconTextGap(5);
         }
@@ -583,7 +668,7 @@ final class GamePanel extends JPanel {
         private String text;
 
         TurnTag() {
-            setPreferredSize(new Dimension(180, 54));
+            setPreferredSize(new Dimension(110, 46));
         }
 
         void set(String newText) {
@@ -599,9 +684,9 @@ final class GamePanel extends JPanel {
                 return;
             }
             Graphics2D g2 = Widgets.smooth(g);
-            g2.setFont(Widgets.tracked(Theme.font(Font.BOLD, 15)));
+            g2.setFont(Widgets.tracked(Theme.font(Font.BOLD, 13)));
             FontMetrics fm = g2.getFontMetrics();
-            int w = fm.stringWidth(text) + 28;
+            int w = fm.stringWidth(text) + 18;
             int h = 34;
             int x = 0;
             int y = (getHeight() - h) / 2;
@@ -609,7 +694,7 @@ final class GamePanel extends JPanel {
             g2.setColor(mine ? Theme.LIME : Theme.SURFACE_2);
             g2.fillRoundRect(x, y, w, h, h, h);
             g2.setColor(mine ? Theme.INK : Theme.TEXT_2);
-            g2.drawString(text, x + 14, y + (h - fm.getHeight()) / 2 + fm.getAscent());
+            g2.drawString(text, x + 9, y + (h - fm.getHeight()) / 2 + fm.getAscent());
             g2.dispose();
         }
     }
@@ -620,7 +705,7 @@ final class GamePanel extends JPanel {
         private boolean running;
 
         Clock() {
-            setPreferredSize(new Dimension(150, 54));
+            setPreferredSize(new Dimension(119, 46));
         }
 
         void set(long newMillis, boolean newRunning) {
@@ -638,13 +723,56 @@ final class GamePanel extends JPanel {
             g2.setColor(low ? Theme.CLOCK_LOW_BG : running ? Theme.CLOCK_ACTIVE_BG : Theme.CLOCK_IDLE_BG);
             g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
             String text = Texts.clock(millis);
-            g2.setFont(Theme.mono(Font.BOLD, 32));
+            g2.setFont(Theme.mono(Font.BOLD, 25));
             FontMetrics fm = g2.getFontMetrics();
             g2.setColor(low ? Color.WHITE : running ? Theme.CLOCK_ACTIVE_TEXT : Theme.CLOCK_IDLE_TEXT);
             g2.drawString(text, getWidth() - fm.stringWidth(text) - 14, (getHeight() - fm.getHeight()) / 2 + fm.getAscent());
             if (running) {
                 g2.setColor(low ? Color.WHITE : Theme.INK);
                 g2.fillOval(14, getHeight() / 2 - 5, 10, 10);
+            }
+            g2.dispose();
+        }
+    }
+
+    /** One line of the move list: number, white's move, black's move; every other line slightly lighter. */
+    private final class MoveRenderer extends JComponent implements ListCellRenderer<String[]> {
+        private String[] row;
+        private int index;
+
+        MoveRenderer() {
+            setPreferredSize(new Dimension(200, 36));
+        }
+
+        @Override
+        public Component getListCellRendererComponent(JList<? extends String[]> list, String[] value, int i,
+                                                      boolean selected, boolean focus) {
+            row = value;
+            index = i;
+            return this;
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = Widgets.smooth(g);
+            g2.setColor(index % 2 == 0 ? Theme.SURFACE : Theme.ROW_ALT);
+            g2.fillRect(0, 0, getWidth(), getHeight());
+            g2.setFont(Theme.mono(Font.PLAIN, 16));
+            FontMetrics fm = g2.getFontMetrics();
+            int y = (getHeight() - fm.getHeight()) / 2 + fm.getAscent();
+            g2.setColor(Theme.TEXT_3);
+            g2.drawString(row[0] + ".", 12, y);
+            g2.setFont(Theme.mono(Font.BOLD, 18));
+            int col = Math.max(100, getWidth() / 2 - 24);
+            for (int side = 1; side <= 2; side++) {
+                int x = 52 + (side - 1) * col;
+                boolean selected = shownPly == index * 2 + side;
+                if (selected) {
+                    g2.setColor(new Color(0x514432));
+                    g2.fillRoundRect(x - 9, 2, col - 6, getHeight() - 4, 14, 14);
+                }
+                g2.setColor(selected ? Theme.GOLD : Theme.TEXT_2);
+                g2.drawString(row[side], x, y);
             }
             g2.dispose();
         }

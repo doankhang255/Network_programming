@@ -64,4 +64,27 @@ class LocalBoardTest {
         assertEquals(7, LocalBoard.parse("h8")[0]);
         assertEquals(7, LocalBoard.parse("h8")[1]);
     }
+
+    @Test
+    void sanForTheMoveList() {
+        LocalBoard board = new LocalBoard();
+        assertEquals("e4", board.san("e2e4"));
+        assertEquals("Nf3", board.san("g1f3"));
+        assertEquals("e2e5", board.san("e2e5"), "an illegal move stays as it was");
+        assertEquals(Colour.WHITE, board.sideToMove(), "san() does not change the board");
+
+        board.load("rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 2");
+        assertEquals("exd5", board.san("e4d5"));
+        board.load("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1");
+        assertEquals("O-O", board.san("e1g1"));
+        assertEquals("O-O-O", board.san("e1c1"));
+        board.load("k7/8/8/8/8/8/8/R4R1K w - - 0 1");
+        assertEquals("Rad1", board.san("a1d1"), "two rooks can reach d1: the file is added");
+        board.load("8/4P3/8/8/8/8/8/k6K w - - 0 1");
+        assertEquals("e8=Q", board.san("e7e8q"));
+        board.load("rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2");
+        assertEquals("Qh4#", board.san("d8h4"));
+        board.load("4k3/8/8/8/8/8/8/4K2R w K - 0 1");
+        assertEquals("Rh8+", board.san("h1h8"));
+    }
 }

@@ -85,19 +85,20 @@ class TestGuideScenarioTest {
         step("G3", t3, "FIND_MATCH|ABC", "ERROR|BAD_FORMAT|FIND_MATCH");
         step("G4", t3, "", "ERROR|BAD_FORMAT|");
         step("G5", t3, "LOGIN|alice|secret1", "ERROR|INVALID_STATE|LOGIN");
-        step("G6", t3, "MOVE|NQ1M-1001|e2e4", "ERROR|INVALID_STATE|MOVE");
+        step("G6", t3, "MOVE|R00000001|e2e4", "ERROR|INVALID_STATE|MOVE");
         step("G7", t3, "CANCEL_MATCH", "ERROR|INVALID_STATE|CANCEL_MATCH");
         assertEquals(List.of(), t2.lines(), "G: errors go only to the sender");
         assertEquals(SessionState.IDLE, world.state(t3), "G: the state does not change");
 
         // ---------------- 5. B – Bạn bè, xếp hạng
-        step("B1", t3, "ADD_FRIEND|1001", "ADD_FRIEND_OK|1001|khang", "ONLINE_LIST|1|1001:khang:1500:IDLE:Y");
-        assertEquals(List.of(), t2.lines(), "B1: only the player who added gets a list");
+        step("B1", t3, "ADD_FRIEND|1001", "FRIEND_SENT|1001");
+        assertEquals(List.of("FRIEND_REQUEST|NQ1M|alice"), t2.lines());
+        step("B1a", t2, "ACCEPT_FRIEND|NQ1M", "ADD_FRIEND_OK|NQ1M|alice", "ONLINE_LIST|1|NQ1M:alice:1200:IDLE:Y");
         step("B2", t3, "ADD_FRIEND|9999", "ADD_FRIEND_FAIL|USER_NOT_FOUND");
         step("B3", t3, "ADD_FRIEND|NQ1M", "ADD_FRIEND_FAIL|SELF_TARGET");
         step("B4", t3, "ADD_FRIEND|1001", "ADD_FRIEND_FAIL|ALREADY_FRIEND");
-        step("B5", t3, "ADD_FRIEND|1004", "ADD_FRIEND_OK|1004|anh");
-        step("B6", t2, "ADD_FRIEND|NQ1M", "ADD_FRIEND_OK|NQ1M|alice", "ONLINE_LIST|1|NQ1M:alice:1200:IDLE:Y");
+        step("B5", t3, "ADD_FRIEND|1004", "FRIEND_SENT|1004");
+        step("B6", t2, "ADD_FRIEND|NQ1M", "ADD_FRIEND_FAIL|ALREADY_FRIEND");
         step("B7", t3, "LEADERBOARD", "LEADERBOARD|6|6|1:1005:binh:1610|2:1001:khang:1500|3:1002:minh:1450"
                 + "|4:1004:anh:1320|5:1003:lan:1200|6:NQ1M:alice:1200");
 
@@ -105,7 +106,7 @@ class TestGuideScenarioTest {
         step("D1", t3, "INVITE|9999", "INVITE_FAIL|USER_NOT_FOUND");
         step("D2", t3, "INVITE|NQ1M", "INVITE_FAIL|SELF_TARGET");
         step("D3", t3, "INVITE|1002", "INVITE_FAIL|NOT_FRIEND"); // minh: not added by alice
-        step("D4", t3, "INVITE|1004", "INVITE_FAIL|OFFLINE");
+        step("D4", t3, "INVITE|1004", "INVITE_FAIL|NOT_FRIEND");
         step("D5", t3, "INVITE|1001", "INVITE_OK|1001");
         assertEquals(List.of("INVITED|NQ1M|alice"), t2.lines(), "D5 T2");
         step("D6", t3, "INVITE|1001", "INVITE_FAIL|INVITE_PENDING");
@@ -122,7 +123,7 @@ class TestGuideScenarioTest {
         clear();
         world.send(t3, "INVITE|1001");
         world.send(t2, "ACCEPT_INVITE|NQ1M");
-        String room = "NQ1M-1001"; // alice invited: white
+        String room = "R00000001"; // alice invited: white
         assertEquals(List.of("INVITE_OK|1001", "MATCH_FOUND|" + room + "|WHITE|khang|1500|INVITE|600",
                 "ONLINE_LIST|1|1001:khang:1500:PLAYING:Y"), t3.lines(), "D10 T3");
         assertEquals(List.of("INVITED|NQ1M|alice", "MATCH_FOUND|" + room + "|BLACK|alice|1200|INVITE|600",
@@ -160,11 +161,11 @@ class TestGuideScenarioTest {
         step("F12", b, "RESIGN|" + room, "ERROR|INVALID_STATE|RESIGN");
 
         // ---------------- 7. other endings: T3 then T2 FIND_MATCH|RANDOM (alice waits longer: white)
-        playGame("checkmate", "GAME_OVER|NQ1M-1001|WHITE_WIN|CHECKMATE|0",
+        playGame("checkmate", "GAME_OVER|R00000002|WHITE_WIN|CHECKMATE|0",
                 "e2e4 e7e5 f1c4 b8c6 d1h5 g8f6 h5f7");
-        playGame("stalemate", "GAME_OVER|NQ1M-1001|DRAW|STALEMATE|0",
+        playGame("stalemate", "GAME_OVER|R00000003|DRAW|STALEMATE|0",
                 "e2e3 a7a5 d1h5 a8a6 h5a5 h7h5 h2h4 a6h6 a5c7 f7f6 c7d7 e8f7 d7b7 d8d3 b7b8 d3h7 b8c8 f7g6 c8e6");
-        playGame("repetition", "GAME_OVER|NQ1M-1001|DRAW|DRAW_RULE|0",
+        playGame("repetition", "GAME_OVER|R00000004|DRAW|DRAW_RULE|0",
                 "g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1 f6g8");
 
         // ---------------- 8. C – Ghép trận
@@ -187,16 +188,17 @@ class TestGuideScenarioTest {
         clear();
         world.send(t2, "FIND_MATCH|RANKED");
         world.send(t4, "FIND_MATCH|RANKED");
-        assertEquals("MATCH_FOUND|1001-1002|WHITE|minh|1450|RANKED|600", t2.lastOf("MATCH_FOUND"), "C5 T2 at once");
-        assertEquals("MATCH_FOUND|1001-1002|BLACK|khang|1500|RANKED|600", t4.lastOf("MATCH_FOUND"), "C5 T4");
+        assertEquals("MATCH_FOUND|R00000005|WHITE|minh|1450|RANKED|600", t2.lastOf("MATCH_FOUND"), "C5 T2 at once");
+        assertEquals("MATCH_FOUND|R00000005|BLACK|khang|1500|RANKED|600", t4.lastOf("MATCH_FOUND"), "C5 T4");
         world.send(t5, "ADD_FRIEND|1001"); // INVITE needs a friend (NOT_FRIEND is checked before BUSY)
+        world.send(t2, "ACCEPT_FRIEND|1003");
         t5.clear();
         step("C5b", t5, "INVITE|1001", "INVITE_FAIL|BUSY");
         clear();
-        world.send(t2, "OFFER_DRAW|1001-1002");
-        world.send(t4, "ACCEPT_DRAW|1001-1002");
-        assertEquals("GAME_OVER|1001-1002|DRAW|AGREED|-2", t2.lastOf("GAME_OVER"), "C6 T2");
-        assertEquals("GAME_OVER|1001-1002|DRAW|AGREED|+2", t4.lastOf("GAME_OVER"), "C6 T4");
+        world.send(t2, "OFFER_DRAW|R00000005");
+        world.send(t4, "ACCEPT_DRAW|R00000005");
+        assertEquals("GAME_OVER|R00000005|DRAW|AGREED|-2", t2.lastOf("GAME_OVER"), "C6 T2");
+        assertEquals("GAME_OVER|R00000005|DRAW|AGREED|+2", t4.lastOf("GAME_OVER"), "C6 T4");
         clear();
         world.send(t2, "LEADERBOARD");
         assertTrue(t2.last().contains(":1001:khang:1498") && t2.last().contains(":1002:minh:1452"), "C7 " + t2.last());
@@ -207,21 +209,22 @@ class TestGuideScenarioTest {
         assertEquals(List.of(), t5.linesOf("MATCH_FOUND"), "C8: range 250 after 7 s");
         // range 300 from 8 s; the 1-second scan finds them at the next scan ("khoảng 8 giây")
         world.clock.advanceSeconds(2);
-        assertEquals("MATCH_FOUND|1003-1001|WHITE|khang|1498|RANKED|600", t5.lastOf("MATCH_FOUND"), "C8 after 8-9 s");
+        assertEquals("MATCH_FOUND|R00000006|WHITE|khang|1498|RANKED|600", t5.lastOf("MATCH_FOUND"), "C8 after 8-9 s");
         clear();
-        world.send(t2, "RESIGN|1003-1001");
+        world.send(t2, "RESIGN|R00000006");
         String c9 = t2.lastOf("GAME_OVER");
-        assertTrue(c9.startsWith("GAME_OVER|1003-1001|WHITE_WIN|RESIGN|-") && !c9.endsWith("|0"), "C9 " + c9);
+        assertTrue(c9.startsWith("GAME_OVER|R00000006|WHITE_WIN|RESIGN|-") && !c9.endsWith("|0"), "C9 " + c9);
 
         // ---------------- 9. E – Thoát và mất kết nối
         clear();
         world.send(t5, "FIND_MATCH|RANDOM");
         world.send(t4, "FIND_MATCH|RANDOM");
-        assertEquals("MATCH_FOUND|1003-1002|BLACK|lan|" + world.session(t5).rating() + "|RANDOM|600",
+        world.advanceRandomWindow();
+        assertEquals("MATCH_FOUND|R00000007|BLACK|lan|" + world.session(t5).rating() + "|RANDOM|600",
                 t4.lastOf("MATCH_FOUND"), "E1");
         clear();
         world.disconnect(t5);
-        assertEquals("GAME_OVER|1003-1002|BLACK_WIN|DISCONNECT|0", t4.lastOf("GAME_OVER"), "E2 T4");
+        assertEquals("GAME_OVER|R00000007|BLACK_WIN|DISCONNECT|0", t4.lastOf("GAME_OVER"), "E2 T4");
         assertTrue(!t2.last().contains("lan") && !t3.last().contains("lan"), "E2: lan gone from the lists");
         clear();
         world.send(t4, "FIND_MATCH|RANDOM");
@@ -240,6 +243,7 @@ class TestGuideScenarioTest {
         clear();
         world.send(t3, "FIND_MATCH|RANDOM");
         world.send(t2, "FIND_MATCH|RANDOM");
+        world.advanceRandomWindow();
         String room = t3.lastOf("MATCH_FOUND").split("\\|")[1];
         String[] list = moves.split(" ");
         for (int i = 0; i < list.length; i++) {
@@ -258,26 +262,28 @@ class TestGuideScenarioTest {
         t4 = world.login("minh", "123456");
         world.send(t2, "FIND_MATCH|RANDOM");
         world.send(t4, "FIND_MATCH|RANDOM");
-        assertEquals("MATCH_FOUND|1001-1002|WHITE|minh|1450|RANDOM|20", t2.lastOf("MATCH_FOUND"), "K1 W");
-        assertEquals("MATCH_FOUND|1001-1002|BLACK|khang|1500|RANDOM|20", t4.lastOf("MATCH_FOUND"), "K1 B");
+        world.advanceRandomWindow();
+        assertEquals("MATCH_FOUND|R00000001|WHITE|minh|1450|RANDOM|20", t2.lastOf("MATCH_FOUND"), "K1 W");
+        assertEquals("MATCH_FOUND|R00000001|BLACK|khang|1500|RANDOM|20", t4.lastOf("MATCH_FOUND"), "K1 B");
         world.clock.advanceSeconds(10);
         TestWorld.clearAll(t2, t4);
-        world.send(t2, "MOVE|1001-1002|e2e4");
-        assertEquals(List.of("MOVED|1001-1002|e2e4|" + E4 + "|20000|20000"), t4.lines(), "K2: first move not timed");
+        world.send(t2, "MOVE|R00000001|e2e4");
+        assertEquals(List.of("MOVED|R00000001|e2e4|" + E4 + "|20000|20000"), t4.lines(), "K2: first move not timed");
         world.clock.advance(Duration.ofMillis(19_999));
         assertEquals(List.of(), t4.linesOf("GAME_OVER"), "K3: 1 ms left");
         world.clock.advance(Duration.ofMillis(1));
-        assertEquals("GAME_OVER|1001-1002|WHITE_WIN|TIMEOUT|0", t4.lastOf("GAME_OVER"), "K3 B");
-        assertEquals("GAME_OVER|1001-1002|WHITE_WIN|TIMEOUT|0", t2.lastOf("GAME_OVER"), "K3 W");
-        world.send(t4, "MOVE|1001-1002|e7e5");
+        assertEquals("GAME_OVER|R00000001|WHITE_WIN|TIMEOUT|0", t4.lastOf("GAME_OVER"), "K3 B");
+        assertEquals("GAME_OVER|R00000001|WHITE_WIN|TIMEOUT|0", t2.lastOf("GAME_OVER"), "K3 W");
+        world.send(t4, "MOVE|R00000001|e7e5");
         assertEquals("ERROR|INVALID_STATE|MOVE", t4.last(), "K4");
         TestWorld.clearAll(t2, t4);
         world.send(t2, "FIND_MATCH|RANDOM");
         world.send(t4, "FIND_MATCH|RANDOM");
+        world.advanceRandomWindow();
         world.clock.advanceSeconds(29);
         assertEquals(List.of(), t2.linesOf("GAME_OVER"), "K5: 29 s");
         world.clock.advanceSeconds(1);
-        assertEquals("GAME_OVER|1001-1002|ABORTED|NO_FIRST_MOVE|0", t2.lastOf("GAME_OVER"), "K5 W");
-        assertEquals("GAME_OVER|1001-1002|ABORTED|NO_FIRST_MOVE|0", t4.lastOf("GAME_OVER"), "K5 B");
+        assertEquals("GAME_OVER|R00000002|ABORTED|NO_FIRST_MOVE|0", t2.lastOf("GAME_OVER"), "K5 W");
+        assertEquals("GAME_OVER|R00000002|ABORTED|NO_FIRST_MOVE|0", t4.lastOf("GAME_OVER"), "K5 B");
     }
 }

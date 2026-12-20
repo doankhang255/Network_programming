@@ -17,9 +17,9 @@ TYPE|trường|trường|...\n
 - **Id người chơi**: 4 ký tự `[A-Z0-9]`, **server cấp ngẫu nhiên** khi đăng ký (trả trong `REGISTER_OK`), người chơi không tự chọn, không đổi được, không trùng ai. Không phân biệt hoa thường: server đổi sang chữ hoa (`k7x2` = `K7X2`).
 - **Username** không phân biệt hoa thường (`Alice` = `alice`, cả lúc đăng ký và đăng nhập); tên hiển thị giữ đúng kiểu chữ lúc đăng ký. Mật khẩu phân biệt hoa thường.
 - Client chỉ gửi id của **người kia**; riêng `REGISTER` và `LOGIN` dùng username. Server biết ai gửi qua kết nối. Người chơi chọn người kia bằng cách bấm vào tên trong `ONLINE_LIST` hoặc bảng xếp hạng (riêng `ADD_FRIEND` cho người đang offline thì gõ id họ đưa).
-- Server không gửi lại id của chính người nhận; ngoại lệ: `REGISTER_OK`, `LOGIN_OK` (để client biết id của mình) và id phòng. Server được gửi kèm tên để client hiển thị.
-- **Phòng**: `room = <id trắng>-<id đen>`, ví dụ `1001-1002`, dùng cho mọi cách vào ván. Message trong ván phải đúng phòng mình đang chơi.
-- **Bạn bè một chiều**: "bạn của X" là những người X đã thêm bằng `ADD_FRIEND`. Bạn bè dùng để đánh dấu `friend = Y` trong `ONLINE_LIST` và để mời chơi: chỉ **mời được bạn của mình** (người kia chưa được thêm → `INVITE_FAIL|NOT_FRIEND`, mục D).
+- Server xác định người gửi qua socket. Người chơi lấy ID của đối thủ từ tên trong danh sách online.
+- **Phòng** dùng mã do server cấp, ví dụ `R00000001`. Mã không lặp trong một phiên server trước khi hết không gian 32 bit. Sau restart, tra lịch sử bằng game_id hoặc match_uuid.
+- **Bạn bè hai chiều**. Chỉ khi người nhận đồng ý thì hai bên có cờ Y và được mời chơi.
 - **Log (yêu cầu demo)**: client và server in nguyên văn mọi message, ngay trước khi gửi và ngay sau khi đọc được một dòng, không che mật khẩu. Chỉ in ở một chỗ là class `Connection` (mục 7).
 
 ## 2. Message server tự gửi
@@ -46,12 +46,14 @@ Ví dụ: `REGISTER|alice|secret1` → `REGISTER_OK|1001`; `REGISTER|Alice|abc12
 
 | Mã | Client gửi | Gửi khi | Server trả |
 |---|---|---|---|
-| B1 | — | — | `ONLINE_LIST\|count\|player\|…`, player = `id:name:rating:status:friend`, status: `IDLE`, `SEARCHING`, `PLAYING`; friend: `Y` (người nhận đã thêm người này), `N`. Không có ai khác online: `ONLINE_LIST\|0` |
-| B2 | `ADD_FRIEND\|id` | IDLE, PLAYING | `ADD_FRIEND_OK\|id\|name` hoặc `ADD_FRIEND_FAIL\|reason`, reason: `USER_NOT_FOUND`, `SELF_TARGET`, `ALREADY_FRIEND` |
+| B1 | — | — | `ONLINE_LIST\|count\|player\|…`, player = `id:name:rating:status:friend`, status: `IDLE`, `SEARCHING`, `PLAYING`; friend: `Y` (hai bên đã xác nhận kết bạn), `N`. Không có ai khác online: `ONLINE_LIST\|0` |
+| B2 | ADD_FRIEND\|id | IDLE, PLAYING | FRIEND_SENT\|id cho bên gửi, FRIEND_REQUEST\|id\|name cho bên nhận. ADD_FRIEND_FAIL\|USER_NOT_FOUND, SELF_TARGET hoặc ALREADY_FRIEND nếu không hợp lệ. |
+| B2a | ACCEPT_FRIEND\|senderId | IDLE, SEARCHING, PLAYING | ADD_FRIEND_OK\|id\|name và ONLINE_LIST cho cả hai nếu cả hai online |
+| B2b | DECLINE_FRIEND\|senderId | IDLE, SEARCHING, PLAYING | FRIEND_DECLINED\|otherId cho mỗi bên đang online |
 | B3 | `LEADERBOARD` | IDLE | `LEADERBOARD\|myRank\|count\|row\|…`, row = `rank:id:name:rating` |
 
-- B1: mọi người đang online trừ người nhận; bạn của người nhận đứng trước, rồi đến người khác, mỗi nhóm xếp theo tên (không phân biệt hoa thường). Gửi khi: (1) người nhận vừa đăng nhập; (2) có người đăng nhập, `LOGOUT`, mất kết nối hoặc đổi trạng thái (IDLE, SEARCHING, PLAYING) → gửi cho **mọi người** đang online; (3) người nhận vừa thêm một bạn đang online → chỉ gửi cho người nhận. Luôn gửi cả danh sách. Danh sách bạn của mỗi người được đọc một lần lúc LOGIN và giữ trong RAM (không đọc database mỗi lần gửi).
-- B2: thêm bạn một chiều, thêm được cả người đang offline. Gửi được cả khi đang chơi (PLAYING) để thêm đối thủ làm bạn ngay trong ván (thêm 13/12/2026); vẫn do Lobby xử lý, ván không bị ảnh hưởng. Người kia đang online nên người gửi nhận thêm `ONLINE_LIST` có cờ `Y`.
+- B1: mọi người đang online trừ người nhận; bạn của người nhận đứng trước, rồi đến người khác, mỗi nhóm xếp theo tên (không phân biệt hoa thường). Gửi khi: (1) người nhận vừa đăng nhập; (2) có người đăng nhập, `LOGOUT`, mất kết nối hoặc đổi trạng thái (IDLE, SEARCHING, PLAYING) → gửi cho **mọi người** đang online; (3) hai bên xác nhận kết bạn khi cùng online → gửi lại cho cả hai. Luôn gửi cả danh sách. Danh sách bạn của mỗi người được đọc một lần lúc LOGIN và giữ trong RAM (không đọc database mỗi lần gửi).
+- B2 lưu một dòng friends(A,B) cho yêu cầu đang chờ. B đăng nhập lại sẽ nhận yêu cầu chưa xử lý. Chấp nhận thêm dòng (B,A), từ chối xóa dòng chờ. Hai yêu cầu chéo không tự động kết bạn. Gửi trùng khi còn chờ hoặc trả lời yêu cầu đã hết hiệu lực trả ERROR|INVALID_STATE|type.
 - B3: top 20 theo rating giảm dần (`count` ≤ 20), kèm hạng của người gửi (có thể > 20). Mỗi người một hạng; bằng điểm thì ai đạt mức đó trước xếp trên.
 
 Ví dụ: `ONLINE_LIST|2|1002:bob:1450:IDLE:Y|K7X2:carol:1500:PLAYING:N`, `LEADERBOARD|35|3|1:1002:bob:1650|2:K7X2:carol:1500|3:2001:dung:1480`.
@@ -64,31 +66,46 @@ Ví dụ: `ONLINE_LIST|2|1002:bob:1450:IDLE:Y|K7X2:carol:1500:PLAYING:N`, `LEADE
 | C2 | — | — | `MATCH_FOUND\|room\|colour\|opponentName\|opponentRating\|mode\|clock`, colour: `WHITE`, `BLACK`; mode: `RANKED`, `RANDOM`, `INVITE`; clock = số giây mỗi bên (600) |
 | C3 | `CANCEL_MATCH` | SEARCHING | `CANCEL_MATCH_OK` |
 
+- RANDOM: Khi đủ hai người, server chờ 500 ms để nhận thêm người. Server giữ người chờ lâu nhất ở đầu danh sách, xáo trộn những người còn lại rồi ghép từng cặp. Nếu lẻ, người còn lại giữ thời điểm vào hàng đợi ban đầu. Hủy tìm hoặc ngắt kết nối trước khi ghép sẽ loại người chơi khỏi lượt này.
 - C1: kết thúc mọi lời mời của người này, gửi đi và nhận được (người kia nhận `INVITE_EXPIRED|id|SEARCHING`; người tìm trận không nhận, `FIND_MATCH_OK` là đủ), vào hàng đợi → SEARCHING, `ONLINE_LIST` cho mọi người. RANKED: lúc đầu chỉ ghép người lệch tối đa 100 điểm, mỗi 10 giây chờ nới thêm 50.
-- C2: gửi cho cả hai, mỗi người một bản → PLAYING, rồi một `ONLINE_LIST` cho mọi người. Màu ngẫu nhiên, trắng đi trước. Id đối thủ là nửa còn lại của `room`. Chỉ RANKED tính Elo. Đồng hồ: mỗi bên 10 phút, không cộng giờ; đồng hồ chạy sau nước đầu của trắng; trắng không đi nước đầu trong 30 giây thì ván bị hủy (F2, `ABORTED`).
+- C2: gửi cho cả hai, mỗi người một bản → PLAYING, rồi một `ONLINE_LIST` cho mọi người. Màu ngẫu nhiên, trắng đi trước. Client tra ID theo tên đối thủ trong ONLINE_LIST. Chỉ RANKED tính Elo. Đồng hồ: mỗi bên 10 phút, không cộng giờ; đồng hồ chạy sau nước đầu của trắng; trắng không đi nước đầu trong 30 giây thì ván bị hủy (F2, `ABORTED`).
 - C3: rời hàng đợi → IDLE. Nếu server vừa ghép xong hoặc vừa hết giờ: client nhận `MATCH_FOUND` hoặc `MATCH_TIMEOUT`, rồi `ERROR|INVALID_STATE|CANCEL_MATCH` cho lệnh hủy.
 
-Ví dụ: alice (1001, 1200) cầm trắng gặp bob (1002, 1450): alice nhận `MATCH_FOUND|1001-1002|WHITE|bob|1450|RANKED|600`, bob nhận `MATCH_FOUND|1001-1002|BLACK|alice|1200|RANKED|600`.
+Ví dụ: alice (1001, 1200) cầm trắng gặp bob (1002, 1450): alice nhận `MATCH_FOUND|R00000001|WHITE|bob|1450|RANKED|600`, bob nhận `MATCH_FOUND|R00000001|BLACK|alice|1200|RANKED|600`.
 
-### D. Mời chơi
+### D. Tạo phòng và mời chơi
 
-Chỉ mời được người mình đã thêm làm bạn (B2, một chiều). Mỗi người **gửi** tối đa 1 lời mời, nhưng **nhận** được nhiều lời mời cùng lúc; mỗi lời mời có đồng hồ 30 giây riêng.
+Chỉ bạn bè đã xác nhận mới mời được nhau. Mỗi người sở hữu tối đa một phòng chờ, gửi một lời mời chơi và có thể nhận nhiều lời mời. Mỗi lời mời có timer riêng, mặc định 30 giây. Swing mở một cửa sổ riêng cho từng người mời và giữ danh sách trong sảnh.
+
+Chủ phòng vẫn ở IDLE, có thể nhận lời mời khác. Phải đóng phòng trước khi tìm RANDOM hoặc RANKED. Từ chối, hết hạn hoặc rút lời mời giữ phòng chờ. Đóng phòng hủy lời đang gửi với CANCELLED. Thoát hoặc mất kết nối xóa phòng chờ và gửi LEFT. Mời chéo dùng phòng của người mời trước. Khi chơi, server bỏ cả hai phòng chờ và dùng mã phòng đã chọn cho GameRoom.
+
+ConsoleClient vẫn dùng được dạng mời nhanh cũ, bỏ trường room trong D1, D2, D3, D5 và INVITED khi chủ lời mời chưa tạo phòng. Server cấp mã khi bắt đầu ván. Phòng đã tạo yêu cầu đúng mã trong cả bốn lệnh. Sai mã, sai chủ hoặc lời mời không còn hiệu lực trả ERROR|INVALID_STATE|type.
 
 | Mã | Client gửi | Gửi khi | Server trả |
 |---|---|---|---|
-| D1 | `INVITE\|inviteeId` | IDLE | Người mời: `INVITE_OK\|inviteeId` hoặc `INVITE_FAIL\|reason`, reason theo thứ tự kiểm tra: `USER_NOT_FOUND`, `SELF_TARGET`, `NOT_FRIEND`, `OFFLINE`, `INVITE_PENDING`, `BUSY`. Người được mời: `INVITED\|inviterId\|inviterName` |
-| D2 | `ACCEPT_INVITE\|inviterId` | IDLE, đang có lời mời | Cả hai: `MATCH_FOUND` (C2), mode `INVITE` |
-| D3 | `DECLINE_INVITE\|inviterId` | IDLE, đang có lời mời | Người mời: `INVITE_DECLINED\|inviteeId`. Người từ chối không nhận gì |
+| D0 | CREATE_ROOM | IDLE, chưa có phòng hay lời mời gửi đi | CREATE_ROOM_OK\|room hoặc CREATE_ROOM_FAIL\|BUSY |
+| D0b | CLOSE_ROOM\|room | IDLE, chủ phòng | CLOSE_ROOM_OK\|room |
+| D1 | `INVITE\|room\|inviteeId` | IDLE | Người mời: `INVITE_OK\|inviteeId` hoặc `INVITE_FAIL\|reason`, reason theo thứ tự kiểm tra: `USER_NOT_FOUND`, `SELF_TARGET`, `NOT_FRIEND`, `OFFLINE`, `INVITE_PENDING`, `BUSY`. Người được mời: `INVITED\|room\|inviterId\|inviterName` |
+| D2 | `ACCEPT_INVITE\|room\|inviterId` | IDLE, đang có lời mời | Cả hai: `MATCH_FOUND` (C2), mode `INVITE` |
+| D3 | `DECLINE_INVITE\|room\|inviterId` | IDLE, đang có lời mời | Người mời: `INVITE_DECLINED\|inviteeId`. Người từ chối không nhận gì |
 | D4 | — | — | `INVITE_EXPIRED\|otherId\|reason`; otherId = id của người kia trong lời mời; reason: `TIMEOUT`, `ACCEPTED_OTHER`, `CANCELLED`, `SEARCHING`, `LEFT` |
-| D5 | `CANCEL_INVITE\|inviteeId` | IDLE, đang mời người đó | Người mời: `CANCEL_INVITE_OK\|inviteeId`. Người được mời: `INVITE_EXPIRED\|inviterId\|CANCELLED` |
+| D5 | `CANCEL_INVITE\|room\|inviteeId` | IDLE, đang mời người đó | Người mời: `CANCEL_INVITE_OK\|inviteeId`. Người được mời: `INVITE_EXPIRED\|inviterId\|CANCELLED` |
 
-- D1: `NOT_FRIEND` = người mời chưa thêm người kia làm bạn; `INVITE_PENDING` = mình đã có một lời mời gửi đi đang chờ (kể cả mời lại đúng người đó); `BUSY` = người kia đang SEARCHING hoặc PLAYING. Người kia đang có lời mời khác vẫn nhận thêm được.
+- D1: `NOT_FRIEND` = hai người chưa xác nhận kết bạn; `INVITE_PENDING` = mình đã có một lời mời gửi đi đang chờ (kể cả mời lại đúng người đó); `BUSY` = người kia đang SEARCHING hoặc PLAYING. Người kia đang có lời mời khác vẫn nhận thêm được.
 - D1, mời chéo: A mời B trong lúc lời mời của B gửi A còn chờ → ván bắt đầu luôn: cả hai nhận `MATCH_FOUND` (mode `INVITE`), A không nhận `INVITE_OK`.
 - D2: một người nhận lời mời của X → `MATCH_FOUND` cho hai người; **mọi lời mời khác** có dính tới một trong hai người đều kết thúc, người còn lại của mỗi lời mời nhận `INVITE_EXPIRED|id|ACCEPTED_OTHER`. Người vừa nhận lời không nhận `INVITE_EXPIRED` (đã có `MATCH_FOUND`). Người mời X biết lời mời được nhận vì mode = `INVITE` và mỗi người chỉ có 1 lời mời gửi đi.
 - D4: `TIMEOUT` = hết 30 giây (cả hai nhận); `ACCEPTED_OTHER` = người kia vừa vào ván khác; `CANCELLED` = người mời rút lời mời (D5); `SEARCHING` = người kia vừa `FIND_MATCH`; `LEFT` = người kia `LOGOUT` hoặc mất kết nối. Trừ `TIMEOUT`, người gây ra không nhận `INVITE_EXPIRED`.
 - D2/D3/D5 khi lời mời không còn → `ERROR|INVALID_STATE|<type>`.
 
-Ví dụ: bob (1002), carol (K7X2), dung (2001) cùng mời alice (1001); alice gửi `ACCEPT_INVITE|K7X2` → alice nhận `MATCH_FOUND|K7X2-1001|BLACK|carol|1500|INVITE|600`, carol nhận `MATCH_FOUND|K7X2-1001|WHITE|alice|1200|INVITE|600`, bob và dung nhận `INVITE_EXPIRED|1001|ACCEPTED_OTHER`, rồi mọi người nhận `ONLINE_LIST`.
+Ví dụ multi-invite. Bob, Carol và Dung đều là bạn của Alice và mỗi người đã tạo phòng. Alice nhận ba dòng INVITED với mã khác nhau.
+
+~~~text
+INVITED|R00000001|1002|bob
+INVITED|R00000002|K7X2|carol
+INVITED|R00000003|2001|dung
+~~~
+
+Alice gửi ACCEPT_INVITE|R00000002|K7X2. Alice và Carol nhận MATCH_FOUND với cùng R00000002 và màu đối nhau. Bob và Dung nhận INVITE_EXPIRED|1001|ACCEPTED_OTHER. Họ vẫn có thể mời người khác. Nếu Alice gửi tiếp yêu cầu chấp nhận Bob sau khi đã vào ván, server từ chối, không tạo ván thứ hai.
 
 ### E. Thoát
 
@@ -111,12 +128,15 @@ Server: rời hàng đợi, kết thúc mọi lời mời (người kia nhận `
 
 - F1: (1) kiểm tra đúng lượt; người đi đã hết giờ thì không đi nước này mà ván kết thúc `TIMEOUT`; (2) kiểm tra nước hợp lệ bằng chesslib; (3) trừ thời gian người đi đã dùng (nước đầu của trắng không tính giờ), bắt đầu tính giờ cho đối thủ; (4) `MOVED` cho cả hai; (5) đi khi đối thủ đang đề nghị hòa = từ chối hòa (`DRAW_DECLINED`); (6) chiếu hết, hết nước đi hoặc gặp luật hòa → `GAME_OVER`. Bị từ chối: bàn cờ và lượt không đổi, đồng hồ vẫn chạy.
 - Đồng hồ: bên tới lượt hết giờ thì server gửi `GAME_OVER` reason `TIMEOUT` ngay, không chờ nước tiếp theo (kể cả khi đối thủ chỉ còn vua). Trắng không đi nước đầu trong 30 giây kể từ `MATCH_FOUND` → `GAME_OVER|room|ABORTED|NO_FIRST_MOVE|0`, không tính Elo, không ghi vào bảng `games`.
+- F1: Server ghi nước đi, FEN và đồng hồ vào `game_moves` trước khi gửi `MOVED`. Ghi thất bại thì hoàn tác nước trên bàn cờ và gửi `ERROR|INVALID_STATE|MOVE`. Xem [hai lớp kiểm tra](docs/luong/message-mysql.md).
 - F2: cả hai → IDLE, rồi `ONLINE_LIST` cho mọi người. Mỗi người nhận điểm thay đổi của mình (chỉ RANKED khác 0). Mất kết nối khi đang chơi = thua. `DRAW_RULE`: lặp thế cờ 3 lần, không đủ quân chiếu hết, 50 nước không ăn quân và không đi tốt. Trừ ván bị hủy, ván được ghi vào bảng `games`, cùng transaction với việc cập nhật rating (RANKED).
 - F3: mỗi lúc một đề nghị, mỗi người tối đa 3 lần mỗi ván (bị từ chối vẫn tính, bị ERROR thì không). F6: đóng cửa sổ ván giữa chừng cũng gửi `RESIGN` (không có `LEAVE_GAME`).
 - Message trong ván mà sai phòng, hoặc đến sau khi ván đã kết thúc → `ERROR|INVALID_STATE|<type>`.
-- Vì sao `MOVE` của client chưa đổi bàn cờ mà phải chờ `MOVED`: `MOVE` chỉ là đề nghị; server là trọng tài (đúng lượt, nước hợp lệ, đồng hồ, thứ tự với `RESIGN`/hết giờ). Client chỉ vẽ lại bàn cờ khi nhận `MOVED`, nên không bao giờ hiện một nước bị từ chối. `MOVED` gửi cùng một dòng cho cả hai: `move` để đối thủ biết nước vừa đi (tô sáng ô đi và ô đến), `board` (FEN) để bàn cờ hai client luôn giống bàn cờ của server — chuỗi nước đi không đủ để vẽ: nhập thành (xe cũng đi), bắt tốt qua đường (tốt bị bắt không nằm ở ô đích), phong cấp, quyền nhập thành, bộ đếm 50 nước.
+- MOVE là yêu cầu. Client khóa bàn cờ sau khi gửi. GameRoom kiểm tra người chơi, phòng, lượt, thời gian và luật. Server lưu nước đi rồi mới phát MOVED cho cả hai. Nếu lưu thất bại, server hoàn tác và trả ERROR. Client giữ nguyên thế cờ khi bị từ chối.
+- FEN (Forsyth–Edwards Notation) mô tả vị trí quân, bên đi tiếp, quyền nhập thành, ô bắt tốt qua đường, bộ đếm nửa nước và số nước đầy đủ. Trường thứ hai cho biết lượt nên không cần gửi thêm turn. FEN không chứa đồng hồ hay toàn bộ lịch sử lặp thế.
+- Gửi riêng UCI cũng có thể tái tạo thế cờ nếu hai bên đã đồng bộ và cùng áp dụng đúng luật. Ở đây UCI dùng để tô sáng và ghi lịch sử. FEN giúp cả hai nạp trực tiếp kết quả của server, kể cả xe khi nhập thành. Người đi nhận xác nhận, đối thủ nhận nước mới, cả hai nhận cùng đồng hồ.
 
-Ví dụ: `MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|600000|600000` (nước đầu của trắng nên chưa trừ giờ), `GAME_OVER|1001-1002|WHITE_WIN|TIMEOUT|+26`, `GAME_OVER|1001-1002|ABORTED|NO_FIRST_MOVE|0`.
+Ví dụ: `MOVED|R00000001|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|600000|600000` (nước đầu của trắng nên chưa trừ giờ), `GAME_OVER|R00000001|WHITE_WIN|TIMEOUT|+26`, `GAME_OVER|R00000001|ABORTED|NO_FIRST_MOVE|0`.
 
 ### G. Lỗi
 
@@ -130,7 +150,7 @@ Ví dụ: `MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b 
 - Sau lỗi, trạng thái không đổi, kết nối vẫn mở.
 - Ranh giới: `ERROR` khi server không đọc được message hoặc message không được gửi lúc này; `_FAIL` / `_REJECTED` khi đọc được, được phép gửi, nhưng yêu cầu không thực hiện được.
 
-Ví dụ: `REGISTER|alice` → `ERROR|BAD_FORMAT|REGISTER`; `REGISTER|al|pass1` → `REGISTER_FAIL|INVALID_USERNAME`; `MOVE|1001-1002|z9` → `ERROR|BAD_FORMAT|MOVE`; `MOVE|1001-1002|e7e4` → `MOVE_REJECTED|1001-1002|ILLEGAL_MOVE`; `MOVE` khi IDLE → `ERROR|INVALID_STATE|MOVE`; `HELLO` → `ERROR|BAD_FORMAT|HELLO`.
+Ví dụ: `REGISTER|alice` → `ERROR|BAD_FORMAT|REGISTER`; `REGISTER|al|pass1` → `REGISTER_FAIL|INVALID_USERNAME`; `MOVE|R00000001|z9` → `ERROR|BAD_FORMAT|MOVE`; `MOVE|R00000001|e7e4` → `MOVE_REJECTED|R00000001|ILLEGAL_MOVE`; `MOVE` khi IDLE → `ERROR|INVALID_STATE|MOVE`; `HELLO` → `ERROR|BAD_FORMAT|HELLO`.
 
 ### G2. Client kiểm tra (cả hai đầu cùng kiểm tra)
 
@@ -155,7 +175,7 @@ Server vẫn kiểm tra lại mọi thứ (client dòng lệnh `--console` gửi
 | Trường | Mẫu |
 |---|---|
 | id | `[A-Za-z0-9]{4}`, đổi sang chữ hoa |
-| room | `<id>-<id>`, hai id khác nhau, đổi sang chữ hoa |
+| room | R và 8 chữ số hex. Codec cũng đọc dạng cũ id-id. Server kiểm tra mã với phòng hiện tại. |
 | user, pass của REGISTER/LOGIN | không kiểm tra lúc parse; handler trả `REGISTER_FAIL` / `LOGIN_FAIL` |
 | name | `[A-Za-z0-9_]{3,16}` |
 | mode (FIND_MATCH) | `RANDOM`, `RANKED` |
@@ -181,7 +201,8 @@ SEARCHING --CANCEL_MATCH / MATCH_TIMEOUT--> IDLE;   PLAYING --GAME_OVER--> IDLE
 |---|:-:|:-:|:-:|:-:|
 | REGISTER, LOGIN | ✓ | | | |
 | ADD_FRIEND | | ✓ | | ✓ |
-| LEADERBOARD, FIND_MATCH, INVITE, ACCEPT_INVITE, DECLINE_INVITE, CANCEL_INVITE | | ✓ | | |
+| ACCEPT_FRIEND, DECLINE_FRIEND | | ✓ | ✓ | ✓ |
+| CREATE_ROOM, CLOSE_ROOM, LEADERBOARD, FIND_MATCH, INVITE, ACCEPT_INVITE, DECLINE_INVITE, CANCEL_INVITE | | ✓ | | |
 | CANCEL_MATCH | | | ✓ | |
 | LOGOUT | | ✓ | ✓ | |
 | MOVE, OFFER_DRAW, ACCEPT_DRAW, DECLINE_DRAW, RESIGN | | | | ✓ |
@@ -228,7 +249,7 @@ Dòng dài quá 1024 ký tự được in phần đầu (1024 ký tự) kèm ghi
 | C1–C3 ghép trận RANDOM / RANKED; C2 `MATCH_FOUND` có `clock` | xong |
 | D1–D5 mời chơi (chỉ mời bạn, nhận nhiều lời mời, `INVITE_EXPIRED` có lý do, `CANCEL_INVITE`, mời chéo), thứ tự lỗi `INVITE_PENDING` trước `BUSY` | xong |
 | F1–F6, đồng hồ cờ 10 phút, 30 giây nước đầu (`ABORTED`), `TIMEOUT`, `MOVED` có `whiteMs\|blackMs` | xong, luật cờ bằng chesslib 1.3.4 |
-| MySQL: bảng `users`, `friends`, `games` (`server/src/main/resources/db/schema.sql`), ghi ván + rating trong một transaction | xong, test MySQL chạy khi có biến môi trường của `TestDb` |
+| MySQL: bảng `users`, `friends`, `games`, `game_moves` (`server/src/main/resources/db/schema.sql`), ghi ván + rating trong một transaction | xong, test MySQL chạy khi có biến môi trường của `TestDb` |
 | Client Swing (`client/.../ui/`): đăng nhập/đăng ký, sảnh (danh sách online, mời, thêm bạn, xếp hạng, ghép trận), bàn cờ (bấm chọn quân, hiện nước hợp lệ, phong cấp), đồng hồ, đề nghị hòa, xin thua, log message | xong (01/12/2026) |
 
 Thời gian rút ngắn được khi demo: `java -jar server/target/chess-server.jar 5050 --scan=1 --widen=2 --match-timeout=12 --invite-timeout=6 --first-move=120`; thử hết giờ: `--clock=20`.
@@ -245,30 +266,37 @@ A< LOGIN_OK|1200|1001
 A< ONLINE_LIST|1|1002:bob:1450:IDLE:N
 B< ONLINE_LIST|1|1001:alice:1200:IDLE:N
 A> ADD_FRIEND|1002
+A< FRIEND_SENT|1002
+B< FRIEND_REQUEST|1001|alice
+B> ACCEPT_FRIEND|1001
+B< ADD_FRIEND_OK|1001|alice
+B< ONLINE_LIST|1|1001:alice:1200:IDLE:Y
 A< ADD_FRIEND_OK|1002|bob
 A< ONLINE_LIST|1|1002:bob:1450:IDLE:Y
-A> INVITE|1002
+A> CREATE_ROOM
+A< CREATE_ROOM_OK|R00000001
+A> INVITE|R00000001|1002
 A< INVITE_OK|1002
-B< INVITED|1001|alice
-B> ACCEPT_INVITE|1001
-A< MATCH_FOUND|1001-1002|WHITE|bob|1450|INVITE|600
-B< MATCH_FOUND|1001-1002|BLACK|alice|1200|INVITE|600
+B< INVITED|R00000001|1001|alice
+B> ACCEPT_INVITE|R00000001|1001
+A< MATCH_FOUND|R00000001|WHITE|bob|1450|INVITE|600
+B< MATCH_FOUND|R00000001|BLACK|alice|1200|INVITE|600
 A< ONLINE_LIST|1|1002:bob:1450:PLAYING:Y
-B< ONLINE_LIST|1|1001:alice:1200:PLAYING:N
-A> MOVE|1001-1002|e2e4
-A< MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|600000|600000
-B< MOVED|1001-1002|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|600000|600000
-A> MOVE|1001-1002|d2d4
-A< MOVE_REJECTED|1001-1002|NOT_YOUR_TURN
-B> OFFER_DRAW|1001-1002
-A< DRAW_OFFERED|1001-1002
-A> DECLINE_DRAW|1001-1002
-B< DRAW_DECLINED|1001-1002
-B> RESIGN|1001-1002
-A< GAME_OVER|1001-1002|WHITE_WIN|RESIGN|0
-B< GAME_OVER|1001-1002|WHITE_WIN|RESIGN|0
+B< ONLINE_LIST|1|1001:alice:1200:PLAYING:Y
+A> MOVE|R00000001|e2e4
+A< MOVED|R00000001|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|600000|600000
+B< MOVED|R00000001|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|600000|600000
+A> MOVE|R00000001|d2d4
+A< MOVE_REJECTED|R00000001|NOT_YOUR_TURN
+B> OFFER_DRAW|R00000001
+A< DRAW_OFFERED|R00000001
+A> DECLINE_DRAW|R00000001
+B< DRAW_DECLINED|R00000001
+B> RESIGN|R00000001
+A< GAME_OVER|R00000001|WHITE_WIN|RESIGN|0
+B< GAME_OVER|R00000001|WHITE_WIN|RESIGN|0
 A< ONLINE_LIST|1|1002:bob:1450:IDLE:Y
-B< ONLINE_LIST|1|1001:alice:1200:IDLE:N
+B< ONLINE_LIST|1|1001:alice:1200:IDLE:Y
 A> LOGOUT
 B< ONLINE_LIST|0
 ```
@@ -289,8 +317,8 @@ B< ONLINE_LIST|0
 12. **Thứ tự trong `ONLINE_LIST`**: bạn trước, rồi người khác, mỗi nhóm theo tên; tên so không phân biệt hoa thường, trùng tên thì theo id.
 13. **Hai lần `ONLINE_LIST` khi `FIND_MATCH` ghép được ngay**: mọi người nhận một bản lúc người kia vào SEARCHING (C1 bước 4) và một bản lúc cả hai vào PLAYING (C2), đúng từng bước của đặc tả.
 14. **`FIND_MATCH` khi có lời mời đang chờ**: các người kia nhận `INVITE_EXPIRED|id|SEARCHING`; người tìm trận chỉ nhận `FIND_MATCH_OK`.
-15. **Thứ tự kiểm tra lỗi của `INVITE`** (theo góp ý 06/12): `USER_NOT_FOUND`, `SELF_TARGET`, `NOT_FRIEND`, `OFFLINE`, `INVITE_PENDING`, `BUSY`. `INVITE_PENDING` chỉ tính lời mời mình **gửi đi**; lời mời mình nhận được không chặn việc mời người khác (người nhận được nhiều lời mời cùng lúc).
-16. **Màu quân và phòng**: người thứ nhất (người chờ lâu hơn / người mời) được chọn màu ngẫu nhiên 50/50; phòng luôn là `<id trắng>-<id đen>`.
+15. **INVITE** kiểm tra quyền dùng phòng trước, sau đó lần lượt USER_NOT_FOUND, SELF_TARGET, NOT_FRIEND, OFFLINE, INVITE_PENDING, BUSY.
+16. **Màu quân** được chọn ngẫu nhiên độc lập với mã phòng. MATCH_FOUND thông báo màu cho từng người.
 17. **Elo**: K=32, làm tròn điểm thay đổi của người cầm trắng, người cầm đen nhận số đối, nên tổng không đổi (khớp các ví dụ +26, +10/−10, −6/+6 của bản đầy đủ). Hòa trong ván RANKED cũng tính Elo.
 18. **RANKED ghép cặp**: duyệt từ người chờ lâu nhất, chọn người có rating gần nhất trong khoảng của người chờ lâu hơn; bằng nhau thì chọn người vào trước.
 19. **Tài khoản test `an`** (2 ký tự) vi phạm luật username 3–16 ký tự nên server không gửi được `LEADERBOARD` có tên này; đã đổi thành `anh`.
@@ -299,4 +327,4 @@ B< ONLINE_LIST|0
 22. **Mật khẩu trong database**: message list ghi BCrypt (jBCrypt, `CHAR(60)`); code giữ PBKDF2-SHA256 có sẵn của JDK (`PasswordHasher`, cột `VARCHAR(255)`) để không thêm thư viện. Cũng không lưu mật khẩu gốc.
 23. **Thứ tự ở F2 bước 3–4**: message list ghi "gửi GAME_OVER" rồi "cả hai → IDLE". Code làm ngược lại (IDLE trước, rồi mới gửi), vì client có thể gửi `FIND_MATCH` hoặc `INVITE` ngay khi nhận `GAME_OVER`; nếu lúc đó server chưa kịp đổi trạng thái thì client nhận `ERROR|INVALID_STATE`. Lỗi này tìm ra khi chạy benchmark; test `playersAreIdleBeforeTheyReceiveGameOver`.
 24. **Bỏ ONLINE_LIST cũ chưa gửi**: message list ghi gửi `ONLINE_LIST` mỗi lần có thay đổi. Server vẫn tạo một bản cho mỗi thay đổi; chỉ khi bản trước còn nằm trong hàng đợi (client đọc không kịp) thì bản trước bị bỏ. Client luôn nhận bản mới nhất, đúng thứ tự với các message khác. Khi chạy bình thường (client đọc kịp) log vẫn có đủ từng bản.
-25. **`ADD_FRIEND` khi đang chơi** (thêm 13/12/2026, ngoài message list): message list chỉ cho gửi khi IDLE. Nay cho thêm khi PLAYING để người chơi kết bạn với đối thủ ngay trong ván (nút "Kết bạn" trên màn hình ván cờ). Khi SEARCHING vẫn trả `ERROR|INVALID_STATE|ADD_FRIEND`.
+25. **`ADD_FRIEND` khi đang chơi**. Client có thể gửi yêu cầu kết bạn với đối thủ ngay trong ván. Hai bên chỉ trở thành bạn sau khi người nhận xác nhận. Khi SEARCHING vẫn trả `ERROR|INVALID_STATE|ADD_FRIEND`.

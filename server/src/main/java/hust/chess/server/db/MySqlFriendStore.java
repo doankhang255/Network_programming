@@ -36,6 +36,17 @@ public final class MySqlFriendStore implements FriendStore {
     }
 
     @Override
+    public boolean remove(String userId, String friendId) {
+        return db.withConnection(c -> {
+            try (PreparedStatement s = c.prepareStatement("DELETE FROM friends WHERE user_id = ? AND friend_id = ?")) {
+                s.setString(1, userId);
+                s.setString(2, friendId);
+                return s.executeUpdate() == 1;
+            }
+        });
+    }
+
+    @Override
     public boolean isFriend(String userId, String friendId) {
         return db.withConnection(c -> {
             try (PreparedStatement s = c.prepareStatement(
