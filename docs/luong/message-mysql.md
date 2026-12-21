@@ -71,6 +71,39 @@ sequenceDiagram
     end
 ```
 
+## Xử lý hòa và đầu hàng
+
+```mermaid
+sequenceDiagram
+    participant A as Swing A
+    participant S as GameRoom
+    participant B as Swing B
+    A->>S: OFFER_DRAW
+    S->>B: DRAW_OFFERED
+    alt B cũng đề nghị hoặc đồng ý
+        B->>S: OFFER_DRAW hoặc ACCEPT_DRAW
+        S->>A: GAME_OVER DRAW AGREED
+        S->>B: GAME_OVER DRAW AGREED
+    else B đi quân
+        B->>S: MOVE và khóa trả lời hòa
+        alt Hợp lệ
+            S->>B: MOVED, GamePanel xóa đề nghị
+            S->>A: MOVED và DRAW_DECLINED
+        else Nước bị từ chối
+            S->>B: MOVE_REJECTED, cho trả lời tiếp
+        end
+    end
+```
+
+| Cách xử lý hai đề nghị | Ưu điểm | Nhược điểm |
+|---|---|---|
+| Từ chối lệnh thứ hai | Chỉ ACCEPT_DRAW xác nhận hòa | Hai người cùng muốn hòa vẫn phải bấm thêm |
+| GameRoom.offerDraw chấp nhận đề nghị chéo | Hai client cùng nhận một kết quả | Cần phân biệt gửi lặp với gửi chéo |
+
+Chọn xử lý ở server vì hai client có thể cùng gửi trước khi nhận thông báo. Nếu cả hai xin thua, lệnh RESIGN được xử lý trước quyết định người thua. ChessClientApp.error ghi log phản hồi muộn và giữ kết quả đã hiển thị.
+
+Swing ghi LOCAL INVALID_USERNAME khi tên sai trước khi gửi. Server kiểm tra riêng các yêu cầu đến qua TCP. Hộp kết quả đã bỏ nút Xem lại. Danh sách nước đi vẫn giữ nguyên.
+
 ## Xem lại nước đi trên Swing
 
 ```mermaid

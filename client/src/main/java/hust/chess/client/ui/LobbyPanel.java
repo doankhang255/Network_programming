@@ -647,7 +647,7 @@ final class LobbyPanel extends JPanel {
         searching = null;
         pendingInviteTo = null;
         stopWaiting();
-        clearIncoming();
+        incoming.clear();
         players.rows = new ArrayList<>();
         players.fireTableDataChanged();
         onlineTitle.setText("Đang online");
@@ -671,7 +671,7 @@ final class LobbyPanel extends JPanel {
 
     /** INVITED: one more row in the "Lời mời chơi" card (a second INVITED from the same player replaces the row). */
     void addIncoming(String inviterId, String inviterName) {
-        incoming.add(inviterId, inviterName);
+        incoming.add(inviterId, inviterName, false);
     }
 
     /** The invitation ended (INVITE_EXPIRED, or I answered it). @return true if it was shown */
@@ -685,19 +685,30 @@ final class LobbyPanel extends JPanel {
 
     /** MATCH_FOUND, FIND_MATCH_OK, logout: the server ended all invitations. */
     void clearIncoming() {
-        incoming.clear();
+        incoming.rows.values().removeIf(invite -> !invite.friend);
+        incoming.changed();
+    }
+
+    void friendRequest(String id, String name) {
+        incoming.add(id, name, true);
+    }
+
+    boolean hasFriendRequest(String id) {
+        return incoming.rows.containsKey("friend:" + id);
+    }
+
+    void removeFriendRequest(String id) {
+        incoming.remove("friend:" + id);
     }
 
     void showIncoming() {
         if (incoming.rows.isEmpty()) {
-            if (!app.showRequests()) {
-                info("Chưa có lời mời.", false);
-            }
+            info("Chưa có lời mời.", false);
             return;
         }
         JScrollPane scroll = new JScrollPane(incoming);
-        scroll.setPreferredSize(new Dimension(495, Math.min(368, incoming.rows.size() * 80)));
-        inboxDialog = Dialogs.create(this, "Lời mời chơi", scroll);
+        scroll.setPreferredSize(new Dimension(540, Math.min(360, Math.max(2, incoming.rows.size()) * 80 + 4)));
+        inboxDialog = Dialogs.create(this, "Lời mời và kết bạn", scroll);
         inboxDialog.setVisible(true);
         inboxDialog = null;
     }
@@ -711,7 +722,10 @@ final class LobbyPanel extends JPanel {
             final String name;
             final long deadline = System.currentTimeMillis() + Protocol.INVITE_TIMEOUT_SECONDS * 1000L;
 
-            Invite(String id, String name) {
+            final boolean friend;
+
+            Invite(String id, String name, boolean friend) {
+                this.friend = friend;
                 this.id = id;
                 this.name = name;
             }
@@ -731,9 +745,9 @@ final class LobbyPanel extends JPanel {
             setVisible(false);
         }
 
-        void add(String id, String name) {
-            rows.remove(id);
-            rows.put(id, new Invite(id, name));
+        void add(String id, String name, boolean friend) {
+            String key = friend ? "friend:" + id : id;
+            rows.put(key, new Invite(id, name, friend));
             changed();
         }
 
@@ -750,15 +764,19 @@ final class LobbyPanel extends JPanel {
             changed();
         }
 
-        private void accept(Invite invite) {
-            remove(invite.id);
-            app.acceptInvite(invite.id);
-        }
-
-        private void decline(Invite invite) {
-            remove(invite.id);
-            app.declineInvite(invite.id);
-            info("Đã từ chối " + invite.name + ".", false);
+        private void answer(Invite invite, boolean accept) {
+            String key = invite.friend ? "friend:" + invite.id : invite.id;
+            if (rows.get(key) != invite) {
+                return; // stale click after timeout, cancellation or replacement
+            }
+            if (invite.friend) {
+                app.answerFriend(invite.id, accept);
+            } else if (accept) {
+                app.acceptInvite(invite.id);
+            } else {
+                app.declineInvite(invite.id);
+                info("Đã từ chối lời mời chơi của " + invite.name + ".", false);
+            }
         }
 
         private void changed() {
@@ -775,7 +793,14 @@ final class LobbyPanel extends JPanel {
                     inboxDialog.dispose();
                 }
             } else {
-                tick.start();
+                if (rows.values().stream().anyMatch(r -> !r.friend)) {
+                    tick.start();
+                } else {
+                    tick.stop();
+                }
+                if (inboxDialog != null && inboxDialog.isShowing()) {
+                    inboxDialog.getContentPane().revalidate();
+                }
             }
             revalidate();
             repaint();
@@ -785,7 +810,10 @@ final class LobbyPanel extends JPanel {
             Card row = new Card(new BorderLayout(10, 0), Theme.SURFACE_2, 18);
             row.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
             row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 74));
-            row.add(Widgets.label(invite.name, Font.BOLD, 15, Theme.TEXT));
+            JPanel label = Widgets.clear(new GridLayout(2, 1));
+            label.add(Widgets.label(invite.name, Font.BOLD, 15, Theme.TEXT));
+            label.add(Widgets.label(invite.friend ? "Kết bạn" : "Mời chơi", Font.PLAIN, 13, Theme.TEXT_2));
+            row.add(label, BorderLayout.CENTER);
             JLabel time = new JLabel() {
                 @Override
                 protected void paintComponent(Graphics g) {
@@ -796,12 +824,14 @@ final class LobbyPanel extends JPanel {
                 }
             };
             time.setPreferredSize(new Dimension(36, 34));
-            row.add(time, BorderLayout.WEST);
+            if (!invite.friend) {
+                row.add(time, BorderLayout.WEST);
+            }
             JPanel actions = Widgets.clear(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-            FlatButton no = Widgets.iconButton(Icons.Glyph.CLOSE, Kind.SECONDARY, "Từ chối", 18);
-            FlatButton yes = Widgets.button("Vào đấu", Kind.GOLD);
-            no.addActionListener(e -> decline(invite));
-            yes.addActionListener(e -> accept(invite));
+            FlatButton no = Widgets.button("Từ chối", Kind.SECONDARY);
+            FlatButton yes = Widgets.button(invite.friend ? "Chấp nhận" : "Vào đấu", Kind.GOLD);
+            no.addActionListener(e -> answer(invite, false));
+            yes.addActionListener(e -> answer(invite, true));
             actions.add(no);
             actions.add(yes);
             row.add(actions, BorderLayout.EAST);

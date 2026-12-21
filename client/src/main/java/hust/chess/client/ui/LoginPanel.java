@@ -208,7 +208,9 @@ final class LoginPanel extends JPanel {
             fieldError(username, userNote, "Nhập tên đăng nhập.");
             ok = false;
         } else if (!Protocol.isValidUsername(user)) {
-            fieldError(username, userNote, "Tên phải " + USER_HELP + ".");
+            String reason = "Tên phải " + USER_HELP + ".";
+            fieldError(username, userNote, reason);
+            app.invalidUsername(registerMode, reason);
             ok = false;
         }
         if (pass.isEmpty()) {

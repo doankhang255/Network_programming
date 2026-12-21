@@ -75,7 +75,7 @@ Ví dụ: alice (1001, 1200) cầm trắng gặp bob (1002, 1450): alice nhận 
 
 ### D. Tạo phòng và mời chơi
 
-Chỉ bạn bè đã xác nhận mới mời được nhau. Mỗi người sở hữu tối đa một phòng chờ, gửi một lời mời chơi và có thể nhận nhiều lời mời. Mỗi lời mời có timer riêng, mặc định 30 giây. Swing mở một cửa sổ riêng cho từng người mời và giữ danh sách trong sảnh.
+Chỉ bạn bè đã xác nhận mới mời được nhau. Mỗi người sở hữu tối đa một phòng chờ, gửi một lời mời chơi và có thể nhận nhiều lời mời. Mỗi lời mời có timer riêng, mặc định 30 giây. Swing hiện thông báo ngắn ở trên và lưu từng lời mời trong chuông cùng yêu cầu kết bạn. Chỉ lời mời chơi có đếm ngược.
 
 Chủ phòng vẫn ở IDLE, có thể nhận lời mời khác. Phải đóng phòng trước khi tìm RANDOM hoặc RANKED. Từ chối, hết hạn hoặc rút lời mời giữ phòng chờ. Đóng phòng hủy lời đang gửi với CANCELLED. Thoát hoặc mất kết nối xóa phòng chờ và gửi LEFT. Mời chéo dùng phòng của người mời trước. Khi chơi, server bỏ cả hai phòng chờ và dùng mã phòng đã chọn cho GameRoom.
 
@@ -121,7 +121,7 @@ Server: rời hàng đợi, kết thúc mọi lời mời (người kia nhận `
 |---|---|---|---|
 | F1 | `MOVE\|room\|move`, ví dụ `e2e4`; phong cấp `e7e8q` (q, r, b, n); nhập thành ghi nước của vua (`e1g1`) | PLAYING | Cả hai: `MOVED\|room\|move\|board\|whiteMs\|blackMs`, board = FEN sau nước đi (trường thứ 2 của FEN, `w`/`b`, là bên đi tiếp), whiteMs/blackMs = mili giây còn lại của mỗi bên. Người đi: `MOVE_REJECTED\|room\|reason`, reason: `NOT_YOUR_TURN`, `ILLEGAL_MOVE` |
 | F2 | — | — | `GAME_OVER\|room\|result\|reason\|ratingChange`, result: `WHITE_WIN`, `BLACK_WIN`, `DRAW`, `ABORTED`; reason: `CHECKMATE`, `RESIGN`, `DISCONNECT`, `TIMEOUT` (có người thắng), `STALEMATE`, `AGREED`, `DRAW_RULE` (hòa), `NO_FIRST_MOVE` (hủy); ratingChange: `+12`, `-12`, `0` |
-| F3 | `OFFER_DRAW\|room` | PLAYING | Đối thủ: `DRAW_OFFERED\|room` |
+| F3 | `OFFER_DRAW\|room` | PLAYING | Đối thủ nhận `DRAW_OFFERED\|room`. Nếu đối thủ đã đề nghị, cả hai nhận `GAME_OVER` với `DRAW`, `AGREED`. |
 | F4 | `ACCEPT_DRAW\|room` | PLAYING, đối thủ đang đề nghị | Cả hai: `GAME_OVER` (F2), `DRAW`, `AGREED` |
 | F5 | `DECLINE_DRAW\|room` | PLAYING, đối thủ đang đề nghị | Người đề nghị: `DRAW_DECLINED\|room` |
 | F6 | `RESIGN\|room` | PLAYING | Cả hai: `GAME_OVER` (F2), reason `RESIGN` |
@@ -130,7 +130,10 @@ Server: rời hàng đợi, kết thúc mọi lời mời (người kia nhận `
 - Đồng hồ: bên tới lượt hết giờ thì server gửi `GAME_OVER` reason `TIMEOUT` ngay, không chờ nước tiếp theo (kể cả khi đối thủ chỉ còn vua). Trắng không đi nước đầu trong 30 giây kể từ `MATCH_FOUND` → `GAME_OVER|room|ABORTED|NO_FIRST_MOVE|0`, không tính Elo, không ghi vào bảng `games`.
 - F1: Server ghi nước đi, FEN và đồng hồ vào `game_moves` trước khi gửi `MOVED`. Ghi thất bại thì hoàn tác nước trên bàn cờ và gửi `ERROR|INVALID_STATE|MOVE`. Xem [hai lớp kiểm tra](docs/luong/message-mysql.md).
 - F2: cả hai → IDLE, rồi `ONLINE_LIST` cho mọi người. Mỗi người nhận điểm thay đổi của mình (chỉ RANKED khác 0). Mất kết nối khi đang chơi = thua. `DRAW_RULE`: lặp thế cờ 3 lần, không đủ quân chiếu hết, 50 nước không ăn quân và không đi tốt. Trừ ván bị hủy, ván được ghi vào bảng `games`, cùng transaction với việc cập nhật rating (RANKED).
-- F3: mỗi lúc một đề nghị, mỗi người tối đa 3 lần mỗi ván (bị từ chối vẫn tính, bị ERROR thì không). F6: đóng cửa sổ ván giữa chừng cũng gửi `RESIGN` (không có `LEAVE_GAME`).
+- F3 cho phép tối đa 3 đề nghị mỗi người mỗi ván. Đề nghị bị từ chối vẫn tính. Gửi lặp đề nghị của chính mình bị từ chối và không tính thêm. Đề nghị chéo được coi là đồng ý hòa.
+- Swing khóa trả lời hòa trong khi chờ xác nhận nước đi. Nếu người nhận đi hợp lệ, Swing đóng đề nghị khi nhận `MOVED`. Nước bị từ chối vẫn cho trả lời hòa.
+- Khi cả hai xin thua, người có lệnh được server xử lý trước thua. Server chốt một kết quả. Swing ghi log lỗi đến muộn sau khi ván kết thúc.
+- F6: đóng cửa sổ ván giữa chừng cũng gửi `RESIGN` (không có `LEAVE_GAME`).
 - Message trong ván mà sai phòng, hoặc đến sau khi ván đã kết thúc → `ERROR|INVALID_STATE|<type>`.
 - MOVE là yêu cầu. Client khóa bàn cờ sau khi gửi. GameRoom kiểm tra người chơi, phòng, lượt, thời gian và luật. Server lưu nước đi rồi mới phát MOVED cho cả hai. Nếu lưu thất bại, server hoàn tác và trả ERROR. Client giữ nguyên thế cờ khi bị từ chối.
 - FEN (Forsyth–Edwards Notation) mô tả vị trí quân, bên đi tiếp, quyền nhập thành, ô bắt tốt qua đường, bộ đếm nửa nước và số nước đầy đủ. Trường thứ hai cho biết lượt nên không cần gửi thêm turn. FEN không chứa đồng hồ hay toàn bộ lịch sử lặp thế.

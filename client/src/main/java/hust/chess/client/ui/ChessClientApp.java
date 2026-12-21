@@ -73,7 +73,7 @@ public final class ChessClientApp {
     private String myId;
     private final java.util.Set<String> sentFriends = new java.util.HashSet<>();
     private final java.util.Map<String, String> inviteRooms = new java.util.HashMap<>();
-    private final java.util.Map<String, JDialog> prompts = new java.util.LinkedHashMap<>();
+    private final java.util.Set<String> declinedHere = new java.util.HashSet<>();
     private String myName;
     private int myRating;
     private boolean exiting;
@@ -241,7 +241,7 @@ public final class ChessClientApp {
     private void disconnected() {
         connection = null;
         closeModals();
-        closeInviteDialogs();
+        clearGameInvites();
         gamePanel.leave();
         lobbyPanel.reset();
         resetRequests();
@@ -281,7 +281,7 @@ public final class ChessClientApp {
         });
     }
 
-    /** Short message at the bottom of the window. */
+    /** Short message at the top of the window. */
     void toast(String text, Widgets.Toast.Type type) {
         toast.show(frame.getRootPane(), text, type);
     }
@@ -291,6 +291,7 @@ public final class ChessClientApp {
         cards.show(screens, name);
         appBar.connection.setVisible(name.equals(LOGIN));
         appBar.lobbyTools.setVisible(name.equals(LOBBY));
+        appBar.inbox.setVisible(!name.equals(LOGIN));
         appBar.revalidate();
         appBar.repaint();
         updateLeaderboardButton();
@@ -310,6 +311,11 @@ public final class ChessClientApp {
         send(Messages.register(user, pass));
     }
 
+    void invalidUsername(boolean register, String message) {
+        appendLog(stamp() + " LOCAL " + (register ? "REGISTER" : "LOGIN") + " INVALID_USERNAME");
+        toast(message, Widgets.Toast.Type.ERROR);
+    }
+
     void login(String user, String pass) {
         pendingUsername = user;
         send(Messages.login(user, pass));
@@ -327,59 +333,32 @@ public final class ChessClientApp {
         send(room == null ? Message.of(MessageType.CREATE_ROOM) : Message.of(MessageType.CLOSE_ROOM, room));
     }
 
-    private void dismiss(String key) {
-        JDialog dialog = prompts.remove(key);
-        if (dialog != null) {
-            dialog.dispose();
-        }
-    }
-
     private void resetRequests() {
         sentFriends.clear();
         inviteRooms.clear();
-        prompts.values().forEach(JDialog::dispose);
-        prompts.clear();
+        declinedHere.clear();
     }
 
-    /** One modeless dialog per sender and request kind. The lobby list stays usable. */
-    private void prompt(String key, String title, Runnable yes, Runnable no) {
-        dismiss(key);
-        boolean invite = key.startsWith("invite:");
-        var accept = Widgets.button(invite ? "Vào đấu" : "Chấp nhận", Widgets.Kind.PRIMARY);
-        var decline = Widgets.button("Từ chối", Widgets.Kind.SECONDARY);
-        JDialog dialog = Dialogs.create(frame, invite ? "Lời mời chơi" : "Lời mời kết bạn",
-                Dialogs.text(title), decline, accept);
-        dialog.setModal(false);
-        dialog.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
-        accept.addActionListener(e -> { dismiss(key); yes.run(); });
-        decline.addActionListener(e -> { dismiss(key); no.run(); });
-        dialog.addWindowListener(new java.awt.event.WindowAdapter() {
-            @Override public void windowClosing(java.awt.event.WindowEvent e) {
-                decline.doClick();
-            }
-        });
-        int slot = prompts.size() % 4;
-        int x = frame.getX() + (frame.getWidth() - dialog.getWidth()) / 2;
-        int y = frame.getY() + (frame.getHeight() - dialog.getHeight()) / 2;
-        dialog.setLocation(x + (slot / 2) * 34, y + (slot % 2 == 0 ? -1 : 1) * (dialog.getHeight() / 2 + 5));
-        prompts.put(key, dialog);
-        dialog.setVisible(true);
-    }
-
-    boolean showRequests() {
-        for (JDialog dialog : prompts.values()) {
-            dialog.toFront();
+    void answerFriend(String id, boolean accept) {
+        if (!lobbyPanel.hasFriendRequest(id)) {
+            return;
         }
-        return !prompts.isEmpty();
+        if (!accept) {
+            declinedHere.add(id);
+        }
+        lobbyPanel.removeFriendRequest(id);
+        send(Message.of(accept ? MessageType.ACCEPT_FRIEND : MessageType.DECLINE_FRIEND, id));
     }
 
     void invitationsChanged(int count) {
         appBar.inbox.setText(count > 0 ? String.valueOf(count) : "");
+        appBar.inbox.setToolTipText("Lời mời và kết bạn (" + count + ")");
     }
 
     void addFriend(String id) {
-        if (sentFriends.contains(id) || prompts.containsKey("friend:" + id)) {
-            lobbyPanel.info("Đã có lời mời kết bạn đang chờ.", true);
+        if (sentFriends.contains(id) || lobbyPanel.hasFriendRequest(id)) {
+            gamePanel.friendsChanged();
+            lobbyPanel.info(lobbyPanel.hasFriendRequest(id) ? "Mở chuông để trả lời yêu cầu." : "Đang chờ kết bạn.", false);
             return;
         }
         send(Messages.addFriend(id));
@@ -438,8 +417,9 @@ public final class ChessClientApp {
     }
 
     private void answerInvite(String id, MessageType type) {
-        dismiss("invite:" + id);
-        lobbyPanel.removeIncoming(id);
+        if (!lobbyPanel.removeIncoming(id)) {
+            return;
+        }
         String room = inviteRooms.remove(id);
         send(room == null ? Message.of(type, id) : Message.of(type, room, id));
     }
@@ -537,20 +517,23 @@ public final class ChessClientApp {
             }
             case FRIEND_REQUEST -> {
                 String id = m.field(0);
-                prompt("friend:" + id, m.field(1) + " (#" + id + ") muốn kết bạn",
-                        () -> send(Message.of(MessageType.ACCEPT_FRIEND, id)),
-                        () -> send(Message.of(MessageType.DECLINE_FRIEND, id)));
+                lobbyPanel.friendRequest(id, m.field(1) + " (#" + id + ")");
+                toast(m.field(1) + " muốn kết bạn · Mở chuông", Widgets.Toast.Type.INFO);
             }
             case FRIEND_DECLINED -> {
+                String id = m.field(0);
+                String name = lobbyPanel.nameOf(id);
+                boolean mine = declinedHere.remove(id);
+                sentFriends.remove(id);
+                lobbyPanel.removeFriendRequest(id);
                 lobbyPanel.repaint();
-                sentFriends.remove(m.field(0));
-                dismiss("friend:" + m.field(0));
                 gamePanel.friendsChanged();
-                toast("Đã từ chối kết bạn với " + m.field(0), Widgets.Toast.Type.INFO);
+                toast(mine ? "Bạn đã từ chối " + name : name + " đã từ chối kết bạn", Widgets.Toast.Type.INFO);
             }
             case ADD_FRIEND_OK -> {
                 sentFriends.remove(m.field(0));
-                dismiss("friend:" + m.field(0));
+                declinedHere.remove(m.field(0));
+                lobbyPanel.removeFriendRequest(m.field(0));
                 toast("Đã thêm " + m.field(1) + " (" + m.field(0) + ") làm bạn.", Widgets.Toast.Type.SUCCESS);
                 gamePanel.friendsChanged();
             }
@@ -567,7 +550,7 @@ public final class ChessClientApp {
                 lobbyPanel.showLeaderboard(board.myRank(), board.rows(), myId);
             }
             case FIND_MATCH_OK -> { // the server ended all my invitations (C1)
-                closeInviteDialogs();
+                clearGameInvites();
                 lobbyPanel.inviteEnded(null);
                 lobbyPanel.searchStarted(m.enumField(0, MatchMode.class));
             }
@@ -612,6 +595,7 @@ public final class ChessClientApp {
                 if (forMyGame(m) && gamePanel.isPlaying()) {
                     int change = m.intField(3);
                     myRating += change;
+                    closeModals();
                     gamePanel.gameOver(m.enumField(1, GameResult.class), m.enumField(2, EndReason.class), change);
                 }
             }
@@ -651,7 +635,7 @@ public final class ChessClientApp {
             ignored(m, "đang chơi ván " + gamePanel.room());
             return;
         }
-        closeInviteDialogs();
+        clearGameInvites();
         closeModals();
         lobbyPanel.setWaitingRoom(null);
         lobbyPanel.searchEnded(null);
@@ -675,13 +659,12 @@ public final class ChessClientApp {
         inviteRooms.put(inviterId, room);
         String title = inviterName + (room == null ? "" : " · " + room);
         lobbyPanel.addIncoming(inviterId, title);
-        prompt("invite:" + inviterId, title, () -> acceptInvite(inviterId), () -> declineInvite(inviterId));
+        toast(inviterName + " mời chơi · Mở chuông", Widgets.Toast.Type.INFO);
     }
 
     /** D4: removes that invitation (received), or ends my own invitation (sent). */
     private void inviteExpired(String otherId, String reason) {
         String name = lobbyPanel.nameOf(otherId);
-        dismiss("invite:" + otherId);
         inviteRooms.remove(otherId);
         if (lobbyPanel.removeIncoming(otherId)) {
             lobbyPanel.info(Texts.inviteExpired(name, reason, true), false);
@@ -692,16 +675,28 @@ public final class ChessClientApp {
         }
     }
 
-    private void closeInviteDialogs() {
-        inviteRooms.keySet().forEach(id -> dismiss("invite:" + id));
+    private void clearGameInvites() {
         inviteRooms.clear();
         lobbyPanel.clearIncoming();
     }
 
     /** G1. Late answers (a cancel after MATCH_FOUND, a draw answer after the game ended) are expected and harmless. */
     private void error(String code, String type) {
+        if (!gamePanel.isPlaying() && switch (type) {
+            case "MOVE", "RESIGN", "OFFER_DRAW", "ACCEPT_DRAW", "DECLINE_DRAW" -> true;
+            default -> false;
+        }) {
+            appendLog("!! bỏ qua " + type + ": ván đã kết thúc");
+            return;
+        }
         switch (type) {
             case "CREATE_ROOM" -> lobbyPanel.roomFailed();
+            case "ACCEPT_FRIEND", "DECLINE_FRIEND" -> {
+                if (type.equals("DECLINE_FRIEND")) {
+                    declinedHere.clear();
+                }
+                toast("Yêu cầu kết bạn đã hết hiệu lực.", Widgets.Toast.Type.INFO);
+            }
             case "ADD_FRIEND" -> {
                 gamePanel.friendsChanged();
                 toast("Đã có yêu cầu kết bạn hoặc trạng thái không hợp lệ.", Widgets.Toast.Type.INFO);
@@ -709,14 +704,17 @@ public final class ChessClientApp {
             case "CANCEL_MATCH" -> {
                 // MATCH_FOUND or MATCH_TIMEOUT came first (C3): nothing to do
             }
-            case "OFFER_DRAW", "ACCEPT_DRAW", "DECLINE_DRAW" -> gamePanel.drawError(type.equals("OFFER_DRAW"));
+            case "OFFER_DRAW", "ACCEPT_DRAW", "DECLINE_DRAW" -> gamePanel.drawError(type);
             case "ACCEPT_INVITE", "DECLINE_INVITE" -> lobbyPanel.info("Lời mời không còn nữa.", true);
             case "CANCEL_INVITE" -> lobbyPanel.inviteEnded(null); // accepted, declined or expired just before
             case "MOVE" -> {
                 gamePanel.moveAnswered();
                 gamePanel.info("Không thể ghi nhận nước đi. Kiểm tra trạng thái ván.", true);
             }
-            case "RESIGN" -> gamePanel.info("Ván đã kết thúc.", true);
+            case "RESIGN" -> {
+                gamePanel.endRejected();
+                gamePanel.info("Không thể xác nhận đầu hàng.", true);
+            }
             default -> {
                 String text = "Lỗi " + code + (type.isEmpty() ? "" : " cho " + type);
                 if (screen.equals(LOGIN)) {
@@ -753,7 +751,7 @@ public final class ChessClientApp {
             right.add(connection);
             right.add(log);
             lobbyTools.add(leaderboard);
-            lobbyTools.add(inbox);
+            right.add(inbox);
             Widgets.Card me = new Widgets.Card(new FlowLayout(FlowLayout.LEFT, 4, 0), Theme.SURFACE, 42);
             me.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
             account.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 8));
