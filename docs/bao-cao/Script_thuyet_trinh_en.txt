@@ -1,0 +1,174 @@
+ONLINE CHESS - PRESENTATION SCRIPT
+==================================
+
+Follows docs/bao-cao/slides-en.pptx (8 slides). About 6 minutes, then the demo.
+Lines in [brackets] are cues for you. Do not read them aloud.
+
+
+SLIDE 1 - Title  (15 s)
+-----------------------
+Hello everyone. We are Khang and Trieu.
+Our project is Online Chess: two people play chess over the network,
+with one Java server and many clients.
+
+
+SLIDE 2 - Contents  (15 s)
+--------------------------
+Our talk has five parts: what the app does, the architecture,
+the protocol idea, how the server acts as the referee, and the conclusion.
+After that, we will show a live demo.
+
+
+SLIDE 3 - What the app does  (45 s)
+-----------------------------------
+The app has all ten features that the assignment asks for.
+
+[point to 1-2]
+Players register, log in, and see who is online.
+
+[point to 3-5]
+There are three ways to get into a game: a random match,
+a ranked match against someone with a similar rating,
+or a room where you invite a friend.
+
+[point to 6-8]
+During the game, the server accepts only legal moves,
+announces the result to both players, and handles draw offers.
+
+[point to 9-10]
+After a ranked game, the server updates the Elo ratings,
+and players can open the leaderboard.
+
+
+SLIDE 4 - Client / server architecture  (60 s)
+----------------------------------------------
+[point to the two red boxes]
+We have two clients: a Swing client for players,
+and a console client where we type messages by hand for testing.
+Both connect to the server over TCP.
+
+[point to "Per connection"]
+For each connection, the server has two threads.
+The reader thread reads each line, parses it, and checks the player's state.
+The writer thread sends messages out.
+
+[point to Lobby, then GameRoom]
+Then the work goes to one of two places.
+The Lobby handles accounts, friends, matchmaking and invites.
+It is a single thread, so its data needs no locks.
+The GameRoom handles one game, and each game has its own lock,
+so many games can run at the same time without blocking each other.
+
+[point to MySQL]
+Accounts, friends, results and every move are saved in MySQL.
+
+
+SLIDE 5 - Protocol idea  (1 min 50 s)
+-------------------------------------
+[point to the dark box]
+This is the main idea of our protocol: one line of text is one message.
+The first field is the message type. The other fields are separated
+by a vertical bar, and the line ends with a newline.
+
+For example, khang sends LOGIN with a username and a password.
+The server answers LOGIN_OK with the rating, 1500, and the id, 1001.
+Then the server also sends the list of online players.
+
+[point to the seven boxes, from A to G]
+We divide the messages into seven groups.
+
+Group A is accounts: register and log in.
+Group B is the online list, friends and the leaderboard.
+Group C is matchmaking: the client sends FIND_MATCH,
+and the server answers MATCH_FOUND when there is an opponent.
+Group D is rooms and invites, for playing with a friend.
+Group E is logout.
+Group F is the game itself: moves, draw offers, resigning,
+and GAME_OVER at the end.
+Group G is errors. BAD_FORMAT means the server cannot read the line.
+INVALID_STATE means the message was sent at the wrong time,
+for example a MOVE when you are not in a game.
+
+[point to "The server also sends on its own"]
+Some messages come from the server without a request, such as INVITED
+or GAME_OVER. So every client has a thread that only reads the socket.
+
+[point to "Verbatim log"]
+Finally, both sides print every message exactly as it was sent or received.
+You will see these lines in the demo.
+
+
+SLIDE 6 - The server is the referee  (75 s)
+-------------------------------------------
+The client only sends requests. The server makes every decision.
+
+[point to box 1]
+First, getting into a game. In random mode, the server collects players
+for half a second and pairs them at random. In ranked mode, the rating gap
+starts at 100 points and grows by 50 every ten seconds.
+After 60 seconds without an opponent, the search stops.
+Invites work only between friends, and they expire after 30 seconds.
+
+[point to box 2]
+Second, every move. The server checks the turn, the clock
+and the rules of chess, using the chesslib library.
+A legal move is saved to the database first, and then sent to both players.
+An illegal move is rejected, and the board does not change.
+
+[point to box 3]
+Third, the end of the game. Each player has ten minutes.
+A game can end by checkmate, a draw, resigning, timeout or a lost connection.
+In ranked games, the server also updates the Elo ratings,
+in the same transaction as the result.
+
+
+SLIDE 7 - Conclusion  (30 s)
+----------------------------
+To sum up, we built all ten required features on a simple text protocol,
+and the server is the referee.
+
+In the future, we want to add PING and PONG to detect lost connections sooner,
+replays of finished games, encrypted connections, and spectators.
+
+
+SLIDE 8 - Thanks  (10 s)
+------------------------
+Thank you for listening. Now we will show you the demo.
+
+
+==================================
+LIKELY QUESTIONS
+==================================
+
+Q: Why TCP and not UDP?
+A: Every move must arrive, once and in the right order. TCP gives us that.
+   Chess does not need the lower delay of UDP.
+
+Q: TCP is a stream. How do you know where a message ends?
+A: Each message ends with a newline, so we read line by line.
+   A client line can be at most 1024 characters.
+
+Q: Why does the server check moves if the client already checks them?
+A: The client check is only for convenience. Someone could write their own
+   client and send any line, so the server must check everything again.
+
+Q: What happens if a player loses the connection during a game?
+A: That player loses at once. The opponent gets GAME_OVER with the reason DISCONNECT.
+
+Q: What if two players act at the same time, for example both resign?
+A: Each game has a lock, so the server handles one message at a time.
+   The first one decides the result.
+
+Q: Is a single Lobby thread a bottleneck?
+A: Its tasks are short. Slow work stays outside: the password check runs on
+   the reader thread, and writer threads send the messages.
+
+Q: What if both players offer a draw?
+A: The server treats it as an agreement, and the game ends as a draw.
+
+Q: Are passwords safe?
+A: The database stores only a PBKDF2 hash. The connection is not encrypted yet;
+   TLS is in our future work. The log shows passwords, so we use test accounts.
+
+Q: How do you calculate the rating?
+A: Elo with K = 32, only for ranked games. New players start at 1200.
