@@ -1,0 +1,64 @@
+@startuml 09_erd_en
+!include ../style.iuml
+title Entity-relationship diagram (ERD) of the MySQL database
+hide circle
+hide methods
+skinparam linetype ortho
+skinparam class {
+  AttributeFontSize 12
+}
+
+entity "users\n(accounts)" as users {
+  * id : CHAR(4) <<PK>>
+  --
+  * username : VARCHAR(16) <<UNIQUE>>
+  * password_hash : VARCHAR(255)
+  * rating : INT = 1200
+  * rating_updated_at : DATETIME(3)
+}
+
+entity "friends\n(requests / friendships)" as friends {
+  * user_id : CHAR(4) <<PK, FK>>
+  * friend_id : CHAR(4) <<PK, FK>>
+  --
+  CHECK user_id ≠ friend_id
+}
+
+entity "games\n(finished games)" as games {
+  * game_id : INT <<PK, auto increment>>
+  --
+  * room : CHAR(9)
+  * white_id : CHAR(4) <<FK>>
+  * black_id : CHAR(4) <<FK>>
+  * mode : ENUM(RANDOM, RANKED, INVITE)
+  * result : ENUM(WHITE_WIN, BLACK_WIN, DRAW)
+  * reason : ENUM(7 values)
+  * white_change : INT
+  * black_change : INT
+  * started_at : DATETIME(3)
+  * ended_at : DATETIME(3)
+}
+
+entity "game_moves\n(every move)" as moves {
+  * match_uuid : CHAR(36) <<PK>>
+  * ply : INT <<PK>>
+  --
+  game_id : INT <<FK, NULL>>
+  * room : CHAR(9)
+  * player_id : CHAR(4) <<FK>>
+  * uci : VARCHAR(5)
+  * fen : VARCHAR(128)
+  * white_ms : BIGINT
+  * black_ms : BIGINT
+  * played_at : DATETIME(3)
+}
+
+users ||--o{ friends : "sends request\n(user_id)"
+users ||--o{ friends : "receives request\n(friend_id)"
+users ||--o{ games : "plays white\n(white_id)"
+users ||--o{ games : "plays black\n(black_id)"
+users ||--o{ moves : "makes move\n(player_id)"
+games |o..o{ moves : "linked when the game ends\n(game_id)"
+
+
+@enduml

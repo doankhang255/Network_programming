@@ -1,0 +1,64 @@
+@startuml 09_erd
+!include ../style.iuml
+title Sơ đồ thực thể – liên kết (ERD) cơ sở dữ liệu MySQL
+hide circle
+hide methods
+skinparam linetype ortho
+skinparam class {
+  AttributeFontSize 12
+}
+
+entity "users\n(tài khoản)" as users {
+  * id : CHAR(4) <<PK>>
+  --
+  * username : VARCHAR(16) <<UNIQUE>>
+  * password_hash : VARCHAR(255)
+  * rating : INT = 1200
+  * rating_updated_at : DATETIME(3)
+}
+
+entity "friends\n(lời mời / quan hệ bạn bè)" as friends {
+  * user_id : CHAR(4) <<PK, FK>>
+  * friend_id : CHAR(4) <<PK, FK>>
+  --
+  CHECK user_id ≠ friend_id
+}
+
+entity "games\n(ván đã kết thúc)" as games {
+  * game_id : INT <<PK, tự tăng>>
+  --
+  * room : CHAR(9)
+  * white_id : CHAR(4) <<FK>>
+  * black_id : CHAR(4) <<FK>>
+  * mode : ENUM(RANDOM, RANKED, INVITE)
+  * result : ENUM(WHITE_WIN, BLACK_WIN, DRAW)
+  * reason : ENUM(7 giá trị)
+  * white_change : INT
+  * black_change : INT
+  * started_at : DATETIME(3)
+  * ended_at : DATETIME(3)
+}
+
+entity "game_moves\n(từng nước đi)" as moves {
+  * match_uuid : CHAR(36) <<PK>>
+  * ply : INT <<PK>>
+  --
+  game_id : INT <<FK, NULL>>
+  * room : CHAR(9)
+  * player_id : CHAR(4) <<FK>>
+  * uci : VARCHAR(5)
+  * fen : VARCHAR(128)
+  * white_ms : BIGINT
+  * black_ms : BIGINT
+  * played_at : DATETIME(3)
+}
+
+users ||--o{ friends : "gửi yêu cầu\n(user_id)"
+users ||--o{ friends : "nhận yêu cầu\n(friend_id)"
+users ||--o{ games : "cầm trắng\n(white_id)"
+users ||--o{ games : "cầm đen\n(black_id)"
+users ||--o{ moves : "đi nước\n(player_id)"
+games |o..o{ moves : "gắn khi ván kết thúc\n(game_id)"
+
+
+@enduml

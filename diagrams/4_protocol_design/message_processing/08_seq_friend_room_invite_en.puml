@@ -1,0 +1,54 @@
+@startuml 08_seq_friend_room_invite_en
+!include ../../style.iuml
+autonumber
+title Sequence - Two-way friendship, waiting rooms, several invitations
+
+participant "khang\n(1001)" as K
+participant "Server\n(Lobby thread)" as L
+database "MySQL\nfriends" as DB
+participant "minh\n(1002)" as M
+participant "lan\n(1003)" as N
+
+== Two-way friendship ==
+K -> L : ADD_FRIEND|1002
+L -> DB : INSERT friends(1001, 1002)\n(pending request)
+L --> K : FRIEND_SENT|1002
+L --> M : FRIEND_REQUEST|1001|khang
+alt minh accepts
+  M -> L : ACCEPT_FRIEND|1001
+  L -> DB : INSERT friends(1002, 1001)\n(both rows = friends)
+  L --> M : ADD_FRIEND_OK|1001|khang
+  L --> K : ADD_FRIEND_OK|1002|minh
+  L --> M : ONLINE_LIST (khang ...:Y)
+  L --> K : ONLINE_LIST (minh ...:Y)
+else minh declines
+  M -> L : DECLINE_FRIEND|1001
+  L -> DB : DELETE friends(1001, 1002)
+  L --> M : FRIEND_DECLINED|1001
+  L --> K : FRIEND_DECLINED|1002
+end
+
+== Two room owners invite minh (several invitations) ==
+K -> L : CREATE_ROOM
+L --> K : CREATE_ROOM_OK|R00000001
+K -> L : INVITE|R00000001|1002
+L --> K : INVITE_OK|1002
+L --> M : INVITED|R00000001|1001|khang
+N -> L : CREATE_ROOM
+L --> N : CREATE_ROOM_OK|R00000002
+N -> L : INVITE|R00000002|1002
+L --> N : INVITE_OK|1002
+L --> M : INVITED|R00000002|1003|lan
+
+M -> L : ACCEPT_INVITE|R00000001|1001
+L -> L : remove the invitation, both PLAYING,\nGameRoom uses code R00000001
+L --> K : MATCH_FOUND|R00000001|WHITE|minh|1450|INVITE|600
+L --> M : MATCH_FOUND|R00000001|BLACK|khang|1500|INVITE|600
+L --> N : INVITE_EXPIRED|1002|ACCEPTED_OTHER
+L --> K : ONLINE_LIST (sent to everyone)
+
+note over N
+  lan keeps room R00000002
+  and can invite someone else.
+end note
+@enduml

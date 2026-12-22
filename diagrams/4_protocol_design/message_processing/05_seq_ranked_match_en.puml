@@ -1,0 +1,39 @@
+@startuml 05_seq_ranked_match_en
+!include ../../style.iuml
+autonumber
+title Sequence - RANKED matching: the Lobby finds an opponent and opens a GameRoom
+
+participant "Client khang\n(1001, rating 1500)" as A
+box "Server - Lobby thread" #fbfcfe
+  participant "Matchmaker\n(queue)" as MM
+  participant "startGame" as GRM
+end box
+participant "Client binh\n(1005, rating 1610)" as B
+participant "Every client\nonline" as ALL
+
+A -> MM : FIND_MATCH|RANKED
+MM -> MM : end khang's invitations (SEARCHING)\nIDLE -> SEARCHING, 60 s timer
+MM --> A : FIND_MATCH_OK|RANKED
+MM --> ALL : ONLINE_LIST (khang: SEARCHING)
+B -> MM : FIND_MATCH|RANKED
+MM --> B : FIND_MATCH_OK|RANKED
+MM --> ALL : ONLINE_LIST (binh: SEARCHING)
+
+loop every 5 s (and on every FIND_MATCH|RANKED) until matched
+  MM -> MM : window of the longer waiter:\n100 + 50 × floor(seconds waited / 10)
+  MM -> MM : |1500 - 1610| = 110\n0-9 s: 110 > 100, keep waiting\n10 s: 110 <= 150, match!
+end
+
+MM -> GRM : startGame(khang, binh, RANKED)
+GRM -> GRM : random colours: khang = WHITE\nnew room code R00000001, both PLAYING\nstart white's 30 s first-move timer
+GRM --> A : MATCH_FOUND|R00000001|WHITE|binh|1610|RANKED|600
+GRM --> B : MATCH_FOUND|R00000001|BLACK|khang|1500|RANKED|600
+GRM --> ALL : ONLINE_LIST (both: PLAYING)
+
+note over A, B
+  Before a match: CANCEL_MATCH -> CANCEL_MATCH_OK (SEARCHING -> IDLE).
+  No match in 60 s: MATCH_TIMEOUT|RANKED (-> IDLE).
+  RANDOM: once 2 players wait, the Lobby waits 500 ms, keeps the longest waiter first,
+  shuffles the rest and pairs them; RANDOM games do not change Elo.
+end note
+@enduml

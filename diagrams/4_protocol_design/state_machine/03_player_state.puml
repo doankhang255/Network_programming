@@ -1,35 +1,38 @@
 @startuml 03_player_state
 !include ../../style.iuml
-title Player (session) state machine
+title Máy trạng thái người chơi (phiên kết nối)
 
-state "<b>CONNECTED</b>" as CONNECTED : not logged in\n<i>accepts:</i>\nREGISTER, LOGIN
-state "<b>IDLE</b>" as IDLE : logged in, in the lobby\n<i>accepts:</i>\nADD_FRIEND, LEADERBOARD, FIND_MATCH,\nINVITE, ACCEPT_INVITE, DECLINE_INVITE,\nCANCEL_INVITE, LOGOUT
-state "<b>SEARCHING</b>" as SEARCHING : in the random / ranked queue\n<i>accepts:</i>\nCANCEL_MATCH, LOGOUT
-state "<b>PLAYING</b>" as PLAYING : in a game room of the server\n<i>accepts:</i>\nMOVE, OFFER_DRAW, ACCEPT_DRAW,\nDECLINE_DRAW, RESIGN,\nADD_FRIEND (friend the opponent)
+state "<b>CONNECTED</b>" as CONNECTED : chưa đăng nhập\n<i>nhận:</i> REGISTER, LOGIN
+state "<b>IDLE</b>" as IDLE : đã đăng nhập, ở sảnh\n<i>nhận:</i> ADD_FRIEND, ACCEPT_FRIEND,\nDECLINE_FRIEND, LEADERBOARD,\nFIND_MATCH, CREATE_ROOM, CLOSE_ROOM,\nINVITE, ACCEPT_INVITE, DECLINE_INVITE,\nCANCEL_INVITE, LOGOUT
+state "<b>SEARCHING</b>" as SEARCHING : trong hàng đợi RANDOM / RANKED\n<i>nhận:</i> CANCEL_MATCH, LOGOUT,\nACCEPT_FRIEND, DECLINE_FRIEND
+state "<b>PLAYING</b>" as PLAYING : trong một GameRoom\n<i>nhận:</i> MOVE, OFFER_DRAW, ACCEPT_DRAW,\nDECLINE_DRAW, RESIGN, ADD_FRIEND,\nACCEPT_FRIEND, DECLINE_FRIEND
 
-[*] -down-> CONNECTED : TCP connected
+[*] -down-> CONNECTED : kết nối TCP
 CONNECTED -down-> IDLE : LOGIN_OK
 IDLE -down-> SEARCHING : FIND_MATCH\n(FIND_MATCH_OK)
-SEARCHING -up-> IDLE : CANCEL_MATCH /\nMATCH_TIMEOUT (60 s)
+SEARCHING -up-> IDLE : CANCEL_MATCH_OK /\nMATCH_TIMEOUT (60 s)
 SEARCHING -down-> PLAYING : MATCH_FOUND\n(RANDOM / RANKED)
-IDLE -down-> PLAYING : invitation accepted\n(MATCH_FOUND, INVITE)
+IDLE -down-> PLAYING : lời mời được nhận\nhoặc mời chéo\n(MATCH_FOUND, INVITE)
 PLAYING -up-> IDLE : GAME_OVER
-IDLE -left-> [*] : LOGOUT
-SEARCHING -left-> [*] : LOGOUT
+IDLE -left-> [*] : LOGOUT /\nmất kết nối
+SEARCHING -left-> [*] : LOGOUT /\nmất kết nối
+PLAYING -right-> [*] : mất kết nối\n(thua DISCONNECT)
 
 note right of CONNECTED
-  REGISTER (REGISTER_OK|id), or
-  LOGIN_FAIL (wrong password /
-  already online): stay CONNECTED
+  REGISTER_OK|id, REGISTER_FAIL, LOGIN_FAIL:
+  vẫn ở CONNECTED
+end note
+
+note right of IDLE
+  Chủ phòng chờ vẫn ở IDLE.
+  FIND_MATCH khi còn phòng chờ:
+  ERROR|INVALID_STATE (đóng phòng trước).
 end note
 
 note right of PLAYING
-  LOGOUT while PLAYING:
-  ERROR|INVALID_STATE (RESIGN first).
-  Connection lost while PLAYING:
-  the player loses (DISCONNECT).
-
-  Any message not accepted in the
-  current state: ERROR|INVALID_STATE
+  LOGOUT khi PLAYING: ERROR|INVALID_STATE
+  (phải RESIGN trước).
+  Message không có trong ô của trạng thái
+  hiện tại: ERROR|INVALID_STATE|type
 end note
 @enduml

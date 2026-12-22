@@ -1,0 +1,34 @@
+@startuml 07_invitation_state
+!include ../../style.iuml
+hide empty description
+title Máy trạng thái phòng chờ và lời mời chơi (trong Lobby)
+
+state "<b>KHÔNG CÓ PHÒNG</b>" as NOROOM
+state "<b>PHÒNG CHỜ</b>\nR00000001" as ROOM {
+  state "<b>CHỜ MỜI</b>" as EMPTY : chủ phòng IDLE,\nchưa gửi lời mời
+  state "<b>ĐANG MỜI</b>" as PENDING : một lời mời gửi đi,\ntimer 30 s
+  EMPTY --> PENDING : INVITE|room|id\n-> INVITE_OK, người kia INVITED
+  PENDING --> EMPTY : DECLINE_INVITE -> INVITE_DECLINED\nCANCEL_INVITE -> CANCEL_INVITE_OK\n30 s -> INVITE_EXPIRED TIMEOUT\nngười kia FIND_MATCH / rời đi / vào ván khác\n-> INVITE_EXPIRED SEARCHING / LEFT / ACCEPTED_OTHER
+}
+state "<b>GameRoom</b>\ncùng mã R00000001" as GAME
+
+[*] --> NOROOM : LOGIN_OK
+NOROOM --> EMPTY : CREATE_ROOM\n-> CREATE_ROOM_OK|room
+ROOM --> NOROOM : CLOSE_ROOM|room -> CLOSE_ROOM_OK\n(đang mời: CANCEL_INVITE_OK trước,\nngười kia INVITE_EXPIRED CANCELLED)
+PENDING --> GAME : ACCEPT_INVITE|room|inviterId\nhoặc mời chéo\n-> MATCH_FOUND mode INVITE
+ROOM --> [*] : LOGOUT / mất kết nối\n(người kia INVITE_EXPIRED LEFT)
+EMPTY --> GAME : chủ phòng nhận lời mời của người khác\n(phòng của mình bị bỏ)
+
+note right of NOROOM
+  Không có phòng vẫn mời nhanh được (client --console):
+  INVITE|id, INVITED|id|name, ACCEPT_INVITE|id ...
+  Khi đó server cấp mã phòng mới lúc bắt đầu ván.
+end note
+
+note bottom of PENDING
+  Một người: tối đa 1 phòng chờ, 1 lời mời gửi đi,
+  nhận được nhiều lời mời (mỗi lời mời có timer riêng).
+  CREATE_ROOM khi đã có phòng hoặc đang có lời mời gửi đi:
+  CREATE_ROOM_FAIL|BUSY.
+end note
+@enduml

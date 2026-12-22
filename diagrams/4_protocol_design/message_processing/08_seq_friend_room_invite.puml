@@ -1,0 +1,54 @@
+@startuml 08_seq_friend_room_invite
+!include ../../style.iuml
+autonumber
+title Tuần tự - Kết bạn hai chiều, tạo phòng, mời nhiều người
+
+participant "khang\n(1001)" as K
+participant "Server\n(Lobby thread)" as L
+database "MySQL\nfriends" as DB
+participant "minh\n(1002)" as M
+participant "lan\n(1003)" as N
+
+== Kết bạn hai chiều ==
+K -> L : ADD_FRIEND|1002
+L -> DB : INSERT friends(1001, 1002)\n(yêu cầu đang chờ)
+L --> K : FRIEND_SENT|1002
+L --> M : FRIEND_REQUEST|1001|khang
+alt minh đồng ý
+  M -> L : ACCEPT_FRIEND|1001
+  L -> DB : INSERT friends(1002, 1001)\n(hai dòng = bạn bè)
+  L --> M : ADD_FRIEND_OK|1001|khang
+  L --> K : ADD_FRIEND_OK|1002|minh
+  L --> M : ONLINE_LIST (khang ...:Y)
+  L --> K : ONLINE_LIST (minh ...:Y)
+else minh từ chối
+  M -> L : DECLINE_FRIEND|1001
+  L -> DB : DELETE friends(1001, 1002)
+  L --> M : FRIEND_DECLINED|1001
+  L --> K : FRIEND_DECLINED|1002
+end
+
+== Hai chủ phòng cùng mời minh (multi-invite) ==
+K -> L : CREATE_ROOM
+L --> K : CREATE_ROOM_OK|R00000001
+K -> L : INVITE|R00000001|1002
+L --> K : INVITE_OK|1002
+L --> M : INVITED|R00000001|1001|khang
+N -> L : CREATE_ROOM
+L --> N : CREATE_ROOM_OK|R00000002
+N -> L : INVITE|R00000002|1002
+L --> N : INVITE_OK|1002
+L --> M : INVITED|R00000002|1003|lan
+
+M -> L : ACCEPT_INVITE|R00000001|1001
+L -> L : xóa lời mời, cả hai PLAYING,\nGameRoom dùng mã R00000001
+L --> K : MATCH_FOUND|R00000001|WHITE|minh|1450|INVITE|600
+L --> M : MATCH_FOUND|R00000001|BLACK|khang|1500|INVITE|600
+L --> N : INVITE_EXPIRED|1002|ACCEPTED_OTHER
+L --> K : ONLINE_LIST (gửi mọi người)
+
+note over N
+  lan vẫn giữ phòng R00000002
+  và có thể mời người khác.
+end note
+@enduml

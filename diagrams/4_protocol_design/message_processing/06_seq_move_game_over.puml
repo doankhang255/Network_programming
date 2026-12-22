@@ -1,61 +1,67 @@
 @startuml 06_seq_move_game_over
 !include ../../style.iuml
 autonumber
-title Sequence – Move, game over, rating (room 1001-1002, ranked)
+title Tuần tự - Đi quân, kết thúc ván, Elo (phòng R00000002, RANKED)
 
-participant "Client A\n(white, 1500)" as A
-participant "Server\n(game room 1001-1002)" as S
-participant "Client B\n(black, 1500)" as B
+participant "Client khang\n(trắng, 1500)" as A
+participant "Server\n(GameRoom R00000002)" as S
+participant "Client minh\n(đen, 1450)" as B
 database "MySQL" as DB
 
-A -> S : MOVE|1001-1002|e2e4
+A -> S : MOVE|R00000002|e2e4
 activate S
-S -> S : lock room 1001-1002
-S -> S : right room? white's turn?\ntime left?
-S -> S : chesslib: legal move?
-alt legal move
-  S -> S : stop white's clock, start black's
-  S --> A : MOVED|1001-1002|e2e4|<fen>|<whiteMs>|<blackMs>
-  S --> B : MOVED|1001-1002|e2e4|<fen>|<whiteMs>|<blackMs>
-else illegal move or not A's turn
-  S --> A : MOVE_REJECTED|1001-1002|ILLEGAL_MOVE\nor NOT_YOUR_TURN
+S -> S : lock phòng R00000002
+S -> S : đúng phòng? đúng lượt trắng?\ncòn giờ?
+S -> S : chesslib: nước hợp lệ?
+alt nước hợp lệ
+  S -> DB : INSERT game_moves\n(match_uuid, ply 1, uci, FEN, đồng hồ)
+  alt ghi thành công
+    S -> S : trừ giờ người đi, bắt đầu giờ đối thủ
+    S --> A : MOVED|R00000002|e2e4|<FEN>|<whiteMs>|<blackMs>
+    S --> B : MOVED|R00000002|e2e4|<FEN>|<whiteMs>|<blackMs>
+  else MySQL lỗi
+    S -> S : hoàn tác nước trên bàn cờ
+    S --> A : ERROR|INVALID_STATE|MOVE
+  end
+else sai lượt / sai luật
+  S --> A : MOVE_REJECTED|R00000002|NOT_YOUR_TURN\nhoặc ILLEGAL_MOVE
 end
-S -> S : unlock room 1001-1002
+S -> S : mở lock
 deactivate S
 note over A, B
-  Clients redraw the board only from the FEN of MOVED (the server is the referee).
-  The side to move next is the 2nd field of the FEN (w / b).
-  While players are thinking nobody holds the lock of the room.
+  Client chỉ vẽ lại bàn cờ từ FEN trong MOVED (server là trọng tài).
+  Bên đi tiếp là trường thứ 2 của FEN (w / b).
+  Khi người chơi đang nghĩ, không ai giữ lock của phòng.
 end note
 
-== ... game continues ... ==
+== ... ván tiếp tục ... ==
 
-B -> S : MOVE|1001-1002|d8h4
+B -> S : MOVE|R00000002|d8h4
 activate S
-S -> S : lock room 1001-1002
-S -> S : legal, and it is checkmate -> BLACK_WIN
-S --> A : MOVED|1001-1002|d8h4|<fen>|<whiteMs>|<blackMs>
-S --> B : MOVED|1001-1002|d8h4|<fen>|<whiteMs>|<blackMs>
-S -> S : ranked game: Elo K = 32\nwhite −16, black +16
-S -> DB : one transaction:\nINSERT games + UPDATE ratings
-S -> S : both players -> IDLE
-S --> A : GAME_OVER|1001-1002|BLACK_WIN|CHECKMATE|-16
-S --> B : GAME_OVER|1001-1002|BLACK_WIN|CHECKMATE|+16
-S -> S : unlock; Lobby: ONLINE_LIST to everybody, drop the room
+S -> S : lock; hợp lệ và chiếu hết -> BLACK_WIN
+S -> DB : INSERT game_moves (ply N)
+S --> A : MOVED|R00000002|d8h4|<FEN>|<whiteMs>|<blackMs>
+S --> B : MOVED|R00000002|d8h4|<FEN>|<whiteMs>|<blackMs>
+S -> S : RANKED: Elo K = 32\ntrắng -18, đen +18
+S -> DB : một transaction: INSERT games,\nUPDATE game_moves.game_id, UPDATE users.rating
+S -> S : cả hai -> IDLE
+S --> A : GAME_OVER|R00000002|BLACK_WIN|CHECKMATE|-18
+S --> B : GAME_OVER|R00000002|BLACK_WIN|CHECKMATE|+18
+S -> S : mở lock; Lobby: ONLINE_LIST cho mọi người, xóa phòng
 deactivate S
 
-== other ending: a player disconnects ==
+== cách kết thúc khác: một người mất kết nối ==
 
-B -> S : TCP connection lost
+B -> S : mất kết nối TCP
 activate S
-S -> S : lock room 1001-1002 -> B loses at once
-S --> A : GAME_OVER|1001-1002|WHITE_WIN|DISCONNECT|+16
+S -> S : lock phòng -> minh thua ngay
+S --> A : GAME_OVER|R00000002|WHITE_WIN|DISCONNECT|+14
 deactivate S
 
 note over A, B
-  Other endings: RESIGN, ACCEPT_DRAW (DRAW|AGREED), STALEMATE, DRAW_RULE,
-  TIMEOUT (the clock of the side to move reaches 0),
-  ABORTED|NO_FIRST_MOVE (white does not move within 30 s: no Elo, not saved).
-  Random and invitation games use the same flow, but the rating change is always 0.
+  Các cách kết thúc khác: RESIGN, ACCEPT_DRAW / đề nghị chéo (DRAW|AGREED), STALEMATE,
+  DRAW_RULE, TIMEOUT (đồng hồ bên tới lượt về 0),
+  ABORTED|NO_FIRST_MOVE (trắng không đi trong 30 s: không Elo, không ghi games).
+  Ván RANDOM và INVITE đi cùng luồng, ratingChange luôn là 0.
 end note
 @enduml

@@ -1,38 +1,31 @@
-@startuml
-skinparam defaultFontName "DejaVu Sans"
+@startuml 01_architecture
+!include ../style.iuml
 skinparam defaultFontSize 14
-skinparam shadowing false
-skinparam ArrowColor #1F3A5F
-skinparam ArrowFontSize 12
-skinparam RectangleBackgroundColor #F1F5FA
-skinparam RectangleBorderColor #1F3A5F
 skinparam DatabaseBackgroundColor #E6F4EE
 skinparam DatabaseBorderColor #0F6E56
 skinparam FileBackgroundColor #F5F5F0
-skinparam PackageBorderColor #1F3A5F
-skinparam roundcorner 12
-title Online Chess - Client/Server architecture over TCP
+title Online Chess - kiến trúc client/server qua TCP
 
-rectangle "<b>Player A</b>\nClient app (Java Swing)\nor console client" as A
-rectangle "<b>Player B</b>\nClient app (Java Swing)\nor console client" as B
+rectangle "<b>Người chơi A</b>\nClient Swing\nhoặc client --console" as A
+rectangle "<b>Người chơi B</b>\nClient Swing\nhoặc client --console" as B
 
-package "Game server (Java)" {
-  rectangle "<b>Network layer</b>\naccept new connections\nper player: 1 reader thread + 1 writer thread\ncheck format (BAD_FORMAT) and state (INVALID_STATE)" as NET
-  rectangle "<b>Lobby</b> (1 thread, one task at a time)\nregister · login · logout\nonline list · friends · leaderboard\nrandom queue · ranked queue\ninvitations (30 s)" as LOBBY
-  rectangle "<b>Game rooms</b> (1 lock per room)\nRoom 1001-1002 · ... · Room N\nmoves · clock 10 min · draw offer · resign\ndisconnect = lose · Elo (ranked only)" as ROOM
-  rectangle "<b>chesslib</b>\nlegal move? checkmate?\nstalemate? draw rules?" as RULES
+package "Game server (Java 17)" {
+  rectangle "<b>Tầng mạng</b>\nthread accept nhận kết nối\nmỗi client: 1 reader thread + 1 writer thread\nparse (BAD_FORMAT), kiểm tra trạng thái (INVALID_STATE)" as NET
+  rectangle "<b>Lobby</b> (1 thread, xử lý lần lượt qua hàng đợi)\nđăng ký · đăng nhập · đăng xuất\nONLINE_LIST · kết bạn hai chiều · bảng xếp hạng\nhàng đợi RANDOM (500 ms) · RANKED (100 + 50/10 s)\nphòng chờ R00000001 · lời mời (30 s)" as LOBBY
+  rectangle "<b>GameRoom</b> (mỗi phòng 1 lock)\nphòng R00000001 · R00000002 · ...\nnước đi · đồng hồ 10 phút · hòa · xin thua\nmất kết nối = thua · Elo (chỉ RANKED)" as ROOM
+  rectangle "<b>chesslib</b>\nnước hợp lệ? chiếu hết?\nhết nước? luật hòa?" as RULES
 }
-file "<b>Console log</b> (class Connection)\nevery message SEND / RECV" as LOG
-database "<b>MySQL</b> (or memory)\nusers · friends · games" as DB
+file "<b>Log console</b> (class Connection)\nmọi message SEND / RECV" as LOG
+database "<b>MySQL</b>\nusers · friends\ngames · game_moves" as DB
 
 A --> NET : TCP
 B --> NET : TCP
-NET -right-> LOG : print
-NET --> LOBBY : groups A-E
-NET --> ROOM : group F (in a game)
-LOBBY -right-> ROOM : (1) match found /\ninvitation accepted:\nopen a room
-ROOM -left-> LOBBY : (2) game over:\nONLINE_LIST, drop room
-ROOM --> RULES : check each move
-LOBBY --> DB : accounts · friends
-ROOM --> DB : (3) save game +\nnew ratings\n(one transaction)
+NET -right-> LOG : in
+NET --> LOBBY : nhóm A-E
+NET --> ROOM : nhóm F (đang chơi)
+LOBBY -right-> ROOM : (1) ghép được /\nlời mời được nhận:\nmở phòng
+ROOM -left-> LOBBY : (2) hết ván:\nONLINE_LIST, xóa phòng
+ROOM --> RULES : kiểm tra từng nước
+LOBBY --> DB : tài khoản · bạn bè
+ROOM --> DB : (3) game_moves trước MOVED;\nkết quả + rating\n(một transaction)
 @enduml

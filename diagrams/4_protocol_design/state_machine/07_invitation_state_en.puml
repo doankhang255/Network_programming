@@ -1,0 +1,34 @@
+@startuml 07_invitation_state_en
+!include ../../style.iuml
+hide empty description
+title Waiting room and invitation state machine (in the Lobby)
+
+state "<b>NO ROOM</b>" as NOROOM
+state "<b>WAITING ROOM</b>\nR00000001" as ROOM {
+  state "<b>OPEN</b>" as EMPTY : owner IDLE,\nno invitation sent
+  state "<b>INVITING</b>" as PENDING : one invitation sent,\n30 s timer
+  EMPTY --> PENDING : INVITE|room|id\n-> INVITE_OK, the other gets INVITED
+  PENDING --> EMPTY : DECLINE_INVITE -> INVITE_DECLINED\nCANCEL_INVITE -> CANCEL_INVITE_OK\n30 s -> INVITE_EXPIRED TIMEOUT\nthe other FIND_MATCH / leaves / starts another game\n-> INVITE_EXPIRED SEARCHING / LEFT / ACCEPTED_OTHER
+}
+state "<b>GameRoom</b>\nsame code R00000001" as GAME
+
+[*] --> NOROOM : LOGIN_OK
+NOROOM --> EMPTY : CREATE_ROOM\n-> CREATE_ROOM_OK|room
+ROOM --> NOROOM : CLOSE_ROOM|room -> CLOSE_ROOM_OK\n(if inviting: CANCEL_INVITE_OK first,\nthe other gets INVITE_EXPIRED CANCELLED)
+PENDING --> GAME : ACCEPT_INVITE|room|inviterId\nor crossed invitations\n-> MATCH_FOUND mode INVITE
+ROOM --> [*] : LOGOUT / connection lost\n(the other gets INVITE_EXPIRED LEFT)
+EMPTY --> GAME : owner accepts someone else's invitation\n(own room is dropped)
+
+note right of NOROOM
+  Without a room the short form still works (--console client):
+  INVITE|id, INVITED|id|name, ACCEPT_INVITE|id ...
+  The server then assigns a new room code when the game starts.
+end note
+
+note bottom of PENDING
+  Per player: at most 1 waiting room and 1 invitation sent,
+  but any number of invitations received (each with its own timer).
+  CREATE_ROOM with a room already open or an invitation pending:
+  CREATE_ROOM_FAIL|BUSY.
+end note
+@enduml

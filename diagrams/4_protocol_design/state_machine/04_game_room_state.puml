@@ -1,34 +1,34 @@
 @startuml 04_game_room_state
 !include ../../style.iuml
 hide empty description
-title Game room state machine (one per game, many in parallel)
+title Máy trạng thái GameRoom (mỗi ván một phòng, nhiều phòng song song)
 
 state "<b>FINISHED</b>" as FINISHED
 state "<b>ABORTED</b>" as ABORTED
 state "<b>CLOSED</b>" as CLOSED
 
-[*] --> FIRST_MOVE : Lobby creates room <white id>-<black id>\n(match found / invitation accepted)\ncolours chosen at random
+[*] --> FIRST_MOVE : Lobby tạo phòng R00000001\n(mã phòng chờ của người mời, hoặc mã mới)\nmàu quân chọn ngẫu nhiên
 
-state "<b>PLAYING</b>" as PLAYING {
-  state "<b>FIRST_MOVE</b>" as FIRST_MOVE : white has 30 s\nfor the first move\n(clocks not running)
-  state "<b>WHITE_TURN</b>" as WHITE_TURN : white's clock runs\nillegal move -> MOVE_REJECTED
-  state "<b>BLACK_TURN</b>" as BLACK_TURN : black's clock runs\nillegal move -> MOVE_REJECTED
-  FIRST_MOVE --> BLACK_TURN : white\nmoves
-  WHITE_TURN --> BLACK_TURN : white\nmoves
-  BLACK_TURN --> WHITE_TURN : black\nmoves
+state "<b>ĐANG CHƠI</b>" as PLAYING {
+  state "<b>FIRST_MOVE</b>" as FIRST_MOVE : trắng có 30 giây\ncho nước đầu\n(đồng hồ chưa chạy)
+  state "<b>WHITE_TURN</b>" as WHITE_TURN : đồng hồ trắng chạy\nsai luật -> MOVE_REJECTED
+  state "<b>BLACK_TURN</b>" as BLACK_TURN : đồng hồ đen chạy\nsai luật -> MOVE_REJECTED
+  FIRST_MOVE --> BLACK_TURN : trắng đi\n(ghi game_moves,\nMOVED)
+  WHITE_TURN --> BLACK_TURN : trắng đi
+  BLACK_TURN --> WHITE_TURN : đen đi
 }
 
-FIRST_MOVE --> ABORTED : 30 s without\na first move
-PLAYING --> FINISHED : checkmate · stalemate · draw rule\ndraw agreed · resign · time out\nconnection lost
-ABORTED --> CLOSED : GAME_OVER ABORTED|NO_FIRST_MOVE|0\nno Elo, not saved
-FINISHED --> CLOSED : Elo (ranked only),\ngame + ratings saved (one transaction),\nboth players IDLE, GAME_OVER to both
-CLOSED --> [*] : Lobby sends ONLINE_LIST\nand drops the room
+FIRST_MOVE --> ABORTED : 30 giây không có\nnước đầu
+PLAYING --> FINISHED : chiếu hết · hết nước · luật hòa\nđồng ý hòa · xin thua · hết giờ\nmất kết nối
+ABORTED --> CLOSED : GAME_OVER|room|ABORTED|NO_FIRST_MOVE|0\nkhông Elo, không ghi games
+FINISHED --> CLOSED : Elo (chỉ RANKED); ghi games + rating\n(một transaction); hai người IDLE;\nGAME_OVER cho mỗi người
+CLOSED --> [*] : Lobby gửi ONLINE_LIST\nvà xóa phòng
 
 note right of PLAYING
-  Clock: 10 min per side, no increment.
-  OFFER_DRAW / ACCEPT_DRAW / DECLINE_DRAW
-  and RESIGN are accepted on both turns.
-  Every message to this room (and its timers)
-  is handled under the room's own lock.
+  Đồng hồ: 10 phút mỗi bên, không cộng giờ.
+  OFFER_DRAW / ACCEPT_DRAW / DECLINE_DRAW và RESIGN
+  được gửi ở cả hai lượt; tối đa 3 đề nghị mỗi người.
+  Mọi message của phòng và các timer của phòng
+  chạy dưới lock riêng của phòng.
 end note
 @enduml

@@ -1,37 +1,39 @@
 @startuml 05_seq_ranked_match
 !include ../../style.iuml
 autonumber
-title Sequence – Ranked match: find an opponent, the Lobby opens a game room
+title Tuần tự - Ghép RANKED: Lobby tìm đối thủ và mở GameRoom
 
-participant "Client A\n(id 1001, rating 1500)" as A
-box "Server – Lobby thread" #fbfcfe
-  participant "Matchmaking\n(ranked queue)" as MM
+participant "Client khang\n(1001, rating 1500)" as A
+box "Server - Lobby thread" #fbfcfe
+  participant "Matchmaker\n(hàng đợi)" as MM
   participant "startGame" as GRM
 end box
-participant "Client B\n(id 1002, rating 1650)" as B
+participant "Client binh\n(1005, rating 1610)" as B
+participant "Mọi client\nđang online" as ALL
 
 A -> MM : FIND_MATCH|RANKED
-MM -> MM : A: IDLE -> SEARCHING\n60 s timer starts
+MM -> MM : kết thúc lời mời của khang (SEARCHING)\nIDLE -> SEARCHING, hẹn 60 s
 MM --> A : FIND_MATCH_OK|RANKED
+MM --> ALL : ONLINE_LIST (khang: SEARCHING)
 B -> MM : FIND_MATCH|RANKED
-MM -> MM : B: IDLE -> SEARCHING\n60 s timer starts
 MM --> B : FIND_MATCH_OK|RANKED
+MM --> ALL : ONLINE_LIST (binh: SEARCHING)
 
-loop every 5 s (and on every FIND_MATCH) until a pair is found
-  MM -> MM : range of the player who waited longer:\n100 + 50 × floor(seconds waited / 10)
-  MM -> MM : |1500 − 1650| = 150\n0–9 s: 150 > 100, keep waiting\n10 s: 150 ≤ 150, match!
+loop mỗi 5 s (và mỗi lần có FIND_MATCH|RANKED) tới khi ghép được
+  MM -> MM : khoảng của người chờ lâu hơn:\n100 + 50 × floor(giây đã chờ / 10)
+  MM -> MM : |1500 - 1610| = 110\n0-9 s: 110 > 100, chờ tiếp\n10 s: 110 <= 150, ghép!
 end
 
-MM -> GRM : startGame(A, B, RANKED)
-GRM -> GRM : colours at random: A = WHITE\nroom 1001-1002, both PLAYING\nwhite's 30 s for the first move start
-GRM --> A : MATCH_FOUND|1001-1002|WHITE|<B's name>|1650|RANKED|600
-GRM --> B : MATCH_FOUND|1001-1002|BLACK|<A's name>|1500|RANKED|600
-GRM --> A : ONLINE_LIST (to everybody online)
+MM -> GRM : startGame(khang, binh, RANKED)
+GRM -> GRM : màu ngẫu nhiên: khang = WHITE\nmã phòng mới R00000001, cả hai PLAYING\nbắt đầu 30 s cho nước đầu của trắng
+GRM --> A : MATCH_FOUND|R00000001|WHITE|binh|1610|RANKED|600
+GRM --> B : MATCH_FOUND|R00000001|BLACK|khang|1500|RANKED|600
+GRM --> ALL : ONLINE_LIST (cả hai: PLAYING)
 
 note over A, B
-  Before a match is found: CANCEL_MATCH -> CANCEL_MATCH_OK (SEARCHING -> IDLE);
-  after 60 s without a match: MATCH_TIMEOUT|RANKED (-> IDLE).
-  FIND_MATCH|RANDOM works the same way without the rating range
-  (first come, first matched) and the game is unrated.
+  Trước khi ghép: CANCEL_MATCH -> CANCEL_MATCH_OK (SEARCHING -> IDLE).
+  60 s không ghép được: MATCH_TIMEOUT|RANKED (-> IDLE).
+  RANDOM: khi có đủ 2 người, Lobby chờ 500 ms, giữ người chờ lâu nhất ở đầu,
+  xáo trộn phần còn lại rồi ghép từng cặp; ván RANDOM không tính Elo.
 end note
 @enduml

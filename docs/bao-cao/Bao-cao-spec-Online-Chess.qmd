@@ -1,0 +1,924 @@
+---
+pagetitle: "Online Chess – Báo cáo bài tập lớn Lập trình mạng"
+lang: vi
+format:
+  pdf:
+    documentclass: report
+    classoption: [a4paper, 12pt, oneside]
+    pdf-engine: xelatex
+    latex-min-runs: 3
+    latex-auto-install: false
+    mainfont: "Times New Roman"
+    mathfont: "STIX Two Math"
+    monofont: "Courier New"
+    monofontoptions: "Scale=0.84"
+    fontsize: 12pt
+    geometry: [top=2.5cm, bottom=2.5cm, left=3cm, right=2cm, headheight=15pt]
+    linestretch: 1.12
+    number-sections: true
+    toc: false
+    lof: false
+    lot: false
+    colorlinks: true
+    linkcolor: black
+    urlcolor: blue
+    papersize: a4
+    fig-pos: "H"
+    filters:
+      - nguon/ngat-dong-code.lua
+    include-in-header:
+      - text: |
+          \usepackage{float}
+          \usepackage{pdflscape}
+          \usepackage{needspace}
+          \usepackage{booktabs}
+          \usepackage{longtable}
+          \usepackage{array}
+          \usepackage{tabularx}
+          \usepackage{titlesec}
+          \usepackage{fancyhdr}
+          \usepackage{caption}
+          \usepackage{tocloft}
+          \usepackage{tikz}
+          \usepackage{etoolbox}
+          \captionsetup{font=small,labelfont=bf,labelsep=period}
+          \renewcommand{\thechapter}{\Roman{chapter}}
+          \renewcommand{\thesection}{\arabic{chapter}.\arabic{section}}
+          \renewcommand{\thefigure}{\arabic{chapter}.\arabic{figure}}
+          \renewcommand{\thetable}{\arabic{chapter}.\arabic{table}}
+          \titleformat{\chapter}[display]{\normalfont\bfseries\centering}{\large CHƯƠNG \thechapter}{6pt}{\Large\MakeUppercase}
+          \titleformat{name=\chapter,numberless}[display]{\normalfont\bfseries\centering}{}{0pt}{\Large\MakeUppercase}
+          \titlespacing*{\chapter}{0pt}{-24pt}{20pt}
+          \titleformat{\section}{\bfseries\large}{\thesection.}{0.6em}{}
+          \titleformat{\subsection}{\bfseries\normalsize}{\thesubsection.}{0.6em}{}
+          \renewcommand{\cftchapfont}{\bfseries}
+          \renewcommand{\cftchappagefont}{\bfseries}
+          \renewcommand{\cftchappresnum}{Chương }
+          \renewcommand{\cftchapaftersnum}{.}
+          \setlength{\cftchapnumwidth}{6.8em}
+          \renewcommand{\cftchapleader}{\bfseries\cftdotfill{\cftdotsep}}
+          \renewcommand{\cftdotsep}{1.5}
+          \setlength{\cftbeforechapskip}{5pt}
+          \setlength{\cftsecindent}{6.8em}
+          \setlength{\cftsecnumwidth}{3.2em}
+          \renewcommand{\cftsecfont}{\small}
+          \renewcommand{\cftsecpagefont}{\small}
+          \setlength{\cftbeforesecskip}{1pt}
+          \renewcommand{\cfttoctitlefont}{\hfill\bfseries\Large}
+          \renewcommand{\cftaftertoctitle}{\hfill}
+          \setlength{\cftaftertoctitleskip}{16pt}
+          \setlength{\cftbeforetoctitleskip}{0pt}
+          \renewcommand{\arraystretch}{1.15}
+          \setlength{\parindent}{1.0cm}
+          \setlength{\parskip}{3pt}
+          % cỡ chữ của mọi bảng; bảng dày đổi tạm sang \footnotesize
+          \newcommand{\cobang}{\small}
+          \AtBeginEnvironment{longtable}{\cobang}
+          \newcommand{\kieutrangchinh}{\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small Online Chess -- Lập trình mạng}\fancyhead[R]{\small\nouppercase{\leftmark}}\fancyfoot[C]{\thepage}\renewcommand{\headrulewidth}{0.3pt}}
+          \fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\thepage}\renewcommand{\headrulewidth}{0pt}}
+          \renewcommand{\topfraction}{0.85}
+          \renewcommand{\bottomfraction}{0.6}
+          \renewcommand{\textfraction}{0.1}
+          \renewcommand{\floatpagefraction}{0.75}
+          \setcounter{topnumber}{3}
+          \setcounter{totalnumber}{4}
+          \providecommand{\tightlist}{\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}}
+    include-before-body:
+      - text: |
+          \begin{titlepage}
+          \centering
+          {\large \textbf{ĐẠI HỌC BÁCH KHOA HÀ NỘI}}\\[3pt]
+          {\large \textbf{TRƯỜNG CÔNG NGHỆ THÔNG TIN VÀ TRUYỀN THÔNG}}\\[4pt]
+          \rule{5cm}{0.6pt}\\[1.4cm]
+          \includegraphics[width=2.6cm]{anh/logo_hust.pdf}\\[1.0cm]
+          {\LARGE \textbf{BÁO CÁO BÀI TẬP LỚN MÔN HỌC}}\\[8pt]
+          {\large \textbf{LẬP TRÌNH MẠNG}}\\[1.6cm]
+          {\large \textit{Đề tài:}}\\[8pt]
+          \begin{minipage}{0.86\textwidth}\centering\linespread{1.15}\selectfont
+          {\Large \textbf{ỨNG DỤNG CHƠI CỜ VUA TRỰC TUYẾN THEO MÔ HÌNH CLIENT/SERVER QUA TCP}}
+          \end{minipage}\\[10pt]
+          {\Large \textbf{(Online Chess)}}\par
+          \vfill
+          \begin{flushleft}
+          \hspace{1.2cm}\begin{tabular}{@{}l l l@{}}
+          \textbf{Giảng viên hướng dẫn:} & \multicolumn{2}{l}{..........................................................} \\[10pt]
+          \textbf{Nhóm sinh viên thực hiện:} & Họ và tên & MSSV \\[2pt]
+           & Bùi Doãn Khang & 20235950 \\[3pt]
+           & Hồ Nhật Triều & .................. \\[10pt]
+          \textbf{Mã lớp:} & .................. & \\[3pt]
+          \textbf{Học kỳ:} & .................. &
+          \end{tabular}
+          \end{flushleft}
+          \vfill
+          {\large \textbf{Hà Nội, tháng 12 năm 2026}}%
+          \begin{tikzpicture}[remember picture,overlay]
+          \draw[line width=1.6pt] ([xshift=2.4cm,yshift=-1.7cm]current page.north west) rectangle ([xshift=-1.4cm,yshift=1.7cm]current page.south east);
+          \draw[line width=0.5pt] ([xshift=2.55cm,yshift=-1.85cm]current page.north west) rectangle ([xshift=-1.55cm,yshift=1.85cm]current page.south east);
+          \end{tikzpicture}
+          \end{titlepage}
+          \pagenumbering{roman}
+          \pagestyle{plain}
+          \setcounter{tocdepth}{1}
+crossref:
+  fig-title: "Hình"
+  tbl-title: "Bảng"
+  fig-prefix: "Hình"
+  tbl-prefix: "Bảng"
+  sec-prefix: "Mục"
+  chapters: false
+---
+
+<!--
+  Nguồn báo cáo spec, theo form báo cáo môn học (giống báo cáo FinNews Tracker của DS).
+  Xuất PDF từ thư mục docs/bao-cao:   quarto render Bao-cao-spec-Online-Chess.qmd
+  Cần TinyTeX (quarto install tinytex) và font Times New Roman, Courier New, STIX Two Math.
+  Ảnh sơ đồ lấy thẳng từ ../../diagrams/**/png/.
+-->
+
+\chapter*{Tóm tắt}
+\pdfbookmark[0]{Tóm tắt}{tomtat}
+
+Bài tập lớn này xây dựng Online Chess, một ứng dụng chơi cờ vua qua mạng theo mô hình client/server. Server viết bằng Java, quản lý người chơi đang online, danh sách bạn bè, hàng đợi ghép trận, phòng chờ, lời mời và các ván đang diễn ra. Người chơi dùng client có giao diện Swing. Nhóm viết thêm một client dòng lệnh (`--console`) để gõ trực tiếp từng message khi kiểm thử. Mỗi client giữ một kết nối TCP tới server.
+
+Server đóng vai trò trọng tài. Server kiểm tra nước đi bằng thư viện chesslib, giữ đồng hồ của hai bên, quyết định kết quả ván, tính điểm Elo và lưu tài khoản, bạn bè, ván cờ cùng từng nước đi vào MySQL. Client chỉ hiển thị những gì server gửi về.
+
+Hai bên giao tiếp bằng một giao thức dạng văn bản do nhóm tự thiết kế. Mỗi message nằm trên một dòng, có dạng `TYPE|trường|...`. Giao thức có 49 loại message, chia thành bảy nhóm: tài khoản; online, bạn bè và xếp hạng; ghép trận; phòng chờ và mời chơi; thoát; ván cờ; lỗi. Phần chính của báo cáo đặc tả từng message: cú pháp, kiểu của từng trường, trạng thái được phép gửi, phản hồi khi thành công, các lý do từ chối và các trường hợp lỗi. Báo cáo cũng trình bày máy trạng thái của người chơi, phòng chờ và ván cờ, và kết quả kiểm thử.
+
+\vspace{0.4cm}
+\noindent\textbf{Từ khoá:} lập trình socket, TCP, giao thức tầng ứng dụng, client/server, cờ vua trực tuyến, Elo, Java.
+
+```{=latex}
+\clearpage
+\renewcommand{\contentsname}{MỤC LỤC}
+\pdfbookmark[0]{Mục lục}{mucluc}
+\begingroup\setstretch{1.0}
+\tableofcontents
+\endgroup
+\clearpage
+\pagenumbering{arabic}
+\kieutrangchinh
+```
+
+# Kiến trúc và thiết kế
+
+Chương này trình bày cách tổ chức chương trình: các module, công nghệ sử dụng, cách server chia việc cho các thread, cách client xử lý message, cách ghi log và thiết kế cơ sở dữ liệu.
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Kiến trúc tổng thể
+
+Hệ thống gồm một server và nhiều client nối với nhau qua TCP, như trên @fig-architecture. Mã nguồn chia thành ba module Maven. Module `common` chứa phần giao thức dùng chung và được đóng gói vào cả server lẫn client, nhờ vậy hai bên luôn đọc và ghi message theo cùng một định nghĩa. Module `server` và `client` là hai chương trình chạy riêng.
+
+![Kiến trúc client/server](../../diagrams/2_architecture/png/01_architecture.png){#fig-architecture width=100%}
+
+@tbl-1 liệt kê các gói chính trong từng module và nhiệm vụ của chúng.
+
+```{=latex}
+\Needspace{16\baselineskip}
+```
+
+| Module | Gói | Lớp chính | Nhiệm vụ |
+|:----------|:----------|:------------------------------------|:------------------------------------------------|
+| common | `protocol` | `MessageType`, `MessageCodec`, `FieldKind`, `Values` | Định nghĩa 49 loại message, kiểu của từng trường và các giá trị hợp lệ; chuyển một dòng văn bản thành message và ngược lại, kiểm tra định dạng. |
+|  | `net` | `Connection`, `MessageLog` | Đọc, ghi từng dòng trên socket và in log. Đây là chỗ duy nhất chạm tới socket, ở cả client lẫn server. |
+| server | `net` | `Server`, `ClientConnection` | Nhận kết nối TCP. Mỗi client có một `ClientConnection` với một thread đọc và một thread ghi. |
+|  | `dispatch` | `MessageDispatcher`, `StateTable` | Chuyển message tới Lobby hoặc tới phòng cờ; kiểm tra message có được gửi ở trạng thái hiện tại hay không. |
+|  | `lobby` | `Lobby`, `Matchmaker` | Quản lý người online, bạn bè, lời mời, phòng chờ và ghép trận. |
+|  | `game` | `GameRoom`, `ChesslibRules`, `Elo` | Một ván cờ: luật đi quân, đồng hồ, đề nghị hòa, kết thúc ván và tính Elo. |
+|  | `db` | `MySqlUserStore`, `MySqlFriendStore`, `PasswordHasher` | Lưu tài khoản, bạn bè, ván cờ vào MySQL; băm mật khẩu. |
+| client | `net` | `ServerConnection` | Kết nối tới server và thread đọc message. |
+|  | `ui` | `ChessClientApp`, `LoginPanel`, `LobbyPanel`, `GamePanel`, `BoardView` | Giao diện Swing: màn hình đăng nhập, sảnh chờ và bàn cờ. |
+|  | (gói gốc) | `ConsoleClient` | Client dòng lệnh, gửi nguyên dòng người dùng gõ. |
+
+: Các gói chính trong từng module {#tbl-1}
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Công nghệ
+
+```{=latex}
+\Needspace{8\baselineskip}
+```
+
+| Thành phần | Công nghệ | Ghi chú |
+|:--------------------|:-----------------------------------|:--------------------------------------------------|
+| Ngôn ngữ, build | Java 17, Maven | Ba module `common`, `server`, `client`. |
+| Mạng | Socket TCP (`java.net.Socket`, `ServerSocket`) | Mã hóa UTF-8, mỗi message một dòng. |
+| Giao diện | Java Swing | |
+| Luật cờ | Thư viện chesslib 1.3.4 | Server dùng để kiểm tra nước đi; client dùng để chỉ cho kéo nước hợp lệ. |
+| Cơ sở dữ liệu | MySQL 8 qua JDBC | Có pool kết nối; server tự tạo bảng khi khởi động. |
+| Kiểm thử | JUnit | Xem Chương III. |
+
+: Công nghệ sử dụng {#tbl-congnghe}
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Mô hình luồng trên server
+
+Server dùng nhiều thread, nhưng mỗi phần dữ liệu dùng chung chỉ do một nơi sửa, để không phải đặt khóa ở nhiều chỗ.
+
+Thread chính của `Server` chỉ chờ kết nối mới. Mỗi kết nối được giao cho một `ClientConnection` có hai thread. Thread đọc lấy từng dòng từ socket, chuyển thành message bằng `MessageCodec` rồi giao cho `MessageDispatcher`; nếu dòng sai định dạng, server trả `ERROR|BAD_FORMAT` ngay tại đây. Thread ghi lấy các dòng trong hàng đợi gửi (outbox) và ghi ra socket. Các phần khác của server chỉ bỏ dòng vào outbox nên không bao giờ phải chờ mạng.
+
+Dữ liệu chung của cả server nằm trong `Lobby`: danh sách người online, bạn bè của họ (đọc từ MySQL một lần khi đăng nhập), hàng đợi ghép trận, phòng chờ, lời mời và các phòng đang mở. Lobby có một thread riêng và làm lần lượt từng việc trong hàng đợi của nó. Các message thuộc nhóm A đến E đều được đưa vào hàng đợi này. Lobby kiểm tra lại trạng thái của người gửi ngay trên thread của mình, vì trạng thái có thể đã đổi kể từ lúc thread đọc nhận dòng. Chẳng hạn, `CANCEL_MATCH` tới ngay sau khi người đó vừa được ghép trận sẽ nhận `ERROR|INVALID_STATE`. Chỉ có Lobby gửi `ONLINE_LIST`.
+
+Mỗi ván cờ (`GameRoom`) có một khóa riêng. Các message nhóm F, việc xử lý một người mất kết nối giữa ván và các bộ hẹn giờ của ván (30 giây cho nước đầu, hết giờ) đều chạy dưới khóa của phòng đó, nên các ván khác nhau không phải chờ nhau. Khi ván kết thúc, phòng đưa hai người về trạng thái IDLE, gửi `GAME_OVER`, rồi nhờ Lobby gửi lại `ONLINE_LIST` và xóa phòng.
+
+Bộ hẹn giờ (`Scheduler`) lo các mốc thời gian: quét hàng đợi RANKED mỗi 5 giây, đợt chờ 500 ms của RANDOM, 60 giây tìm trận và 30 giây cho mỗi lời mời. Khi tới hạn, bộ hẹn giờ không tự sửa dữ liệu mà chỉ đưa một việc vào hàng đợi của Lobby. Riêng các bộ hẹn giờ của ván thì chạy dưới khóa của phòng.
+
+`REGISTER` và bước kiểm tra mật khẩu của `LOGIN` là ngoại lệ: hai việc này chạy ngay trên thread đọc của client gửi. Băm mật khẩu bằng PBKDF2 mất khoảng 30 ms; nếu làm trong Lobby thì mọi người khác phải chờ. Lobby chỉ làm nửa sau của LOGIN. Thứ tự message của một client vẫn được giữ vì thread đọc xử lý từng dòng một.
+
+Server cũng tự bảo vệ trước client đọc chậm. Một `ONLINE_LIST` chưa kịp gửi sẽ được thay bằng bản mới hơn, vì bản nào cũng chứa cả danh sách. Nếu outbox của một client vượt quá 8 MB, server ngắt kết nối với client đó và xử lý như mất kết nối.
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Client
+
+Client có một thread `server-listener` chuyên đọc socket. Thread này dùng cùng `MessageCodec` với server; dòng nào sai định dạng thì bị ghi log `!! dòng không đúng giao thức` và bỏ qua. Message hợp lệ được chuyển sang thread của Swing (`invokeLater`) để cập nhật giao diện. Client cần thread đọc riêng vì server tự gửi nhiều message mà client không hỏi, như `ONLINE_LIST`, `INVITED` hay `MATCH_FOUND`.
+
+Trước khi gửi, client Swing kiểm tra những gì kiểm tra được (`ClientValidator`, `MessageCodec.encodeRequest`). Ô tên và mật khẩu phải đúng mẫu, mỗi nút chỉ bật ở trạng thái phù hợp. Bàn cờ chỉ cho kéo nước hợp lệ và khóa lại sau khi gửi `MOVE` cho tới khi nhận `MOVED` hoặc `MOVE_REJECTED`. Bàn cờ luôn được vẽ lại theo chuỗi FEN trong `MOVED`, client không tự áp nước đi, nên thế cờ luôn do server quyết định.
+
+Client dòng lệnh (`--console`) thì gửi nguyên dòng người dùng gõ, kể cả dòng sai. Nhóm dùng nó để thử các trường hợp lỗi của server.
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Log message
+
+Lớp `common/.../net/Connection.java` là nơi duy nhất đọc và ghi socket ở cả client lẫn server, nên log cũng được ghi tại đây. Hàm `writeLine` in `giờ SEND to [bên kia] <dòng>` ngay trước khi ghi; hàm `readLine` in `giờ RECV from [bên kia] <dòng>` ngay sau khi đọc. Dòng được in nguyên văn, kể cả mật khẩu, theo yêu cầu khi demo. Sau khi người chơi đăng nhập, server thêm id và tên vào tên kết nối cho dễ theo dõi:
+
+```
+21:26:50.237 RECV from [client-2] LOGIN|khang|123456
+21:26:50.253 SEND to   [client-2 1001/khang] LOGIN_OK|1500|1001
+21:26:50.256 SEND to   [client-1 1002/minh] FRIEND_REQUEST|1001|khang
+```
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Thiết kế dữ liệu (MySQL)
+
+Khi khởi động, server tự tạo bảng theo file `server/src/main/resources/db/schema.sql` và thêm 5 tài khoản test nếu bảng `users` còn rỗng. Cơ sở dữ liệu có bốn bảng, quan hệ giữa chúng được vẽ trên @fig-erd.
+
+![Sơ đồ thực thể – liên kết (ERD) của cơ sở dữ liệu](../../diagrams/5_database/png/09_erd.png){#fig-erd width=66%}
+
+Bảng `users` lưu tài khoản. Khóa chính `id` gồm 4 ký tự do server cấp. `username` là duy nhất và không phân biệt hoa thường. Mật khẩu không được lưu nguyên mà lưu dạng băm `pbkdf2-sha256$vòng$salt$hash`. Chỉ mục trên (rating giảm dần, rating_updated_at, id) phục vụ bảng xếp hạng.
+
+Bảng `friends` lưu lời mời kết bạn và quan hệ bạn bè. Dòng (A, B) nghĩa là A đã gửi lời mời kết bạn cho B và đang chờ. Khi B đồng ý, server thêm dòng (B, A); có đủ cả hai chiều thì hai người là bạn bè. Ràng buộc CHECK ngăn một người tự kết bạn với chính mình.
+
+Bảng `games` có một dòng cho mỗi ván đã kết thúc, gồm hai người chơi, chế độ, kết quả, lý do kết thúc và số điểm Elo mỗi bên được cộng hay bị trừ. Ván bị hủy (ABORTED) không được lưu.
+
+Bảng `game_moves` có một dòng cho mỗi nước đi hợp lệ: số thứ tự nước (`ply`), nước đi dạng UCI, thế cờ dạng FEN sau nước đó và thời gian còn lại của hai bên. Khi ván còn đang diễn ra thì chưa có `game_id`, nên các nước được nhóm theo `match_uuid`. Lúc ván kết thúc, server dùng một transaction để thêm dòng vào `games`, gắn `game_id` cho các nước đi của ván và cập nhật rating nếu là ván RANKED. Nếu transaction lỗi thì không có gì được ghi: server vẫn gửi `GAME_OVER` nhưng điểm thay đổi bằng 0.
+
+# Đặc tả giao thức
+
+Chương này đặc tả giao thức giữa client và server. Các mục được sắp từ chung đến riêng: quy ước chung, các nhóm message, định dạng trường, các giá trị liệt kê và trạng thái của người chơi; sau đó là đặc tả từng request của client, các message server tự gửi và các luật server áp dụng.
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Quy ước chung
+
+```
+TYPE|trường|trường|...\n
+```
+
+Mỗi message là một dòng văn bản UTF-8. Dòng bắt đầu bằng tên loại message (`TYPE`), sau đó là các trường, ngăn cách bằng dấu `|`, và kết thúc bằng `\n`. `TYPE` viết hoa và phân biệt hoa thường. Ký tự `\r` ở cuối dòng được bỏ qua để có thể thử bằng telnet. Với message chứa danh sách, trường `count` đứng trước, các phần tử ngăn cách bằng `|`, còn các giá trị trong một phần tử ngăn cách bằng `:`.
+
+Mỗi client chỉ có một kết nối TCP tới server (cổng mặc định 5000, khi demo dùng 5050). Server biết message đến từ ai qua kết nối, nên client không gửi id của chính mình mà chỉ gửi id của người kia. REGISTER và LOGIN là trường hợp riêng, dùng tên đăng nhập. Ngoài việc trả lời request, server có thể gửi message cho client bất cứ lúc nào (mục 2.7).
+
+Id người chơi gồm 4 ký tự `[A-Z0-9]`, do server cấp ngẫu nhiên khi đăng ký, không trùng và không đổi. Id và tên đăng nhập không phân biệt hoa thường; mật khẩu thì có. Mã phòng có dạng `R` theo sau là 8 chữ số hex, ví dụ `R00000001`; mã do server cấp, tăng dần và không lặp lại trong một lần chạy server. Sau khi khởi động lại, lịch sử ván được tra theo `game_id` hoặc `match_uuid`.
+
+Khi một request không thực hiện được, server trả một trong hai loại phản hồi. `ERROR|code|type` dùng khi server không đọc được dòng (mã `BAD_FORMAT`, mục 2.3) hoặc khi request không được phép gửi lúc đó (mã `INVALID_STATE`, mục 2.5). Các message `_FAIL` và `_REJECTED` dùng khi request hợp lệ và được phép gửi nhưng không thực hiện được, ví dụ mời một người đang bận. Sau cả hai loại, trạng thái của người gửi không đổi và kết nối vẫn mở.
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Các nhóm message
+
+Giao thức có 49 loại message (`MessageType`): 20 loại do client gửi và 30 loại do server gửi; riêng `LEADERBOARD` dùng cho cả hai chiều. Các message được chia thành bảy nhóm theo chức năng, như trong @tbl-2. Bảng này chỉ dùng để tra nhanh tên message; cú pháp và cách xử lý của từng message ở mục 2.6 và 2.7.
+
+```{=latex}
+\Needspace{8\baselineskip}
+```
+
+| Nhóm | Client gửi | Server gửi |
+|:------------------------|:----------------------------------|:----------------------------------------------|
+| A. Tài khoản | `REGISTER`, `LOGIN` | `REGISTER_OK`, `REGISTER_FAIL`, `LOGIN_OK`, `LOGIN_FAIL` |
+| B. Online, bạn bè, xếp hạng | `ADD_FRIEND`, `ACCEPT_FRIEND`, `DECLINE_FRIEND`, `LEADERBOARD` | `ONLINE_LIST`, `FRIEND_SENT`, `FRIEND_REQUEST`, `ADD_FRIEND_OK`, `FRIEND_DECLINED`, `ADD_FRIEND_FAIL`, `LEADERBOARD` |
+| C. Ghép trận | `FIND_MATCH`, `CANCEL_MATCH` | `FIND_MATCH_OK`, `MATCH_TIMEOUT`, `MATCH_FOUND`, `CANCEL_MATCH_OK` |
+| D. Phòng chờ và mời chơi | `CREATE_ROOM`, `CLOSE_ROOM`, `INVITE`, `ACCEPT_INVITE`, `DECLINE_INVITE`, `CANCEL_INVITE` | `CREATE_ROOM_OK`, `CREATE_ROOM_FAIL`, `CLOSE_ROOM_OK`, `INVITE_OK`, `INVITE_FAIL`, `INVITED`, `INVITE_DECLINED`, `INVITE_EXPIRED`, `CANCEL_INVITE_OK` |
+| E. Thoát | `LOGOUT` | (không trả lời) |
+| F. Ván cờ | `MOVE`, `OFFER_DRAW`, `ACCEPT_DRAW`, `DECLINE_DRAW`, `RESIGN` | `MOVED`, `MOVE_REJECTED`, `GAME_OVER`, `DRAW_OFFERED`, `DRAW_DECLINED` |
+| G. Lỗi | | `ERROR` |
+
+: Các nhóm message {#tbl-2}
+
+Các nhóm này ứng với các chức năng người chơi dùng được, tóm tắt trên @fig-usecase: Tài khoản ứng với nhóm A (riêng đăng xuất thuộc nhóm E), Online và bạn bè ứng với nhóm B, Ghép trận với nhóm C, Phòng chờ và mời chơi với nhóm D, Ván cờ với nhóm F. Nhóm G chỉ có message báo lỗi.
+
+![Sơ đồ use case](../../diagrams/3_functionality/png/02_usecase.png){#fig-usecase width=100%}
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Định dạng trường và lỗi BAD_FORMAT
+
+Mỗi dòng nhận được đều đi qua `MessageCodec` và được kiểm tra theo thứ tự dưới đây. Dòng sai ở bước nào thì server trả `ERROR|BAD_FORMAT|type` và bỏ qua dòng đó. `type` là phần đứng trước dấu `|` đầu tiên của dòng; phần này được để trống nếu dòng rỗng, hoặc nếu nó không giống tên loại message (dài quá 32 ký tự hay có ký tự ngoài chữ, số và `_`).
+
+1. Dòng không rỗng (dòng chỉ có `\r` cũng là rỗng) và không dài quá 1024 ký tự, không tính `\n`. Với dòng quá dài, phần sau ký tự thứ 1024 bị bỏ và server đọc tiếp dòng sau.
+2. `TYPE` tồn tại, và được phép gửi theo chiều này. Viết sai hoa thường như `login` là không tồn tại; client gửi một message chỉ server được gửi, như `LOGIN_OK`, cũng bị coi là sai.
+3. Đủ số trường, không thiếu không thừa; với danh sách, số phần tử đúng bằng `count`. Bốn request INVITE, ACCEPT_INVITE, DECLINE_INVITE, CANCEL_INVITE có hai dạng nên nhận 1 hoặc 2 trường.
+4. Không trường nào chứa ký tự điều khiển.
+5. Mỗi trường đúng mẫu của kiểu tương ứng trong @tbl-3.
+6. Với hai message do server gửi là LEADERBOARD và GAME_OVER, các trường phải khớp nhau: LEADERBOARD có tối đa 20 dòng; trong GAME_OVER, result phải khớp reason như ở @tbl-4, và ván ABORTED luôn có ratingChange `0`.
+
+Dòng do server gửi có thể dài hơn 1024 ký tự (ONLINE_LIST khi có nhiều người); client đọc được tới 64 KB. Client dùng cùng bộ kiểm tra này cho message nhận từ server (mục 1.4).
+
+```{=latex}
+\Needspace{8\baselineskip}
+```
+
+| Trường | Kiểu | Quy tắc | Ví dụ |
+|:--------------------------------|:---------------------|:------------------------------------------------|:-------------------|
+| user, pass (REGISTER, LOGIN) | `TEXT` | Không kiểm tra lúc đọc dòng; quy tắc tên và mật khẩu ở thẻ A1. | `alice`, `secret1` |
+| id, senderId, inviterId, inviteeId, otherId | `ID` | `[A-Za-z0-9]{4}`, được đổi sang chữ hoa. | `1001`, `K7X2` |
+| room | `ROOM` | `R[0-9A-Fa-f]{8}`, được đổi sang chữ hoa. Codec còn đọc dạng cũ `<id>-<id>` nhưng server không cấp dạng này. | `R00000001` |
+| name, opponentName, senderName, inviterName | `NAME` | `[A-Za-z0-9_]{3,16}`, giữ kiểu chữ lúc đăng ký. | `khang` |
+| rating, opponentRating, count, whiteMs, blackMs | `NUMBER` | Số nguyên ≥ 0 không có số 0 đứng đầu: `0|[1-9][0-9]{0,8}`. | `1500`, `0`, `60000` |
+| myRank, rank, clock | `POSITIVE` | Số nguyên ≥ 1: `[1-9][0-9]{0,8}`. | `2`, `600` |
+| ratingChange | `RATING_CHANGE` | `0`, `+N` hoặc `-N` (N ≥ 1, tối đa 6 chữ số). `+0` và số dương không dấu là sai. | `+14`, `-11`, `0` |
+| move | `MOVE` | UCI chữ thường: `[a-h][1-8][a-h][1-8][qrbn]?`. Phong cấp phải có chữ quân; nhập thành ghi nước của vua. | `e2e4`, `e7e8q`, `e1g1` |
+| board | `FEN` | Kiểm tra định dạng FEN: 8 hàng × 8 ô, bên đi `w`/`b`, quyền nhập thành, ô bắt tốt qua đường, hai bộ đếm. | `rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1` |
+| mode (FIND_MATCH, FIND_MATCH_OK, MATCH_TIMEOUT) | `MATCH_MODE` | `RANDOM`, `RANKED` (viết hoa). | `RANKED` |
+| mode (MATCH_FOUND) | `GAME_MODE` | `RANKED`, `RANDOM`, `INVITE`. | `INVITE` |
+| colour | `COLOUR` | `WHITE`, `BLACK`. | `WHITE` |
+| status (trong ONLINE_LIST) | `PLAYER_STATUS` | `IDLE`, `SEARCHING`, `PLAYING`. | `IDLE` |
+| friend (trong ONLINE_LIST) | Y/N | `Y` = hai bên đã xác nhận kết bạn; `N` = chưa (kể cả đang chờ). | `Y` |
+| result | `GAME_RESULT` | `WHITE_WIN`, `BLACK_WIN`, `DRAW`, `ABORTED`. | `DRAW` |
+| reason (GAME_OVER) | `END_REASON` | Xem @tbl-4. | `CHECKMATE` |
+| reason của _FAIL, MOVE_REJECTED, INVITE_EXPIRED | enum riêng | Đúng một giá trị trong danh sách của message đó. | `NOT_FRIEND` |
+| code (ERROR) | `ERROR_CODE` | `BAD_FORMAT`, `INVALID_STATE`. | `BAD_FORMAT` |
+| type (ERROR) | `ERROR_TYPE` | `[A-Za-z0-9_]{0,32}`: phần trước dấu `|` đầu tiên của dòng lỗi; để trống nếu dòng rỗng hoặc phần đó không giống tên loại. | `MOVE`, (trống) |
+| phần tử ONLINE_LIST | `ONLINE_PLAYER` | `id:name:rating:status:friend`. | `1002:minh:1450:IDLE:Y` |
+| phần tử LEADERBOARD | `LEADERBOARD_ROW` | `rank:id:name:rating`. | `1:1005:binh:1610` |
+
+: Kiểu trường {#tbl-3}
+
+```{=latex}
+\Needspace{9\baselineskip}
+```
+
+Một vài ví dụ, mỗi dòng gồm message client gửi và phản hồi của server:
+
+```
+REGISTER|alice            ERROR|BAD_FORMAT|REGISTER
+HELLO                     ERROR|BAD_FORMAT|HELLO
+(dòng rỗng)               ERROR|BAD_FORMAT|
+LOGIN_OK|1500|1001        ERROR|BAD_FORMAT|LOGIN_OK
+FIND_MATCH|BLITZ          ERROR|BAD_FORMAT|FIND_MATCH
+MOVE|R00000001|z9         ERROR|BAD_FORMAT|MOVE
+```
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Các giá trị liệt kê
+
+Nhiều trường chỉ nhận một số giá trị cố định. Giá trị của mode, colour, status và friend đã có trong @tbl-3. @tbl-4 liệt kê các giá trị còn lại: lý do từ chối, lý do hết hạn lời mời, kết quả và lý do kết thúc ván, mã lỗi. Thứ tự server kiểm tra các lý do từ chối ghi ở thẻ của từng request (mục 2.6).
+
+```{=latex}
+\Needspace{8\baselineskip}
+```
+
+| Message / trường | Giá trị | Ý nghĩa |
+|:-----------------------------|:----------------------------------|:----------------------------------------------------------|
+| REGISTER_FAIL | `INVALID_USERNAME` | Tên không đúng `[A-Za-z0-9_]{3,16}`. |
+| REGISTER_FAIL | `INVALID_PASSWORD` | Mật khẩu không dài 4–32 ký tự. |
+| REGISTER_FAIL | `USERNAME_TAKEN` | Tên đã có người dùng, so không phân biệt hoa thường. |
+| LOGIN_FAIL | `WRONG_CREDENTIALS` | Sai tên hoặc mật khẩu (kể cả tên/mật khẩu sai mẫu). |
+| LOGIN_FAIL | `ALREADY_ONLINE` | Tài khoản đang online ở kết nối khác; phiên cũ giữ nguyên. |
+| ADD_FRIEND_FAIL | `USER_NOT_FOUND` | Không có tài khoản với id đó. |
+| ADD_FRIEND_FAIL | `SELF_TARGET` | Gửi cho chính mình. |
+| ADD_FRIEND_FAIL | `ALREADY_FRIEND` | Hai bên đã là bạn (đã xác nhận). |
+| CREATE_ROOM_FAIL | `BUSY` | Đã có phòng chờ hoặc đang có một lời mời gửi đi. |
+| INVITE_FAIL | `USER_NOT_FOUND` | Không có tài khoản với id đó. |
+| INVITE_FAIL | `SELF_TARGET` | Mời chính mình. |
+| INVITE_FAIL | `NOT_FRIEND` | Hai người chưa xác nhận kết bạn. |
+| INVITE_FAIL | `OFFLINE` | Người được mời không online. |
+| INVITE_FAIL | `INVITE_PENDING` | Người mời đã có một lời mời gửi đi đang chờ, kể cả mời lại đúng người đó. |
+| INVITE_FAIL | `BUSY` | Người được mời đang SEARCHING hoặc PLAYING. Đang có lời mời khác thì vẫn nhận thêm được. |
+| INVITE_EXPIRED | `TIMEOUT` | Hết 30 giây mà người được mời chưa trả lời. Cả hai người nhận. |
+| INVITE_EXPIRED | `ACCEPTED_OTHER` | Một trong hai người vừa vào một ván khác (nhận lời mời khác hoặc mời chéo). Người còn lại nhận. |
+| INVITE_EXPIRED | `CANCELLED` | Người mời rút lời mời (CANCEL_INVITE) hoặc đóng phòng (CLOSE_ROOM). Người được mời nhận. |
+| INVITE_EXPIRED | `SEARCHING` | Một trong hai người vừa gửi FIND_MATCH. Người còn lại nhận. |
+| INVITE_EXPIRED | `LEFT` | Một trong hai người LOGOUT hoặc mất kết nối. Người còn lại nhận. |
+| MOVE_REJECTED | `NOT_YOUR_TURN` | Chưa tới lượt người gửi. |
+| MOVE_REJECTED | `ILLEGAL_MOVE` | Nước không hợp lệ theo luật cờ (chesslib), kể cả phong cấp thiếu chữ quân. |
+| GAME_OVER result | WHITE_WIN / BLACK_WIN | Có người thắng; đi với reason CHECKMATE, RESIGN, DISCONNECT, TIMEOUT. |
+| GAME_OVER result | `DRAW` | Hòa; đi với reason STALEMATE, AGREED, DRAW_RULE. |
+| GAME_OVER result | `ABORTED` | Ván bị hủy; chỉ đi với NO_FIRST_MOVE và ratingChange `0`. |
+| GAME_OVER reason | `CHECKMATE` | Chiếu hết. |
+| GAME_OVER reason | `RESIGN` | Một bên xin thua (kể cả đóng cửa sổ ván trên Swing). |
+| GAME_OVER reason | `DISCONNECT` | Một bên mất kết nối khi đang chơi: bên đó thua. |
+| GAME_OVER reason | `TIMEOUT` | Đồng hồ của bên tới lượt về 0: bên đó thua. |
+| GAME_OVER reason | `STALEMATE` | Bên tới lượt hết nước đi hợp lệ mà không bị chiếu. |
+| GAME_OVER reason | `AGREED` | Hai bên đồng ý hòa (ACCEPT_DRAW hoặc hai đề nghị chéo). |
+| GAME_OVER reason | `DRAW_RULE` | Lặp thế cờ 3 lần, không đủ quân chiếu hết, hoặc 50 nước không ăn quân và không đi tốt. Luật cờ FIDE cho phép người chơi yêu cầu hòa khi lặp 3 lần hoặc đủ 50 nước; server ở đây kết thúc ván tự động. |
+| GAME_OVER reason | `NO_FIRST_MOVE` | Trắng không đi nước đầu trong 30 s kể từ MATCH_FOUND. |
+| ERROR code | `BAD_FORMAT` | Server không đọc được dòng (mục 2.3). |
+| ERROR code | `INVALID_STATE` | Dòng đúng định dạng nhưng không được gửi lúc này (mục 2.5). |
+
+: Giá trị của các trường reason, result và code {#tbl-4}
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Trạng thái người chơi và lỗi INVALID_STATE
+
+Mỗi kết nối luôn ở một trong bốn trạng thái: CONNECTED (đã kết nối, chưa đăng nhập), IDLE (đang ở sảnh), SEARCHING (đang tìm trận) và PLAYING (đang chơi). Ngoài ra còn trạng thái DISCONNECTED, chỉ dùng nội bộ sau khi kết nối đã đóng. @fig-player-state vẽ các chuyển trạng thái; @tbl-6 cho biết ở mỗi trạng thái client được gửi những request nào.
+
+![Máy trạng thái người chơi](../../diagrams/4_protocol_design/state_machine/png/03_player_state.png){#fig-player-state width=97%}
+
+```{=latex}
+\Needspace{8\baselineskip}
+\renewcommand{\cobang}{\footnotesize}
+```
+
+| Message client gửi | CONNECTED | IDLE | SEARCHING | PLAYING |
+|:----------------------------------------|:--------------------|:--------------------|:--------------------|:--------------------|
+| REGISTER, LOGIN | `$\checkmark$`{=latex} |  |  |  |
+| ADD_FRIEND |  | `$\checkmark$`{=latex} |  | `$\checkmark$`{=latex} |
+| ACCEPT_FRIEND, DECLINE_FRIEND |  | `$\checkmark$`{=latex} | `$\checkmark$`{=latex} | `$\checkmark$`{=latex} |
+| LEADERBOARD, FIND_MATCH, CREATE_ROOM, CLOSE_ROOM, INVITE, ACCEPT_INVITE, DECLINE_INVITE, CANCEL_INVITE |  | `$\checkmark$`{=latex} |  |  |
+| CANCEL_MATCH |  |  | `$\checkmark$`{=latex} |  |
+| LOGOUT |  | `$\checkmark$`{=latex} | `$\checkmark$`{=latex} |  |
+| MOVE, OFFER_DRAW, ACCEPT_DRAW, DECLINE_DRAW, RESIGN |  |  |  | `$\checkmark$`{=latex} |
+
+: Message client được gửi ở từng trạng thái {#tbl-6}
+
+```{=latex}
+\renewcommand{\cobang}{\small}
+```
+
+Server kiểm tra bảng này (cài trong `server/.../dispatch/StateTable.java`) trước khi xử lý request. Request gửi ở ô trống nhận `ERROR|INVALID_STATE|type`, với type là tên request. ADD_FRIEND được phép cả khi đang chơi để người chơi kết bạn với đối thủ; lời mời kết bạn nhận được thì trả lời được ở mọi trạng thái sau khi đăng nhập.
+
+```{=latex}
+\Needspace{9\baselineskip}
+```
+
+Một số request còn có điều kiện riêng mà bảng không thể hiện, như phải có lời mời đang chờ hay phải đúng mã phòng. Các điều kiện này ghi ở dòng "Điều kiện" trong thẻ của request (mục 2.6); khi không thỏa, server cũng trả `INVALID_STATE`. Ví dụ:
+
+```
+MOVE|R00000001|e2e4 (chưa LOGIN)     ERROR|INVALID_STATE|MOVE
+LOGOUT (đang chơi)                   ERROR|INVALID_STATE|LOGOUT
+CANCEL_MATCH (đang IDLE)             ERROR|INVALID_STATE|CANCEL_MATCH
+ACCEPT_DRAW (đối thủ chưa đề nghị)   ERROR|INVALID_STATE|ACCEPT_DRAW
+```
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Đặc tả từng request của client
+
+Mục này đặc tả 20 request của client, chia theo nhóm. Mỗi request có một thẻ gồm các dòng sau:
+
+- **Cú pháp**: các trường của request; kiểu của từng trường ở @tbl-3.
+- **Điều kiện**: điều kiện cần thêm ngoài trạng thái ở @tbl-6; không thỏa thì server trả `ERROR|INVALID_STATE|type`. Thẻ không có dòng này nghĩa là chỉ cần đúng trạng thái.
+- **Thành công**: phản hồi cho người gửi và message gửi cho người khác, theo thứ tự server gửi.
+- **Từ chối**: các lý do server có thể trả, theo thứ tự kiểm tra; ý nghĩa của từng lý do ở @tbl-4.
+
+Lỗi định dạng theo quy tắc chung ở mục 2.3 nên không nhắc lại trong thẻ. Các request nhóm F còn phải mang đúng mã phòng của ván đang chơi; sai mã phòng hoặc ván đã kết thúc thì server trả `INVALID_STATE`. Số hiệu thẻ (A1, B2…) giữ theo `PROTOCOL.md` và chú thích trong code; B1, C2, D4 và F2 là message do server gửi, đặc tả ở mục 2.7.
+
+```{=latex}
+\Needspace{16\baselineskip}
+```
+
+### Nhóm A. Tài khoản
+
+```{=latex}
+\Needspace{13\baselineskip}
+```
+
+`\noindent`{=latex}**A1. REGISTER – đăng ký**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Cú pháp** | `REGISTER|user|pass`. user là tên đăng nhập, 3–16 ký tự `[A-Za-z0-9_]`, không phân biệt hoa thường. pass dài 4–32 ký tự, không chứa `|`, phân biệt hoa thường. |
+| **Thành công** | `REGISTER_OK|id` với id mới do server cấp. Tài khoản mới có rating 1200. Người gửi vẫn ở CONNECTED và phải LOGIN để vào sảnh. |
+| **Từ chối** | `REGISTER_FAIL|reason`, theo thứ tự `INVALID_USERNAME`, `INVALID_PASSWORD`, `USERNAME_TAKEN`. Nếu hai người đăng ký cùng một tên cùng lúc, ràng buộc UNIQUE trong MySQL bảo đảm chỉ một người thành công. |
+| **Ví dụ** | `REGISTER|nam|123456` → `REGISTER_OK|KRI7`; `REGISTER|Khang|123456` → `REGISTER_FAIL|USERNAME_TAKEN`; `REGISTER|al|pass1` → `REGISTER_FAIL|INVALID_USERNAME`; `REGISTER|abcd|12` → `REGISTER_FAIL|INVALID_PASSWORD`. |
+
+```{=latex}
+\Needspace{11\baselineskip}
+```
+
+`\noindent`{=latex}**A2. LOGIN – đăng nhập**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Cú pháp** | `LOGIN|user|pass` |
+| **Thành công** | Theo thứ tự: người gửi nhận `LOGIN_OK|rating|id` và chuyển sang IDLE; với mỗi lời mời kết bạn đang chờ gửi tới người này, người gửi nhận một `FRIEND_REQUEST|senderId|senderName`; sau đó mọi người đang online, kể cả người vừa vào, nhận `ONLINE_LIST` mới. |
+| **Từ chối** | `LOGIN_FAIL|reason`: `WRONG_CREDENTIALS` hoặc `ALREADY_ONLINE`. Người gửi vẫn ở CONNECTED. |
+| **Ví dụ** | `LOGIN|khang|123456` → `LOGIN_OK|1500|1001`, rồi `ONLINE_LIST|0` khi chưa có ai khác online. |
+
+```{=latex}
+\Needspace{16\baselineskip}
+```
+
+### Nhóm B. Online, bạn bè, xếp hạng
+
+```{=latex}
+\Needspace{13\baselineskip}
+```
+
+`\noindent`{=latex}**B2. ADD_FRIEND – gửi lời mời kết bạn**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Cú pháp** | `ADD_FRIEND|id`, id của người muốn kết bạn. Người đó có thể đang offline. |
+| **Điều kiện** | Chưa có lời mời kết bạn nào giữa hai người đang chờ. Nếu người kia đã gửi lời mời cho mình thì phải dùng ACCEPT_FRIEND; hai lời mời chéo nhau không tự thành bạn. |
+| **Thành công** | Server lưu dòng `friends(người gửi, id)`. Người gửi nhận `FRIEND_SENT|id`. Người kia nhận `FRIEND_REQUEST|senderId|senderName` ngay nếu đang online, hoặc ngay sau `LOGIN_OK` ở lần đăng nhập tới. |
+| **Từ chối** | `ADD_FRIEND_FAIL|reason`, theo thứ tự `USER_NOT_FOUND`, `SELF_TARGET`, `ALREADY_FRIEND`. |
+| **Ví dụ** | khang gửi `ADD_FRIEND|1002`, nhận `FRIEND_SENT|1002`; minh nhận `FRIEND_REQUEST|1001|khang`. |
+
+```{=latex}
+\Needspace{13\baselineskip}
+```
+
+`\noindent`{=latex}**B2a. ACCEPT_FRIEND – chấp nhận kết bạn**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Cú pháp** | `ACCEPT_FRIEND|senderId` |
+| **Điều kiện** | Đang có lời mời kết bạn chờ từ senderId. Không thỏa khi chưa từng có lời mời, lời mời đã bị từ chối, id lạ, id của chính mình, hoặc hai người đã là bạn. |
+| **Thành công** | Server lưu dòng ngược `friends(người nhận, senderId)`; từ đây hai người là bạn. Người chấp nhận nhận `ADD_FRIEND_OK|senderId|senderName`. Nếu người gửi đang online thì người gửi nhận `ADD_FRIEND_OK|id|name` của người chấp nhận, rồi mỗi người nhận một `ONLINE_LIST` mới, trong đó người kia có cờ `Y`. |
+| **Ví dụ** | minh gửi `ACCEPT_FRIEND|1001`: minh nhận `ADD_FRIEND_OK|1001|khang`, khang nhận `ADD_FRIEND_OK|1002|minh`, rồi khang nhận `ONLINE_LIST|…|1002:minh:1450:IDLE:Y|…` và minh nhận `ONLINE_LIST|…|1001:khang:1500:IDLE:Y|…`. |
+
+```{=latex}
+\Needspace{10\baselineskip}
+```
+
+`\noindent`{=latex}**B2b. DECLINE_FRIEND – từ chối kết bạn**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Cú pháp** | `DECLINE_FRIEND|senderId` |
+| **Điều kiện** | Như ACCEPT_FRIEND. |
+| **Thành công** | Server xóa dòng `friends(senderId, người từ chối)`. Người từ chối nhận `FRIEND_DECLINED|senderId`; người gửi, nếu đang online, nhận `FRIEND_DECLINED|id` với id của người từ chối. Sau đó người gửi có thể gửi lại lời mời. |
+| **Ví dụ** | khang gửi `DECLINE_FRIEND|1005`: khang nhận `FRIEND_DECLINED|1005`, binh nhận `FRIEND_DECLINED|1001`. |
+
+```{=latex}
+\Needspace{9\baselineskip}
+```
+
+`\noindent`{=latex}**B3. LEADERBOARD – bảng xếp hạng**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Cú pháp** | `LEADERBOARD` (không có trường) |
+| **Thành công** | `LEADERBOARD|myRank|count|rank:id:name:rating|…` gồm tối đa 20 người có rating cao nhất và hạng của người gửi; hạng này có thể lớn hơn 20. Hai người bằng điểm thì ai đạt mức điểm đó trước được xếp trên; mỗi người có một hạng riêng. |
+| **Ví dụ** | `LEADERBOARD|2|6|1:1005:binh:1610|2:1001:khang:1500|3:1002:minh:1450|4:1004:anh:1320|5:1003:lan:1200|6:KRI7:nam:1200` |
+
+```{=latex}
+\Needspace{17\baselineskip}
+```
+
+### Nhóm C. Ghép trận
+
+```{=latex}
+\Needspace{14\baselineskip}
+```
+
+`\noindent`{=latex}**C1. FIND_MATCH – tìm trận**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Cú pháp** | `FIND_MATCH|mode`, mode là `RANDOM` (không tính Elo) hoặc `RANKED` (tính Elo). |
+| **Điều kiện** | Không có phòng chờ; chủ phòng phải CLOSE_ROOM trước. |
+| **Thành công** | Theo thứ tự: (1) mọi lời mời người này đã gửi hoặc đang nhận đều kết thúc, người còn lại trong mỗi lời mời nhận `INVITE_EXPIRED|id|SEARCHING`; (2) người gửi nhận `FIND_MATCH_OK|mode` và chuyển sang SEARCHING; (3) mọi người nhận `ONLINE_LIST` mới; (4) server thử ghép trận theo cách ở mục 2.8.1. |
+| **Sau đó** | Ghép được thì cả hai nhận `MATCH_FOUND` (C2, mục 2.7). Sau 60 giây chưa ghép được thì người gửi nhận `MATCH_TIMEOUT|mode`, trở về IDLE, và mọi người nhận `ONLINE_LIST` mới. |
+| **Ví dụ** | `FIND_MATCH|RANKED` → `FIND_MATCH_OK|RANKED`, …, `MATCH_FOUND|R00000002|WHITE|binh|1610|RANKED|600`. |
+
+```{=latex}
+\Needspace{9\baselineskip}
+```
+
+`\noindent`{=latex}**C3. CANCEL_MATCH – hủy tìm trận**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Cú pháp** | `CANCEL_MATCH` |
+| **Thành công** | Người gửi rời hàng đợi, nhận `CANCEL_MATCH_OK` và trở về IDLE; mọi người nhận `ONLINE_LIST` mới. |
+| **Lưu ý** | Nếu server vừa ghép xong hoặc vừa hết 60 giây, client nhận `MATCH_FOUND` hoặc `MATCH_TIMEOUT` trước, rồi nhận `ERROR|INVALID_STATE|CANCEL_MATCH` vì lúc xử lý người gửi không còn ở SEARCHING. |
+
+```{=latex}
+\Needspace{10\baselineskip}
+```
+
+### Nhóm D. Phòng chờ và mời chơi
+
+```{=latex}
+\Needspace{7\baselineskip}
+```
+
+`\noindent`{=latex}**D0. CREATE_ROOM – tạo phòng chờ**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Cú pháp** | `CREATE_ROOM` |
+| **Thành công** | `CREATE_ROOM_OK|room` với mã phòng mới. Chủ phòng vẫn ở IDLE, nên ONLINE_LIST không đổi, và vẫn nhận được lời mời của người khác. |
+| **Từ chối** | `CREATE_ROOM_FAIL|BUSY`. |
+
+```{=latex}
+\Needspace{8\baselineskip}
+```
+
+`\noindent`{=latex}**D0b. CLOSE_ROOM – đóng phòng chờ**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Cú pháp** | `CLOSE_ROOM|room` |
+| **Điều kiện** | room là mã phòng chờ hiện tại của chính mình. |
+| **Thành công** | Nếu đang có lời mời gửi đi, server rút lời mời đó trước như CANCEL_INVITE: người gửi nhận `CANCEL_INVITE_OK|inviteeId`, người được mời nhận `INVITE_EXPIRED|myId|CANCELLED`. Sau đó người gửi nhận `CLOSE_ROOM_OK|room`. |
+
+```{=latex}
+\Needspace{17\baselineskip}
+```
+
+`\noindent`{=latex}**D1. INVITE – mời chơi**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Cú pháp** | `INVITE|room|inviteeId`, với room là mã phòng chờ của mình. Khi không có phòng chờ thì dùng dạng ngắn `INVITE|inviteeId`. |
+| **Điều kiện** | Mã phòng khớp phòng chờ hiện tại; dạng ngắn chỉ dùng được khi không có phòng chờ. |
+| **Từ chối** | `INVITE_FAIL|reason`, theo thứ tự `USER_NOT_FOUND`, `SELF_TARGET`, `NOT_FRIEND`, `OFFLINE`, `INVITE_PENDING`, `BUSY`. |
+| **Thành công** | Người mời nhận `INVITE_OK|inviteeId`. Người được mời nhận `INVITED|room|inviterId|inviterName`, hoặc `INVITED|inviterId|inviterName` nếu người mời không có phòng chờ. Lời mời có hạn 30 giây. |
+| **Mời chéo** | Nếu đã qua các bước trên và người được mời cũng đang có lời mời chờ gửi cho người mời, ván bắt đầu ngay, không có `INVITE_OK`: cả hai nhận `MATCH_FOUND` với mode INVITE. Ván dùng mã phòng chờ của người mời trước; người đó không có phòng thì server cấp mã mới. |
+| **Ví dụ** | `INVITE|R00000001|1002` → `INVITE_OK|1002`; minh nhận `INVITED|R00000001|1001|khang`. |
+
+```{=latex}
+\Needspace{10\baselineskip}
+```
+
+`\noindent`{=latex}**D2. ACCEPT_INVITE – nhận lời mời**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Cú pháp** | `ACCEPT_INVITE|room|inviterId`, với room là mã phòng chờ của người mời. Dạng ngắn `ACCEPT_INVITE|inviterId` dùng khi người mời không có phòng chờ. |
+| **Điều kiện** | Đang có lời mời còn hạn từ inviterId, và mã phòng khớp phòng chờ hiện tại của người mời. Lời mời đã hết hạn, đã bị rút hoặc người mời đã vào ván khác thì không thỏa. |
+| **Thành công** | Lời mời được xóa và ván bắt đầu: cả hai nhận `MATCH_FOUND` với mode INVITE. Ván dùng mã phòng chờ của người mời (không có thì server cấp mã mới); phòng chờ của người nhận, nếu có, bị bỏ. |
+
+```{=latex}
+\Needspace{7\baselineskip}
+```
+
+`\noindent`{=latex}**D3. DECLINE_INVITE – từ chối lời mời**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Cú pháp** | `DECLINE_INVITE|room|inviterId` (dạng ngắn `DECLINE_INVITE|inviterId`). |
+| **Điều kiện** | Như ACCEPT_INVITE. |
+| **Thành công** | Người mời nhận `INVITE_DECLINED|inviteeId`; người từ chối không nhận gì. Phòng chờ của người mời và các lời mời khác không thay đổi. |
+
+```{=latex}
+\Needspace{9\baselineskip}
+```
+
+`\noindent`{=latex}**D5. CANCEL_INVITE – rút lời mời**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Cú pháp** | `CANCEL_INVITE|room|inviteeId` (dạng ngắn `CANCEL_INVITE|inviteeId` khi không có phòng chờ). |
+| **Điều kiện** | Mã phòng là phòng chờ của mình, và lời mời gửi tới inviteeId vẫn đang chờ (chưa được nhận, bị từ chối hay hết hạn). |
+| **Thành công** | Người mời nhận `CANCEL_INVITE_OK|inviteeId`; người được mời nhận `INVITE_EXPIRED|inviterId|CANCELLED`. Phòng chờ vẫn còn. |
+
+```{=latex}
+\Needspace{15\baselineskip}
+```
+
+### Nhóm E. Thoát
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+`\noindent`{=latex}**E1. LOGOUT – đăng xuất**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Cú pháp** | `LOGOUT`. Đang chơi thì phải RESIGN trước; chưa đăng nhập thì chỉ cần đóng kết nối. |
+| **Thành công** | Server không trả lời. Người gửi rời hàng đợi nếu đang SEARCHING, phòng chờ bị xóa, mọi lời mời liên quan kết thúc (người còn lại nhận `INVITE_EXPIRED|id|LEFT`), người gửi bị xóa khỏi danh sách online và kết nối bị đóng. Những người còn lại nhận `ONLINE_LIST` mới. |
+| **Mất kết nối** | Không phải message, nhưng server xử lý giống LOGOUT ở mọi trạng thái. Nếu người đó đang chơi thì bị xử thua: đối thủ nhận `GAME_OVER` với lý do DISCONNECT, và ván RANKED vẫn được tính Elo. Giao thức không có PING; server biết mất kết nối khi socket bị đóng. |
+
+```{=latex}
+\Needspace{24\baselineskip}
+```
+
+### Nhóm F. Ván cờ
+
+```{=latex}
+\Needspace{21\baselineskip}
+```
+
+`\noindent`{=latex}**F1. MOVE – đi quân**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Cú pháp** | `MOVE|room|move`, với move là nước đi dạng UCI, ví dụ `e2e4`, `e7e8q`, `e1g1`. |
+| **Xử lý** | Dưới khóa của phòng, theo thứ tự: (1) ván đã kết thúc hoặc sai mã phòng: INVALID_STATE; (2) chưa tới lượt: `MOVE_REJECTED` với NOT_YOUR_TURN; (3) người đi đã hết giờ: ván kết thúc với lý do TIMEOUT, đối thủ thắng; trắng đi nước đầu khi đã quá 30 giây: ván bị hủy (ABORTED); (4) chesslib kiểm tra luật, sai thì `MOVE_REJECTED` với ILLEGAL_MOVE, thế cờ và lượt không đổi, đồng hồ vẫn chạy; (5) ghi nước vào `game_moves`, nếu lỗi thì hoàn tác nước đi và trả INVALID_STATE; (6) cập nhật đồng hồ, chuyển lượt; (7) gửi `MOVED` cho cả hai; (8) nếu đối thủ đang đề nghị hòa thì đề nghị đó coi như bị từ chối, đối thủ nhận `DRAW_DECLINED|room`; (9) chiếu hết, hết nước đi hoặc luật hòa: ván kết thúc. |
+| **Thành công** | Cả hai nhận `MOVED|room|move|board|whiteMs|blackMs`. board là thế cờ dạng FEN sau nước đi (trường thứ hai cho biết bên đi tiếp); whiteMs, blackMs là số mili giây còn lại của mỗi bên. |
+| **Từ chối** | Chỉ người đi nhận `MOVE_REJECTED|room|reason`, với reason là `NOT_YOUR_TURN` hoặc `ILLEGAL_MOVE`. |
+| **Ví dụ** | `MOVE|R00000001|e2e4` → cả hai nhận `MOVED|R00000001|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|600000|600000`; `MOVE|R00000001|e2e5` → `MOVE_REJECTED|R00000001|ILLEGAL_MOVE`. |
+
+```{=latex}
+\Needspace{9\baselineskip}
+```
+
+`\noindent`{=latex}**F3. OFFER_DRAW – đề nghị hòa**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Cú pháp** | `OFFER_DRAW|room`, gửi được ở cả lượt mình lẫn lượt đối thủ. |
+| **Điều kiện** | Mình chưa có đề nghị nào đang chờ, và chưa dùng hết 3 lần đề nghị trong ván. Đề nghị bị từ chối vẫn tính một lần; lệnh bị trả ERROR thì không tính. |
+| **Thành công** | Đối thủ nhận `DRAW_OFFERED|room`; người đề nghị không nhận gì. Nếu đối thủ cũng đang đề nghị hòa thì coi như hai bên đồng ý, ván kết thúc hòa với lý do AGREED, kể cả khi người gửi đã dùng hết 3 lần. |
+
+```{=latex}
+\Needspace{8\baselineskip}
+```
+
+`\noindent`{=latex}**F4. ACCEPT_DRAW – đồng ý hòa**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Cú pháp** | `ACCEPT_DRAW|room` |
+| **Điều kiện** | Đối thủ đang có đề nghị hòa chờ trả lời. Đề nghị đã bị từ chối, hoặc đã hết vì có nước đi, thì không thỏa. |
+| **Thành công** | Ván kết thúc hòa: cả hai nhận `GAME_OVER|room|DRAW|AGREED|ratingChange`. Ván RANKED được tính Elo với điểm 0,5. |
+
+```{=latex}
+\Needspace{6\baselineskip}
+```
+
+`\noindent`{=latex}**F5. DECLINE_DRAW – từ chối hòa**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Cú pháp** | `DECLINE_DRAW|room` |
+| **Điều kiện** | Như ACCEPT_DRAW. |
+| **Thành công** | Người đề nghị nhận `DRAW_DECLINED|room`; người từ chối không nhận gì. |
+
+```{=latex}
+\Needspace{8\baselineskip}
+```
+
+`\noindent`{=latex}**F6. RESIGN – xin thua**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Cú pháp** | `RESIGN|room`. Client Swing cũng gửi lệnh này khi người chơi đóng cửa sổ ván giữa chừng. |
+| **Thành công** | Người gửi thua: cả hai nhận `GAME_OVER|room|<màu đối thủ>_WIN|RESIGN|ratingChange`. Nếu hai người cùng xin thua, lệnh tới trước được xử lý, lệnh sau nhận INVALID_STATE vì ván đã kết thúc. |
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Message server tự gửi
+
+Phần lớn message của server đã được mô tả trong thẻ của request gây ra chúng ở mục 2.6. Bốn message dưới đây có thể do nhiều nguyên nhân khác nhau sinh ra, nên được đặc tả riêng. Riêng `ERROR` đã nói ở mục 2.3 và 2.5.
+
+```{=latex}
+\Needspace{11\baselineskip}
+```
+
+`\noindent`{=latex}**B1. ONLINE_LIST – danh sách người online**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Cú pháp** | `ONLINE_LIST|count|id:name:rating:status:friend|…` |
+| **Nội dung** | Mọi người đang online trừ người nhận. Bạn bè (cờ `Y`) đứng trước, sau đó tới những người khác; trong mỗi nhóm xếp theo tên không phân biệt hoa thường, trùng tên thì theo id. Không còn ai khác online thì là `ONLINE_LIST|0`. |
+| **Gửi khi** | Gửi cho mọi người đang online mỗi khi có người đăng nhập, đăng xuất, mất kết nối hoặc đổi trạng thái (bắt đầu tìm trận, hủy tìm, hết hạn tìm, vào ván, kết thúc ván). Khi hai người cùng online vừa kết bạn thì chỉ hai người đó nhận lại danh sách. |
+| **Ví dụ** | `ONLINE_LIST|2|1002:minh:1450:IDLE:Y|1005:binh:1610:IDLE:N` |
+
+```{=latex}
+\Needspace{13\baselineskip}
+```
+
+`\noindent`{=latex}**C2. MATCH_FOUND – bắt đầu ván**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Cú pháp** | `MATCH_FOUND|room|colour|opponentName|opponentRating|mode|clock` |
+| **Gửi khi** | Ghép trận RANDOM hoặc RANKED thành công, ACCEPT_INVITE, hoặc hai người mời chéo nhau. |
+| **Nội dung** | Mỗi người chơi nhận một bản riêng với màu của mình và thông tin đối thủ. Màu được chọn ngẫu nhiên, trắng đi trước. mode là RANDOM, RANKED hoặc INVITE; clock là số giây của mỗi bên (600). Client tra id của đối thủ theo tên trong ONLINE_LIST. |
+| **Kèm theo** | Trước khi gửi, cả hai chuyển sang PLAYING. Sau khi gửi, mọi lời mời khác của hai người kết thúc (người còn lại nhận `INVITE_EXPIRED|id|ACCEPTED_OTHER`) và mọi người nhận `ONLINE_LIST` mới. |
+| **Ví dụ** | `MATCH_FOUND|R00000001|WHITE|minh|1450|INVITE|600` |
+
+```{=latex}
+\Needspace{7\baselineskip}
+```
+
+`\noindent`{=latex}**D4. INVITE_EXPIRED – lời mời kết thúc**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Cú pháp** | `INVITE_EXPIRED|otherId|reason`, với otherId là người còn lại của lời mời. |
+| **Gửi khi** | Lời mời kết thúc mà không thành ván. Lý do và người nhận của từng trường hợp ở @tbl-4; trừ TIMEOUT, người gây ra việc kết thúc không nhận message này. |
+| **Ví dụ** | `INVITE_EXPIRED|1002|ACCEPTED_OTHER` |
+
+```{=latex}
+\Needspace{13\baselineskip}
+```
+
+`\noindent`{=latex}**F2. GAME_OVER – kết thúc ván**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Cú pháp** | `GAME_OVER|room|result|reason|ratingChange` |
+| **Gửi khi** | Chiếu hết, hết nước đi hoặc luật hòa (ngay sau MOVED); hai bên đồng ý hòa; một bên xin thua; hết giờ; mất kết nối; trắng không đi nước đầu trong 30 giây. Ý nghĩa của result và reason ở @tbl-4. |
+| **Nội dung** | Mỗi người nhận số điểm thay đổi của chính mình. ratingChange chỉ khác `0` với ván RANKED được lưu thành công. |
+| **Kèm theo** | Server lưu ván (mục 1.6) và đưa cả hai về IDLE trước khi gửi, nên client có thể gửi FIND_MATCH ngay khi nhận GAME_OVER. Sau đó mọi người nhận `ONLINE_LIST` mới. |
+| **Ví dụ** | `GAME_OVER|R00000002|BLACK_WIN|CHECKMATE|-11`; `GAME_OVER|R00000004|ABORTED|NO_FIRST_MOVE|0` |
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Luật xử lý trên server
+
+Mục này mô tả các luật server áp dụng mà cú pháp message không thể hiện: cách ghép trận, vòng đời của phòng chờ và lời mời, đồng hồ và cách tính Elo trong ván cờ.
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+### Ghép trận
+
+Với chế độ RANDOM, khi hàng đợi có đủ hai người, Lobby mở một đợt chờ 500 ms; người đến sau không làm đợt chờ kéo dài thêm. Hết đợt, người chờ lâu nhất được giữ ở đầu, những người còn lại được xáo trộn rồi ghép thành từng cặp. Nếu còn lẻ một người thì người đó giữ nguyên thời điểm vào hàng đợi.
+
+Với chế độ RANKED, Lobby duyệt từ người chờ lâu nhất và ghép với người có rating gần nhất nằm trong khoảng cho phép của người chờ lâu hơn. Khoảng cho phép là $100 + 50 \times \lfloor t / 10 \rfloor$ điểm, với $t$ là số giây đã chờ. Nếu có hai người gần như nhau thì chọn người vào trước. Việc ghép RANKED chạy mỗi khi có `FIND_MATCH|RANKED` mới và cứ 5 giây một lần. @fig-seq-ranked-match minh họa một lần ghép RANKED.
+
+![Tuần tự ghép RANKED](../../diagrams/4_protocol_design/message_processing/png/05_seq_ranked_match.png){#fig-seq-ranked-match width=97%}
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+### Phòng chờ và lời mời
+
+Mỗi người có tối đa một phòng chờ và một lời mời đang gửi đi, nhưng có thể nhận nhiều lời mời cùng lúc; mỗi lời mời có hạn 30 giây riêng. Phòng chờ chỉ mất khi chủ phòng đóng phòng, vào ván, đăng xuất hoặc mất kết nối. @fig-invitation-state tóm tắt vòng đời này, còn @fig-seq-friend-room-invite minh họa trình tự kết bạn, tạo phòng và mời nhiều người cùng lúc.
+
+![Máy trạng thái phòng chờ và lời mời](../../diagrams/4_protocol_design/state_machine/png/07_invitation_state.png){#fig-invitation-state width=97%}
+
+![Tuần tự kết bạn, tạo phòng, multi-invite](../../diagrams/4_protocol_design/message_processing/png/08_seq_friend_room_invite.png){#fig-seq-friend-room-invite width=86%}
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+### Ván cờ, đồng hồ và Elo
+
+Mỗi ván cờ là một GameRoom riêng, đi qua các trạng thái chờ nước đầu, lượt trắng, lượt đen rồi kết thúc hoặc bị hủy, như trên @fig-game-room-state.
+
+![Máy trạng thái GameRoom](../../diagrams/4_protocol_design/state_machine/png/04_game_room_state.png){#fig-game-room-state width=97%}
+
+Mỗi bên có 10 phút (`clock` = 600) và không được cộng giờ sau mỗi nước. Nước đầu của trắng không tính giờ, nhưng trắng phải đi trong 30 giây kể từ `MATCH_FOUND`; nếu không, ván bị hủy (`ABORTED|NO_FIRST_MOVE`), không tính Elo và không lưu vào bảng `games`. Khi đồng hồ của bên tới lượt về 0, server kết thúc ván ngay với lý do TIMEOUT, không chờ nước tiếp theo.
+
+Elo chỉ được tính cho ván RANKED, với hệ số $K = 32$. Gọi $R_t$, $R_d$ là rating của trắng và đen, $S$ là điểm của trắng (thắng 1, hòa 0,5, thua 0). Điểm kỳ vọng và số điểm trắng được cộng là:
+
+$$E = \frac{1}{1 + 10^{(R_d - R_t)/400}}, \qquad \Delta = \operatorname{round}\big(32\,(S - E)\big).$$
+
+Đen nhận $-\Delta$, nên tổng điểm của hai người không đổi. Ví dụ, khang (trắng, 1500) thua binh (đen, 1610) thì khang bị trừ 11, binh được cộng 11; sau đó khang (1489) thắng minh (1450) thì khang được cộng 14, minh bị trừ 14. @fig-seq-move-game-over minh họa trình tự đi quân, kết thúc ván và cập nhật Elo.
+
+![Tuần tự đi quân, kết thúc ván, Elo](../../diagrams/4_protocol_design/message_processing/png/06_seq_move_game_over.png){#fig-seq-move-game-over width=72%}
+
+# Kiểm thử
+
+```{=latex}
+\Needspace{8\baselineskip}
+```
+
+| Module | Số test | Nội dung chính |
+|:----------|:--------------|:------------------------------------------------------------------|
+| common | 220 | Codec của từng loại message: đúng và sai số trường, sai mẫu, sai chiều gửi. |
+| server | 695 | Bảng trạng thái; Lobby (ghép trận, lời mời, mời nhiều người, mời chéo); GameRoom (đồng hồ, hòa, hết giờ, mất kết nối); `ExampleSessionTest` chạy qua socket thật một phiên đầy đủ: đăng ký, kết bạn, mời chơi, đi quân, xin thua. 48 test cần MySQL tự bỏ qua khi máy không có database test. |
+| client | 10 | Bàn cờ phía client (`LocalBoard`) và kiểm tra dữ liệu trước khi gửi (`ClientValidator`). |
+
+: Kết quả kiểm thử tự động {#tbl-kiemthu}
+
+Một số test được viết dạng contract test: cùng một bộ kiểm tra chạy trên cả bản lưu dữ liệu trong bộ nhớ và bản MySQL, để chắc hai bản hoạt động giống nhau. Có test cho 16 thread cùng đăng ký một tên, để kiểm tra chỉ một người được nhận tên đó.
+
+Ngoài test tự động, công cụ `tools/live-test` chạy toàn bộ các nhóm message từ A đến G qua TCP tới server thật, còn `tools/client-check` dùng để kiểm tra giao diện Swing.

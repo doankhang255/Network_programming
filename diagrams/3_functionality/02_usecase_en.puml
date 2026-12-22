@@ -1,0 +1,81 @@
+@startuml 02_usecase_en
+!include ../style.iuml
+' Wide layout (about 2.3 : 1) so it also fits a 16:9 slide.
+top to bottom direction
+skinparam dpi 200
+skinparam packageStyle rectangle
+skinparam nodesep 14
+skinparam ranksep 12
+skinparam usecase {
+  FontSize 16
+}
+skinparam package {
+  FontSize 17
+}
+skinparam rectangle {
+  FontSize 17
+}
+skinparam actor {
+  FontSize 16
+}
+skinparam ArrowFontSize 14
+skinparam NoteFontSize 14
+
+actor "Player" as Player
+
+rectangle "Online Chess" {
+  package "Account" as ACC {
+    usecase "UC1 Register\n(server assigns id)" as UC1
+    usecase "UC2 Log in" as UC2
+    usecase "UC3 Log out" as UC3
+  }
+  package "Online and friends" as ONL {
+    usecase "UC4 See who is online\n(friends first)" as UC4
+    usecase "UC5 Send friend request" as UC5
+    usecase "UC6 Accept / decline\nfriend request" as UC6
+    usecase "UC7 Leaderboard" as UC7
+  }
+  package "Matchmaking" as MATCH {
+    usecase "UC8 Random match\n(no Elo)" as UC8
+    usecase "UC9 Ranked match\n(Elo)" as UC9
+    usecase "UC10 Cancel search" as UC10
+  }
+  package "Waiting room and invitations" as ROOMS {
+    usecase "UC11 Create / close\nwaiting room" as UC11
+    usecase "UC12 Invite a friend" as UC12
+    usecase "UC13 Accept / decline\ninvitations (several)" as UC13
+    usecase "UC14 Withdraw invitation" as UC14
+  }
+  package "Game (GameRoom on the server)" as GAME {
+    usecase "UC15 Make a move\n(server checks, clock)" as UC15
+    usecase "UC16 Offer / answer draw" as UC16
+    usecase "UC17 Resign" as UC17
+    usecase "UC18 End the game" as UC18
+    usecase "UC19 Update Elo" as UC19
+  }
+}
+
+Player --> ACC
+Player --> ONL
+Player --> MATCH
+Player --> ROOMS
+Player --> GAME
+
+UC1 -[hidden]down- UC2
+UC2 -[hidden]down- UC3
+UC4 -[hidden]down- UC5
+UC5 -[hidden]down- UC6
+UC6 -[hidden]down- UC7
+UC8 -[hidden]down- UC9
+UC9 -[hidden]down- UC10
+UC11 -[hidden]down- UC12
+UC12 -[hidden]down- UC13
+UC13 -[hidden]down- UC14
+UC15 -[hidden]down- UC16
+UC16 -[hidden]down- UC17
+
+UC12 .> UC11 : <<include>>
+UC17 .> UC18 : <<include>>
+UC16 .> UC18 : <<extend>>
+UC19 .up.> UC18 : <<extend>>\n(RANKED only)
+@enduml

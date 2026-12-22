@@ -1,0 +1,67 @@
+@startuml 06_seq_move_game_over_en
+!include ../../style.iuml
+autonumber
+title Sequence - Moves, end of game, Elo (room R00000002, RANKED)
+
+participant "Client khang\n(white, 1500)" as A
+participant "Server\n(GameRoom R00000002)" as S
+participant "Client minh\n(black, 1450)" as B
+database "MySQL" as DB
+
+A -> S : MOVE|R00000002|e2e4
+activate S
+S -> S : lock room R00000002
+S -> S : right room? white's turn?\ntime left?
+S -> S : chesslib: legal move?
+alt legal move
+  S -> DB : INSERT game_moves\n(match_uuid, ply 1, uci, FEN, clocks)
+  alt write succeeded
+    S -> S : charge the mover's clock, start the opponent's
+    S --> A : MOVED|R00000002|e2e4|<FEN>|<whiteMs>|<blackMs>
+    S --> B : MOVED|R00000002|e2e4|<FEN>|<whiteMs>|<blackMs>
+  else MySQL error
+    S -> S : undo the move on the board
+    S --> A : ERROR|INVALID_STATE|MOVE
+  end
+else wrong turn / illegal
+  S --> A : MOVE_REJECTED|R00000002|NOT_YOUR_TURN\nor ILLEGAL_MOVE
+end
+S -> S : unlock
+deactivate S
+note over A, B
+  The client only redraws the board from the FEN in MOVED (the server is the referee).
+  The side to move is the 2nd field of the FEN (w / b).
+  While a player is thinking, nobody holds the room's lock.
+end note
+
+== ... the game goes on ... ==
+
+B -> S : MOVE|R00000002|d8h4
+activate S
+S -> S : lock; legal and checkmate -> BLACK_WIN
+S -> DB : INSERT game_moves (ply N)
+S --> A : MOVED|R00000002|d8h4|<FEN>|<whiteMs>|<blackMs>
+S --> B : MOVED|R00000002|d8h4|<FEN>|<whiteMs>|<blackMs>
+S -> S : RANKED: Elo K = 32\nwhite -18, black +18
+S -> DB : one transaction: INSERT games,\nUPDATE game_moves.game_id, UPDATE users.rating
+S -> S : both -> IDLE
+S --> A : GAME_OVER|R00000002|BLACK_WIN|CHECKMATE|-18
+S --> B : GAME_OVER|R00000002|BLACK_WIN|CHECKMATE|+18
+S -> S : unlock; Lobby: ONLINE_LIST to everyone, remove room
+deactivate S
+
+== another ending: a player disconnects ==
+
+B -> S : TCP connection lost
+activate S
+S -> S : lock room -> minh loses at once
+S --> A : GAME_OVER|R00000002|WHITE_WIN|DISCONNECT|+14
+deactivate S
+
+note over A, B
+  Other endings: RESIGN, ACCEPT_DRAW / crossed offers (DRAW|AGREED), STALEMATE,
+  DRAW_RULE, TIMEOUT (the clock of the side to move reaches 0),
+  ABORTED|NO_FIRST_MOVE (white does not move within 30 s: no Elo, nothing written to games).
+  RANDOM and INVITE games follow the same flow; ratingChange is always 0.
+end note
+@enduml

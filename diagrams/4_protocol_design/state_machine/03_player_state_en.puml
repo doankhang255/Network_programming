@@ -1,0 +1,38 @@
+@startuml 03_player_state_en
+!include ../../style.iuml
+title Player state machine (one connection)
+
+state "<b>CONNECTED</b>" as CONNECTED : not logged in\n<i>accepts:</i> REGISTER, LOGIN
+state "<b>IDLE</b>" as IDLE : logged in, in the lobby\n<i>accepts:</i> ADD_FRIEND, ACCEPT_FRIEND,\nDECLINE_FRIEND, LEADERBOARD,\nFIND_MATCH, CREATE_ROOM, CLOSE_ROOM,\nINVITE, ACCEPT_INVITE, DECLINE_INVITE,\nCANCEL_INVITE, LOGOUT
+state "<b>SEARCHING</b>" as SEARCHING : in the RANDOM / RANKED queue\n<i>accepts:</i> CANCEL_MATCH, LOGOUT,\nACCEPT_FRIEND, DECLINE_FRIEND
+state "<b>PLAYING</b>" as PLAYING : in a GameRoom\n<i>accepts:</i> MOVE, OFFER_DRAW, ACCEPT_DRAW,\nDECLINE_DRAW, RESIGN, ADD_FRIEND,\nACCEPT_FRIEND, DECLINE_FRIEND
+
+[*] -down-> CONNECTED : TCP connect
+CONNECTED -down-> IDLE : LOGIN_OK
+IDLE -down-> SEARCHING : FIND_MATCH\n(FIND_MATCH_OK)
+SEARCHING -up-> IDLE : CANCEL_MATCH_OK /\nMATCH_TIMEOUT (60 s)
+SEARCHING -down-> PLAYING : MATCH_FOUND\n(RANDOM / RANKED)
+IDLE -down-> PLAYING : invitation accepted\nor crossed invitations\n(MATCH_FOUND, INVITE)
+PLAYING -up-> IDLE : GAME_OVER
+IDLE -left-> [*] : LOGOUT /\nconnection lost
+SEARCHING -left-> [*] : LOGOUT /\nconnection lost
+PLAYING -right-> [*] : connection lost\n(loses by DISCONNECT)
+
+note right of CONNECTED
+  REGISTER_OK|id, REGISTER_FAIL, LOGIN_FAIL:
+  stays CONNECTED
+end note
+
+note right of IDLE
+  A room owner stays IDLE.
+  FIND_MATCH while owning a room:
+  ERROR|INVALID_STATE (close the room first).
+end note
+
+note right of PLAYING
+  LOGOUT while PLAYING: ERROR|INVALID_STATE
+  (RESIGN first).
+  A message not allowed in the current
+  state: ERROR|INVALID_STATE|type
+end note
+@enduml

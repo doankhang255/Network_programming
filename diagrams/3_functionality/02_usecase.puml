@@ -1,6 +1,6 @@
 @startuml 02_usecase
 !include ../style.iuml
-' Wide layout (about 2.3 : 1) so it fills the content area of the 16:9 slide.
+' Bố cục ngang (khoảng 2.3 : 1) để vừa slide 16:9.
 top to bottom direction
 skinparam dpi 200
 skinparam packageStyle rectangle
@@ -21,60 +21,61 @@ skinparam actor {
 skinparam ArrowFontSize 14
 skinparam NoteFontSize 14
 
-actor Player
+actor "Người chơi" as Player
 
-rectangle "Online Chess Application" {
-  package "Account" as ACC {
-    usecase "UC1 Register\n(server gives the id)" as UC1
-    usecase "UC2 Log in" as UC2
-    usecase "UC3 Log out" as UC3
+rectangle "Online Chess" {
+  package "Tài khoản" as ACC {
+    usecase "UC1 Đăng ký\n(server cấp id)" as UC1
+    usecase "UC2 Đăng nhập" as UC2
+    usecase "UC3 Đăng xuất" as UC3
   }
-  package "Online & friends" as ONL {
-    usecase "UC4 Online players\n(everybody, friends first)" as UC4
-    usecase "UC5 Add friend\n(one-way)" as UC5
+  package "Online và bạn bè" as ONL {
+    usecase "UC4 Xem người online\n(bạn bè trước)" as UC4
+    usecase "UC5 Gửi lời mời kết bạn" as UC5
+    usecase "UC6 Chấp nhận / từ chối\nkết bạn" as UC6
+    usecase "UC7 Bảng xếp hạng" as UC7
   }
-  package "Matchmaking & invitations" as ROOMS {
-    usecase "UC6 Random match\n(unrated)" as UC6
-    usecase "UC7 Ranked match\n(rated)" as UC7
-    usecase "UC8 Cancel search" as UC8
-    usecase "UC9 Invite a friend\n(friends only, unrated)" as UC9
-    usecase "UC10 Accept / decline\nan invitation" as UC10
-    usecase "UC11 Cancel my invitation" as UC11
-    note "Timers on the server:\ninvitations expire after 30 s;\nranked range 100, +50 every 10 s;\nno match after 60 s: timeout" as NTIMER
+  package "Ghép trận" as MATCH {
+    usecase "UC8 Ghép ngẫu nhiên\n(không tính Elo)" as UC8
+    usecase "UC9 Ghép xếp hạng\n(tính Elo)" as UC9
+    usecase "UC10 Hủy tìm trận" as UC10
   }
-  package "Game (in a server game room)" as GAME {
-    usecase "UC12 Move\n(server validates, clock)" as UC12
-    usecase "UC13 Draw offer" as UC13
-    usecase "UC14 Resign\n(or close the game)" as UC14
-    usecase "UC15 End game" as UC15
-    usecase "UC16 Update rating" as UC16
-    usecase "UC17 Leaderboard" as UC17
+  package "Phòng chờ và mời chơi" as ROOMS {
+    usecase "UC11 Tạo / đóng phòng chờ" as UC11
+    usecase "UC12 Mời bạn vào phòng" as UC12
+    usecase "UC13 Nhận / từ chối\nlời mời (nhiều lời)" as UC13
+    usecase "UC14 Rút lời mời" as UC14
+  }
+  package "Ván cờ (GameRoom trên server)" as GAME {
+    usecase "UC15 Đi quân\n(server kiểm tra, đồng hồ)" as UC15
+    usecase "UC16 Đề nghị / trả lời hòa" as UC16
+    usecase "UC17 Xin thua" as UC17
+    usecase "UC18 Kết thúc ván" as UC18
+    usecase "UC19 Cập nhật Elo" as UC19
   }
 }
 
-' The player uses every use case of a group: one association per group keeps the picture readable.
 Player --> ACC
 Player --> ONL
+Player --> MATCH
 Player --> ROOMS
 Player --> GAME
 
-' Stack the use cases of each group in columns (layout only).
 UC1 -[hidden]down- UC2
 UC2 -[hidden]down- UC3
 UC4 -[hidden]down- UC5
+UC5 -[hidden]down- UC6
 UC6 -[hidden]down- UC7
-UC7 -[hidden]down- UC8
+UC8 -[hidden]down- UC9
 UC9 -[hidden]down- UC10
-UC10 -[hidden]down- UC11
-UC6 -[hidden]right- UC9
-UC8 -[hidden]down- NTIMER
+UC11 -[hidden]down- UC12
 UC12 -[hidden]down- UC13
 UC13 -[hidden]down- UC14
-UC14 -[hidden]down- UC17
+UC15 -[hidden]down- UC16
+UC16 -[hidden]down- UC17
 
-' Relations between use cases
-UC15 .right.> UC13 : <<extend>>
-UC15 .[norank].> UC12 : <<extend>>
-UC14 .[norank].> UC15 : <<include>>
-UC16 .up.> UC15 : <<extend>>\n(ranked only)
+UC12 .> UC11 : <<include>>
+UC17 .> UC18 : <<include>>
+UC16 .> UC18 : <<extend>>
+UC19 .up.> UC18 : <<extend>>\n(chỉ RANKED)
 @enduml

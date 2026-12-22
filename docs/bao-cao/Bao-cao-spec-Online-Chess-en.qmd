@@ -1,0 +1,923 @@
+---
+pagetitle: "Online Chess – Network Programming course project report"
+lang: en
+format:
+  pdf:
+    documentclass: report
+    classoption: [a4paper, 12pt, oneside]
+    pdf-engine: xelatex
+    latex-min-runs: 3
+    latex-auto-install: false
+    mainfont: "Times New Roman"
+    mathfont: "STIX Two Math"
+    monofont: "Courier New"
+    monofontoptions: "Scale=0.84"
+    fontsize: 12pt
+    geometry: [top=2.5cm, bottom=2.5cm, left=3cm, right=2cm, headheight=15pt]
+    linestretch: 1.12
+    number-sections: true
+    toc: false
+    lof: false
+    lot: false
+    colorlinks: true
+    linkcolor: black
+    urlcolor: blue
+    papersize: a4
+    fig-pos: "H"
+    filters:
+      - nguon/ngat-dong-code.lua
+    include-in-header:
+      - text: |
+          \usepackage{float}
+          \usepackage{needspace}
+          \usepackage{booktabs}
+          \usepackage{longtable}
+          \usepackage{array}
+          \usepackage{tabularx}
+          \usepackage{titlesec}
+          \usepackage{fancyhdr}
+          \usepackage{caption}
+          \usepackage{tocloft}
+          \usepackage{tikz}
+          \usepackage{etoolbox}
+          \captionsetup{font=small,labelfont=bf,labelsep=period}
+          \renewcommand{\thechapter}{\Roman{chapter}}
+          \renewcommand{\thesection}{\arabic{chapter}.\arabic{section}}
+          \renewcommand{\thefigure}{\arabic{chapter}.\arabic{figure}}
+          \renewcommand{\thetable}{\arabic{chapter}.\arabic{table}}
+          \titleformat{\chapter}[display]{\normalfont\bfseries\centering}{\large CHAPTER \thechapter}{6pt}{\Large\MakeUppercase}
+          \titleformat{name=\chapter,numberless}[display]{\normalfont\bfseries\centering}{}{0pt}{\Large\MakeUppercase}
+          \titlespacing*{\chapter}{0pt}{-24pt}{20pt}
+          \titleformat{\section}{\bfseries\large}{\thesection.}{0.6em}{}
+          \titleformat{\subsection}{\bfseries\normalsize}{\thesubsection.}{0.6em}{}
+          \renewcommand{\cftchapfont}{\bfseries}
+          \renewcommand{\cftchappagefont}{\bfseries}
+          \renewcommand{\cftchappresnum}{Chapter }
+          \renewcommand{\cftchapaftersnum}{.}
+          \setlength{\cftchapnumwidth}{6.8em}
+          \renewcommand{\cftchapleader}{\bfseries\cftdotfill{\cftdotsep}}
+          \renewcommand{\cftdotsep}{1.5}
+          \setlength{\cftbeforechapskip}{5pt}
+          \setlength{\cftsecindent}{6.8em}
+          \setlength{\cftsecnumwidth}{3.2em}
+          \renewcommand{\cftsecfont}{\small}
+          \renewcommand{\cftsecpagefont}{\small}
+          \setlength{\cftbeforesecskip}{1pt}
+          \renewcommand{\cfttoctitlefont}{\hfill\bfseries\Large}
+          \renewcommand{\cftaftertoctitle}{\hfill}
+          \setlength{\cftaftertoctitleskip}{16pt}
+          \setlength{\cftbeforetoctitleskip}{0pt}
+          \renewcommand{\arraystretch}{1.15}
+          \setlength{\parindent}{1.0cm}
+          \setlength{\parskip}{3pt}
+          % font size of every table; dense tables switch to \footnotesize for a while
+          \newcommand{\cobang}{\small}
+          \AtBeginEnvironment{longtable}{\cobang}
+          \newcommand{\kieutrangchinh}{\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small Online Chess -- Network Programming}\fancyhead[R]{\small\nouppercase{\leftmark}}\fancyfoot[C]{\thepage}\renewcommand{\headrulewidth}{0.3pt}}
+          \fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\thepage}\renewcommand{\headrulewidth}{0pt}}
+          \renewcommand{\topfraction}{0.85}
+          \renewcommand{\bottomfraction}{0.6}
+          \renewcommand{\textfraction}{0.1}
+          \renewcommand{\floatpagefraction}{0.75}
+          \setcounter{topnumber}{3}
+          \setcounter{totalnumber}{4}
+          \providecommand{\tightlist}{\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}}
+    include-before-body:
+      - text: |
+          \begin{titlepage}
+          \centering
+          {\large \textbf{HANOI UNIVERSITY OF SCIENCE AND TECHNOLOGY}}\\[3pt]
+          {\large \textbf{SCHOOL OF INFORMATION AND COMMUNICATION TECHNOLOGY}}\\[4pt]
+          \rule{5cm}{0.6pt}\\[1.4cm]
+          \includegraphics[width=2.6cm]{anh/logo_hust.pdf}\\[1.0cm]
+          {\LARGE \textbf{COURSE PROJECT REPORT}}\\[8pt]
+          {\large \textbf{NETWORK PROGRAMMING}}\\[1.6cm]
+          {\large \textit{Topic:}}\\[8pt]
+          \begin{minipage}{0.86\textwidth}\centering\linespread{1.15}\selectfont
+          {\Large \textbf{AN ONLINE CHESS APPLICATION USING THE CLIENT/SERVER MODEL OVER TCP}}
+          \end{minipage}\\[10pt]
+          {\Large \textbf{(Online Chess)}}\par
+          \vfill
+          \begin{flushleft}
+          \hspace{1.2cm}\begin{tabular}{@{}l l l@{}}
+          \textbf{Supervisor:} & \multicolumn{2}{l}{..........................................................} \\[10pt]
+          \textbf{Students:} & Full name & Student ID \\[2pt]
+           & Bùi Doãn Khang & 20235950 \\[3pt]
+           & Hồ Nhật Triều & .................. \\[10pt]
+          \textbf{Class code:} & .................. & \\[3pt]
+          \textbf{Semester:} & .................. &
+          \end{tabular}
+          \end{flushleft}
+          \vfill
+          {\large \textbf{Hanoi, December 2026}}%
+          \begin{tikzpicture}[remember picture,overlay]
+          \draw[line width=1.6pt] ([xshift=2.4cm,yshift=-1.7cm]current page.north west) rectangle ([xshift=-1.4cm,yshift=1.7cm]current page.south east);
+          \draw[line width=0.5pt] ([xshift=2.55cm,yshift=-1.85cm]current page.north west) rectangle ([xshift=-1.55cm,yshift=1.85cm]current page.south east);
+          \end{tikzpicture}
+          \end{titlepage}
+          \pagenumbering{roman}
+          \pagestyle{plain}
+          \setcounter{tocdepth}{1}
+crossref:
+  fig-title: "Figure"
+  tbl-title: "Table"
+  fig-prefix: "Figure"
+  tbl-prefix: "Table"
+  sec-prefix: "Section"
+  chapters: false
+---
+
+<!--
+  English version of the spec report; same content and layout as Bao-cao-spec-Online-Chess.qmd.
+  Build the PDF from docs/bao-cao:   quarto render Bao-cao-spec-Online-Chess-en.qmd
+  Needs TinyTeX (quarto install tinytex) and the fonts Times New Roman, Courier New, STIX Two Math.
+  Diagrams come from the English copies ../../diagrams/**/png/*_en.png.
+-->
+
+\chapter*{Abstract}
+\pdfbookmark[0]{Abstract}{abstract}
+
+This project builds Online Chess, an application for playing chess over a network using the client/server model. The server is written in Java and keeps track of the players online, their friend lists, the matchmaking queues, waiting rooms, invitations and the games in progress. Players use a client with a Swing interface. We also wrote a command-line client (`--console`) that sends whatever line is typed, which we use for testing. Each client keeps one TCP connection to the server.
+
+The server acts as the referee. It checks moves with the chesslib library, keeps both players' clocks, decides the result of each game, computes Elo ratings, and stores accounts, friendships, games and every move in MySQL. The client only shows what the server sends.
+
+The two sides talk through a text protocol designed by our group. Each message is one line of the form `TYPE|field|...`. The protocol has 49 message types in seven groups: account; online, friends and leaderboard; matchmaking; waiting rooms and invitations; logout; game; error. The main part of this report specifies every message: its syntax, the type of each field, the states in which it may be sent, the replies on success, the reasons for rejection and the error cases. The report also describes the state machines of a player, a waiting room and a game, and the test results.
+
+\vspace{0.4cm}
+\noindent\textbf{Keywords:} socket programming, TCP, application-layer protocol, client/server, online chess, Elo, Java.
+
+```{=latex}
+\clearpage
+\renewcommand{\contentsname}{CONTENTS}
+\pdfbookmark[0]{Contents}{contents}
+\begingroup\setstretch{1.0}
+\tableofcontents
+\endgroup
+\clearpage
+\pagenumbering{arabic}
+\kieutrangchinh
+```
+
+# Architecture and design
+
+This chapter describes how the program is organised: the modules, the technologies used, how the server divides work between threads, how the client handles messages, how messages are logged, and the database design.
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Overall architecture
+
+The system consists of one server and many clients connected over TCP, as shown in @fig-architecture. The source code is split into three Maven modules. The `common` module holds the shared protocol code and is packaged into both the server and the client, so the two sides always read and write messages from the same definition. The `server` and `client` modules are two separate programs.
+
+![Client/server architecture](../../diagrams/2_architecture/png/01_architecture_en.png){#fig-architecture width=100%}
+
+@tbl-1 lists the main packages of each module and what they do.
+
+```{=latex}
+\Needspace{16\baselineskip}
+```
+
+| Module | Package | Main classes | Purpose |
+|:----------|:----------|:------------------------------------|:------------------------------------------------|
+| common | `protocol` | `MessageType`, `MessageCodec`, `FieldKind`, `Values` | Defines the 49 message types, the type of each field and the valid values; turns a line of text into a message and back, and checks the format. |
+|  | `net` | `Connection`, `MessageLog` | Reads and writes single lines on the socket and prints the log. This is the only place that touches the socket, on both client and server. |
+| server | `net` | `Server`, `ClientConnection` | Accepts TCP connections. Each client gets a `ClientConnection` with one reader thread and one writer thread. |
+|  | `dispatch` | `MessageDispatcher`, `StateTable` | Routes each message to the Lobby or to a game room; checks whether the message may be sent in the current state. |
+|  | `lobby` | `Lobby`, `Matchmaker` | Manages online players, friends, invitations, waiting rooms and matchmaking. |
+|  | `game` | `GameRoom`, `ChesslibRules`, `Elo` | One chess game: move rules, clocks, draw offers, end of game and Elo. |
+|  | `db` | `MySqlUserStore`, `MySqlFriendStore`, `PasswordHasher` | Stores accounts, friendships and games in MySQL; hashes passwords. |
+| client | `net` | `ServerConnection` | Connects to the server and runs the thread that reads messages. |
+|  | `ui` | `ChessClientApp`, `LoginPanel`, `LobbyPanel`, `GamePanel`, `BoardView` | Swing interface: login screen, lobby and chess board. |
+|  | (root package) | `ConsoleClient` | Command-line client that sends the typed line as it is. |
+
+: Main packages of each module {#tbl-1}
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Technologies
+
+```{=latex}
+\Needspace{8\baselineskip}
+```
+
+| Component | Technology | Notes |
+|:--------------------|:-----------------------------------|:--------------------------------------------------|
+| Language, build | Java 17, Maven | Three modules: `common`, `server`, `client`. |
+| Network | TCP sockets (`java.net.Socket`, `ServerSocket`) | UTF-8 text, one message per line. |
+| User interface | Java Swing | |
+| Chess rules | chesslib 1.3.4 | The server uses it to check moves; the client uses it to allow only legal drags. |
+| Database | MySQL 8 through JDBC | With a connection pool; the server creates the tables at start-up. |
+| Testing | JUnit | See Chapter III. |
+
+: Technologies used {#tbl-congnghe}
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Threading model on the server
+
+The server uses many threads, but each piece of shared data is changed in only one place, so that locks are not needed all over the code.
+
+The main thread of `Server` only waits for new connections. Each connection is handed to a `ClientConnection` with two threads. The reader thread takes each line from the socket, turns it into a message with `MessageCodec` and passes it to `MessageDispatcher`; if the line is malformed, the server answers `ERROR|BAD_FORMAT` right there. The writer thread takes lines from the send queue (the outbox) and writes them to the socket. The rest of the server only puts lines into the outbox, so it never waits on the network.
+
+Server-wide data lives in the `Lobby`: the players online, their friends (read from MySQL once at login), the matchmaking queues, waiting rooms, invitations and open game rooms. The Lobby has its own thread and does the jobs in its queue one at a time. All messages of groups A to E go into this queue. The Lobby checks the sender's state again on its own thread, because the state may have changed since the reader thread received the line. For example, a `CANCEL_MATCH` that arrives just after the player was matched gets `ERROR|INVALID_STATE`. Only the Lobby sends `ONLINE_LIST`.
+
+Each game (`GameRoom`) has its own lock. Group F messages, handling a player who disconnects mid-game, and the game's timers (30 seconds for the first move, running out of time) all run under that room's lock, so different games never wait for each other. When a game ends, the room puts both players back into IDLE, sends `GAME_OVER`, and asks the Lobby to send a new `ONLINE_LIST` and remove the room.
+
+The `Scheduler` handles timed events: scanning the RANKED queue every 5 seconds, the 500 ms RANDOM batch, the 60-second search limit and the 30 seconds of each invitation. When a timer fires, it does not change any data itself; it only puts a job into the Lobby's queue. Game timers are the exception and run under the room's lock.
+
+`REGISTER` and the password check of `LOGIN` are exceptions: both run directly on the reader thread of the sending client. Hashing a password with PBKDF2 takes about 30 ms; done inside the Lobby, it would make everyone else wait. The Lobby only does the second half of LOGIN. The order of one client's messages is still kept, because the reader thread handles one line at a time.
+
+The server also protects itself against slow readers. An `ONLINE_LIST` that has not been sent yet is replaced by a newer one, since every copy carries the whole list. If a client's outbox grows beyond 8 MB, the server drops that client and treats it as a lost connection.
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Client
+
+The client has a `server-listener` thread that only reads the socket. This thread uses the same `MessageCodec` as the server; a malformed line is written to the log panel as `!! dòng không đúng giao thức` ("line does not follow the protocol") and dropped. Valid messages are handed to the Swing thread (`invokeLater`) to update the interface. The client needs a separate reader thread because the server sends many messages that the client did not ask for, such as `ONLINE_LIST`, `INVITED` or `MATCH_FOUND`.
+
+Before sending, the Swing client checks whatever it can (`ClientValidator`, `MessageCodec.encodeRequest`). The name and password fields must match their patterns, and each button is enabled only in the states where it makes sense. The board only lets the player drag legal moves and locks after sending `MOVE` until `MOVED` or `MOVE_REJECTED` arrives. The board is always redrawn from the FEN string in `MOVED`; the client never applies a move by itself, so the position is always decided by the server.
+
+The command-line client (`--console`) sends the typed line as it is, even a wrong one. We use it to try the server's error cases.
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Message log
+
+The class `common/.../net/Connection.java` is the only place that reads and writes the socket, on both client and server, so the log is written there too. `writeLine` prints `time SEND to [peer] <line>` just before writing; `readLine` prints `time RECV from [peer] <line>` just after reading. Lines are printed verbatim, passwords included, as required for the demo. After a player logs in, the server adds the id and name to the connection name to make the log easier to follow:
+
+```
+21:26:50.237 RECV from [client-2] LOGIN|khang|123456
+21:26:50.253 SEND to   [client-2 1001/khang] LOGIN_OK|1500|1001
+21:26:50.256 SEND to   [client-1 1002/minh] FRIEND_REQUEST|1001|khang
+```
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Data design (MySQL)
+
+At start-up the server creates the tables from `server/src/main/resources/db/schema.sql` and adds 5 test accounts if the `users` table is empty. The database has four tables; @fig-erd shows how they relate.
+
+![Entity-relationship diagram (ERD) of the database](../../diagrams/5_database/png/09_erd_en.png){#fig-erd width=66%}
+
+The `users` table stores accounts. The primary key `id` is 4 characters assigned by the server. `username` is unique and case-insensitive. Passwords are never stored as they are, only as a hash `pbkdf2-sha256$iterations$salt$hash`. An index on (rating descending, rating_updated_at, id) serves the leaderboard.
+
+The `friends` table stores friend requests and friendships. A row (A, B) means that A sent a friend request to B and it is pending. When B accepts, the server adds the row (B, A); with both directions present, the two players are friends. A CHECK constraint stops a player from befriending themselves.
+
+The `games` table has one row per finished game: the two players, the mode, the result, the reason the game ended, and the Elo points each side gained or lost. Aborted games (ABORTED) are not stored.
+
+The `game_moves` table has one row per legal move: the move number (`ply`), the move in UCI form, the FEN position after the move and both players' remaining time. While a game is still running it has no `game_id` yet, so moves are grouped by `match_uuid`. When the game ends, the server uses one transaction to add the row to `games`, set `game_id` on the game's moves, and update the ratings if the game was RANKED. If the transaction fails, nothing is written: the server still sends `GAME_OVER`, but with a rating change of 0.
+
+# Protocol specification
+
+This chapter specifies the protocol between client and server. The sections go from the general to the specific: common conventions, message groups, field formats, enumerated values and player states; then each client request, the messages the server sends on its own, and the rules the server applies.
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Common conventions
+
+```
+TYPE|field|field|...\n
+```
+
+Each message is one line of UTF-8 text. The line starts with the message type (`TYPE`), followed by the fields, separated by `|`, and ends with `\n`. `TYPE` is upper case and case-sensitive. A `\r` at the end of the line is ignored so the server can be tried with telnet. In a message that carries a list, the `count` field comes first, the items are separated by `|`, and the values inside one item are separated by `:`.
+
+Each client has exactly one TCP connection to the server (default port 5000; the demo uses 5050). The server knows who sent a message from the connection, so a client never sends its own id, only the id of the other player. REGISTER and LOGIN are the exceptions and use the username. Besides answering requests, the server may send messages to a client at any time (Section 2.7).
+
+A player id is 4 characters `[A-Z0-9]`, assigned at random by the server at registration, unique and never changed. Ids and usernames are case-insensitive; passwords are not. A room code is `R` followed by 8 hex digits, for example `R00000001`; codes are assigned by the server in increasing order and never repeat while the server runs. After a restart, past games are looked up by `game_id` or `match_uuid`.
+
+When a request cannot be carried out, the server answers with one of two kinds of reply. `ERROR|code|type` is used when the server cannot read the line (code `BAD_FORMAT`, Section 2.3) or when the request may not be sent at that moment (code `INVALID_STATE`, Section 2.5). The `_FAIL` and `_REJECTED` messages are used when the request is valid and allowed but cannot be done, for example inviting a player who is busy. After either kind, the sender's state is unchanged and the connection stays open.
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Message groups
+
+The protocol has 49 message types (`MessageType`): 20 sent by the client and 30 sent by the server; `LEADERBOARD` is used in both directions. The messages are divided into seven groups by function, as in @tbl-2. This table is only a quick index of message names; the syntax and handling of each message are given in Sections 2.6 and 2.7.
+
+```{=latex}
+\Needspace{8\baselineskip}
+```
+
+| Group | Sent by the client | Sent by the server |
+|:------------------------|:----------------------------------|:----------------------------------------------|
+| A. Account | `REGISTER`, `LOGIN` | `REGISTER_OK`, `REGISTER_FAIL`, `LOGIN_OK`, `LOGIN_FAIL` |
+| B. Online, friends, leaderboard | `ADD_FRIEND`, `ACCEPT_FRIEND`, `DECLINE_FRIEND`, `LEADERBOARD` | `ONLINE_LIST`, `FRIEND_SENT`, `FRIEND_REQUEST`, `ADD_FRIEND_OK`, `FRIEND_DECLINED`, `ADD_FRIEND_FAIL`, `LEADERBOARD` |
+| C. Matchmaking | `FIND_MATCH`, `CANCEL_MATCH` | `FIND_MATCH_OK`, `MATCH_TIMEOUT`, `MATCH_FOUND`, `CANCEL_MATCH_OK` |
+| D. Waiting rooms and invitations | `CREATE_ROOM`, `CLOSE_ROOM`, `INVITE`, `ACCEPT_INVITE`, `DECLINE_INVITE`, `CANCEL_INVITE` | `CREATE_ROOM_OK`, `CREATE_ROOM_FAIL`, `CLOSE_ROOM_OK`, `INVITE_OK`, `INVITE_FAIL`, `INVITED`, `INVITE_DECLINED`, `INVITE_EXPIRED`, `CANCEL_INVITE_OK` |
+| E. Logout | `LOGOUT` | (no reply) |
+| F. Game | `MOVE`, `OFFER_DRAW`, `ACCEPT_DRAW`, `DECLINE_DRAW`, `RESIGN` | `MOVED`, `MOVE_REJECTED`, `GAME_OVER`, `DRAW_OFFERED`, `DRAW_DECLINED` |
+| G. Error | | `ERROR` |
+
+: Message groups {#tbl-2}
+
+These groups match the functions available to a player, summarised in @fig-usecase: Account corresponds to group A (logging out is group E), Online and friends to group B, Matchmaking to group C, Waiting rooms and invitations to group D, and Game to group F. Group G only contains the error message.
+
+![Use case diagram](../../diagrams/3_functionality/png/02_usecase_en.png){#fig-usecase width=100%}
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Field formats and BAD_FORMAT errors
+
+Every line received goes through `MessageCodec` and is checked in the order below. If a line fails any step, the server answers `ERROR|BAD_FORMAT|type` and skips the line. `type` is the part of the line before the first `|`; it is left empty if the line is empty or if that part does not look like a message type (longer than 32 characters, or containing characters other than letters, digits and `_`).
+
+1. The line is not empty (a line with only `\r` counts as empty) and is at most 1024 characters long, not counting `\n`. For a longer line, everything after character 1024 is dropped and the server reads on from the next line.
+2. `TYPE` exists and may be sent in this direction. A wrong case such as `login` does not exist; a client sending a message that only the server may send, such as `LOGIN_OK`, is also wrong.
+3. The number of fields is exact, no more and no fewer; for a list, the number of items equals `count`. The four requests INVITE, ACCEPT_INVITE, DECLINE_INVITE and CANCEL_INVITE have two forms and so accept 1 or 2 fields.
+4. No field contains a control character.
+5. Each field matches the pattern of its type in @tbl-3.
+6. In the two server messages LEADERBOARD and GAME_OVER, the fields must agree with each other: LEADERBOARD has at most 20 rows; in GAME_OVER, result must match reason as in @tbl-4, and an ABORTED game always has ratingChange `0`.
+
+Lines sent by the server may be longer than 1024 characters (ONLINE_LIST with many players); the client reads up to 64 KB. The client runs the same checks on messages from the server (Section 1.4).
+
+```{=latex}
+\Needspace{8\baselineskip}
+```
+
+| Field | Type | Rule | Example |
+|:--------------------------------|:---------------------|:------------------------------------------------|:-------------------|
+| user, pass (REGISTER, LOGIN) | `TEXT` | Not checked when the line is read; the rules for names and passwords are in card A1. | `alice`, `secret1` |
+| id, senderId, inviterId, inviteeId, otherId | `ID` | `[A-Za-z0-9]{4}`, converted to upper case. | `1001`, `K7X2` |
+| room | `ROOM` | `R[0-9A-Fa-f]{8}`, converted to upper case. The codec also reads the old form `<id>-<id>`, but the server no longer issues it. | `R00000001` |
+| name, opponentName, senderName, inviterName | `NAME` | `[A-Za-z0-9_]{3,16}`, case kept as registered. | `khang` |
+| rating, opponentRating, count, whiteMs, blackMs | `NUMBER` | Integer ≥ 0 without leading zeros: `0|[1-9][0-9]{0,8}`. | `1500`, `0`, `60000` |
+| myRank, rank, clock | `POSITIVE` | Integer ≥ 1: `[1-9][0-9]{0,8}`. | `2`, `600` |
+| ratingChange | `RATING_CHANGE` | `0`, `+N` or `-N` (N ≥ 1, at most 6 digits). `+0` and unsigned positive numbers are invalid. | `+14`, `-11`, `0` |
+| move | `MOVE` | Lower-case UCI: `[a-h][1-8][a-h][1-8][qrbn]?`. A promotion must name the piece; castling is written as the king's move. | `e2e4`, `e7e8q`, `e1g1` |
+| board | `FEN` | FEN format check: 8 ranks of 8 squares, side to move `w`/`b`, castling rights, en passant square, two counters. | `rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1` |
+| mode (FIND_MATCH, FIND_MATCH_OK, MATCH_TIMEOUT) | `MATCH_MODE` | `RANDOM`, `RANKED` (upper case). | `RANKED` |
+| mode (MATCH_FOUND) | `GAME_MODE` | `RANKED`, `RANDOM`, `INVITE`. | `INVITE` |
+| colour | `COLOUR` | `WHITE`, `BLACK`. | `WHITE` |
+| status (in ONLINE_LIST) | `PLAYER_STATUS` | `IDLE`, `SEARCHING`, `PLAYING`. | `IDLE` |
+| friend (in ONLINE_LIST) | Y/N | `Y` = both sides confirmed the friendship; `N` = not (including pending). | `Y` |
+| result | `GAME_RESULT` | `WHITE_WIN`, `BLACK_WIN`, `DRAW`, `ABORTED`. | `DRAW` |
+| reason (GAME_OVER) | `END_REASON` | See @tbl-4. | `CHECKMATE` |
+| reason of _FAIL, MOVE_REJECTED, INVITE_EXPIRED | own enum | Exactly one value from that message's list. | `NOT_FRIEND` |
+| code (ERROR) | `ERROR_CODE` | `BAD_FORMAT`, `INVALID_STATE`. | `BAD_FORMAT` |
+| type (ERROR) | `ERROR_TYPE` | `[A-Za-z0-9_]{0,32}`: the part of the faulty line before the first `|`; empty if the line is empty or that part does not look like a type. | `MOVE`, (empty) |
+| ONLINE_LIST item | `ONLINE_PLAYER` | `id:name:rating:status:friend`. | `1002:minh:1450:IDLE:Y` |
+| LEADERBOARD item | `LEADERBOARD_ROW` | `rank:id:name:rating`. | `1:1005:binh:1610` |
+
+: Field types {#tbl-3}
+
+```{=latex}
+\Needspace{9\baselineskip}
+```
+
+A few examples, each line showing what the client sent and the server's reply:
+
+```
+REGISTER|alice            ERROR|BAD_FORMAT|REGISTER
+HELLO                     ERROR|BAD_FORMAT|HELLO
+(empty line)              ERROR|BAD_FORMAT|
+LOGIN_OK|1500|1001        ERROR|BAD_FORMAT|LOGIN_OK
+FIND_MATCH|BLITZ          ERROR|BAD_FORMAT|FIND_MATCH
+MOVE|R00000001|z9         ERROR|BAD_FORMAT|MOVE
+```
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Enumerated values
+
+Many fields accept only a fixed set of values. The values of mode, colour, status and friend are already in @tbl-3. @tbl-4 lists the rest: rejection reasons, reasons an invitation expires, results and reasons a game ends, and error codes. The order in which the server checks rejection reasons is given in the card of each request (Section 2.6).
+
+```{=latex}
+\Needspace{8\baselineskip}
+```
+
+| Message / field | Value | Meaning |
+|:-----------------------------|:----------------------------------|:----------------------------------------------------------|
+| REGISTER_FAIL | `INVALID_USERNAME` | The name does not match `[A-Za-z0-9_]{3,16}`. |
+| REGISTER_FAIL | `INVALID_PASSWORD` | The password is not 4–32 characters long. |
+| REGISTER_FAIL | `USERNAME_TAKEN` | The name is already used, compared case-insensitively. |
+| LOGIN_FAIL | `WRONG_CREDENTIALS` | Wrong name or password (including a name or password that does not match its pattern). |
+| LOGIN_FAIL | `ALREADY_ONLINE` | The account is online on another connection; the old session is kept. |
+| ADD_FRIEND_FAIL | `USER_NOT_FOUND` | No account has that id. |
+| ADD_FRIEND_FAIL | `SELF_TARGET` | Sent to oneself. |
+| ADD_FRIEND_FAIL | `ALREADY_FRIEND` | The two are already friends (confirmed). |
+| CREATE_ROOM_FAIL | `BUSY` | The player already has a waiting room or has an invitation pending. |
+| INVITE_FAIL | `USER_NOT_FOUND` | No account has that id. |
+| INVITE_FAIL | `SELF_TARGET` | Inviting oneself. |
+| INVITE_FAIL | `NOT_FRIEND` | The two have not confirmed a friendship. |
+| INVITE_FAIL | `OFFLINE` | The invitee is not online. |
+| INVITE_FAIL | `INVITE_PENDING` | The inviter already has an invitation pending, even to the same player. |
+| INVITE_FAIL | `BUSY` | The invitee is SEARCHING or PLAYING. Pending invitations from others do not stop new ones. |
+| INVITE_EXPIRED | `TIMEOUT` | 30 seconds passed without an answer from the invitee. Both players receive it. |
+| INVITE_EXPIRED | `ACCEPTED_OTHER` | One of the two just started another game (accepted another invitation or crossed invitations). The other one receives it. |
+| INVITE_EXPIRED | `CANCELLED` | The inviter withdrew the invitation (CANCEL_INVITE) or closed the room (CLOSE_ROOM). The invitee receives it. |
+| INVITE_EXPIRED | `SEARCHING` | One of the two just sent FIND_MATCH. The other one receives it. |
+| INVITE_EXPIRED | `LEFT` | One of the two logged out or lost the connection. The other one receives it. |
+| MOVE_REJECTED | `NOT_YOUR_TURN` | It is not the sender's turn. |
+| MOVE_REJECTED | `ILLEGAL_MOVE` | The move breaks the rules of chess (chesslib), including a promotion without the piece letter. |
+| GAME_OVER result | WHITE_WIN / BLACK_WIN | One side won; used with reason CHECKMATE, RESIGN, DISCONNECT, TIMEOUT. |
+| GAME_OVER result | `DRAW` | Draw; used with reason STALEMATE, AGREED, DRAW_RULE. |
+| GAME_OVER result | `ABORTED` | The game was cancelled; only with NO_FIRST_MOVE and ratingChange `0`. |
+| GAME_OVER reason | `CHECKMATE` | Checkmate. |
+| GAME_OVER reason | `RESIGN` | One side resigned (including closing the game window in Swing). |
+| GAME_OVER reason | `DISCONNECT` | One side lost the connection during the game: that side loses. |
+| GAME_OVER reason | `TIMEOUT` | The clock of the side to move reached 0: that side loses. |
+| GAME_OVER reason | `STALEMATE` | The side to move has no legal move and is not in check. |
+| GAME_OVER reason | `AGREED` | Both sides agreed to a draw (ACCEPT_DRAW or two crossed offers). |
+| GAME_OVER reason | `DRAW_RULE` | Threefold repetition, insufficient material, or 50 moves without a capture or pawn move. Under the FIDE Laws of Chess a player may claim a draw on threefold repetition or 50 moves; this server ends the game automatically. |
+| GAME_OVER reason | `NO_FIRST_MOVE` | White did not make the first move within 30 s of MATCH_FOUND. |
+| ERROR code | `BAD_FORMAT` | The server cannot read the line (Section 2.3). |
+| ERROR code | `INVALID_STATE` | The line is well formed but may not be sent now (Section 2.5). |
+
+: Values of the reason, result and code fields {#tbl-4}
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Player states and INVALID_STATE errors
+
+Each connection is always in one of four states: CONNECTED (connected, not logged in), IDLE (in the lobby), SEARCHING (looking for a match) and PLAYING (in a game). There is also a DISCONNECTED state, used only internally after the connection has closed. @fig-player-state shows the transitions; @tbl-6 shows which requests a client may send in each state.
+
+![Player state machine](../../diagrams/4_protocol_design/state_machine/png/03_player_state_en.png){#fig-player-state width=97%}
+
+```{=latex}
+\Needspace{8\baselineskip}
+\renewcommand{\cobang}{\footnotesize}
+```
+
+| Request sent by the client | CONNECTED | IDLE | SEARCHING | PLAYING |
+|:----------------------------------------|:--------------------|:--------------------|:--------------------|:--------------------|
+| REGISTER, LOGIN | `$\checkmark$`{=latex} |  |  |  |
+| ADD_FRIEND |  | `$\checkmark$`{=latex} |  | `$\checkmark$`{=latex} |
+| ACCEPT_FRIEND, DECLINE_FRIEND |  | `$\checkmark$`{=latex} | `$\checkmark$`{=latex} | `$\checkmark$`{=latex} |
+| LEADERBOARD, FIND_MATCH, CREATE_ROOM, CLOSE_ROOM, INVITE, ACCEPT_INVITE, DECLINE_INVITE, CANCEL_INVITE |  | `$\checkmark$`{=latex} |  |  |
+| CANCEL_MATCH |  |  | `$\checkmark$`{=latex} |  |
+| LOGOUT |  | `$\checkmark$`{=latex} | `$\checkmark$`{=latex} |  |
+| MOVE, OFFER_DRAW, ACCEPT_DRAW, DECLINE_DRAW, RESIGN |  |  |  | `$\checkmark$`{=latex} |
+
+: Requests a client may send in each state {#tbl-6}
+
+```{=latex}
+\renewcommand{\cobang}{\small}
+```
+
+The server checks this table (implemented in `server/.../dispatch/StateTable.java`) before handling a request. A request sent in an empty cell gets `ERROR|INVALID_STATE|type`, where type is the request's name. ADD_FRIEND is allowed during a game so that players can befriend their opponent; a friend request received can be answered in any state after login.
+
+```{=latex}
+\Needspace{9\baselineskip}
+```
+
+Some requests have further conditions that the table cannot show, such as needing a pending invitation or the right room code. These are given in the "Conditions" row of the request's card (Section 2.6); when they are not met, the server also answers `INVALID_STATE`. Examples:
+
+```
+MOVE|R00000001|e2e4 (not logged in)  ERROR|INVALID_STATE|MOVE
+LOGOUT (during a game)               ERROR|INVALID_STATE|LOGOUT
+CANCEL_MATCH (while IDLE)            ERROR|INVALID_STATE|CANCEL_MATCH
+ACCEPT_DRAW (no offer pending)       ERROR|INVALID_STATE|ACCEPT_DRAW
+```
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Client requests
+
+This section specifies the 20 client requests, by group. Each request has a card with the following rows:
+
+- **Syntax**: the fields of the request; the type of each field is in @tbl-3.
+- **Conditions**: what is needed besides the state in @tbl-6; if not met, the server answers `ERROR|INVALID_STATE|type`. A card without this row needs only the right state.
+- **Success**: the reply to the sender and the messages sent to other players, in the order the server sends them.
+- **Rejected**: the reasons the server may return, in the order they are checked; the meaning of each reason is in @tbl-4.
+
+Format errors follow the common rules of Section 2.3 and are not repeated in the cards. Group F requests must also carry the room code of the current game; a wrong code or a game that has already ended gets `INVALID_STATE`. Card numbers (A1, B2…) follow `PROTOCOL.md` and the comments in the code; B1, C2, D4 and F2 are server messages, specified in Section 2.7.
+
+```{=latex}
+\Needspace{16\baselineskip}
+```
+
+### Group A. Account
+
+```{=latex}
+\Needspace{13\baselineskip}
+```
+
+`\noindent`{=latex}**A1. REGISTER – create an account**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Syntax** | `REGISTER|user|pass`. user is the username, 3–16 characters `[A-Za-z0-9_]`, case-insensitive. pass is 4–32 characters, without `|`, case-sensitive. |
+| **Success** | `REGISTER_OK|id` with the new id assigned by the server. A new account starts with rating 1200. The sender stays CONNECTED and must LOGIN to enter the lobby. |
+| **Rejected** | `REGISTER_FAIL|reason`, in the order `INVALID_USERNAME`, `INVALID_PASSWORD`, `USERNAME_TAKEN`. If two players register the same name at the same time, the UNIQUE constraint in MySQL ensures that only one succeeds. |
+| **Example** | `REGISTER|nam|123456` → `REGISTER_OK|KRI7`; `REGISTER|Khang|123456` → `REGISTER_FAIL|USERNAME_TAKEN`; `REGISTER|al|pass1` → `REGISTER_FAIL|INVALID_USERNAME`; `REGISTER|abcd|12` → `REGISTER_FAIL|INVALID_PASSWORD`. |
+
+```{=latex}
+\Needspace{11\baselineskip}
+```
+
+`\noindent`{=latex}**A2. LOGIN – log in**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Syntax** | `LOGIN|user|pass` |
+| **Success** | In order: the sender receives `LOGIN_OK|rating|id` and moves to IDLE; for each pending friend request addressed to this player, the sender receives a `FRIEND_REQUEST|senderId|senderName`; then everyone online, including the new player, receives a new `ONLINE_LIST`. |
+| **Rejected** | `LOGIN_FAIL|reason`: `WRONG_CREDENTIALS` or `ALREADY_ONLINE`. The sender stays CONNECTED. |
+| **Example** | `LOGIN|khang|123456` → `LOGIN_OK|1500|1001`, then `ONLINE_LIST|0` when nobody else is online. |
+
+```{=latex}
+\Needspace{16\baselineskip}
+```
+
+### Group B. Online, friends, leaderboard
+
+```{=latex}
+\Needspace{13\baselineskip}
+```
+
+`\noindent`{=latex}**B2. ADD_FRIEND – send a friend request**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Syntax** | `ADD_FRIEND|id`, the id of the player to befriend. That player may be offline. |
+| **Conditions** | No friend request between the two is pending. If the other player has already sent one, ACCEPT_FRIEND must be used; two crossed requests do not make a friendship by themselves. |
+| **Success** | The server stores the row `friends(sender, id)`. The sender receives `FRIEND_SENT|id`. The other player receives `FRIEND_REQUEST|senderId|senderName` at once if online, or right after `LOGIN_OK` at the next login. |
+| **Rejected** | `ADD_FRIEND_FAIL|reason`, in the order `USER_NOT_FOUND`, `SELF_TARGET`, `ALREADY_FRIEND`. |
+| **Example** | khang sends `ADD_FRIEND|1002` and receives `FRIEND_SENT|1002`; minh receives `FRIEND_REQUEST|1001|khang`. |
+
+```{=latex}
+\Needspace{13\baselineskip}
+```
+
+`\noindent`{=latex}**B2a. ACCEPT_FRIEND – accept a friend request**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Syntax** | `ACCEPT_FRIEND|senderId` |
+| **Conditions** | A friend request from senderId is pending. Not met when there was never a request, the request was declined, the id is unknown or one's own, or the two are already friends. |
+| **Success** | The server stores the reverse row `friends(receiver, senderId)`; from now on the two are friends. The accepting player receives `ADD_FRIEND_OK|senderId|senderName`. If the sender is online, the sender receives `ADD_FRIEND_OK|id|name` of the accepting player, then each of them receives a new `ONLINE_LIST` in which the other has the flag `Y`. |
+| **Example** | minh sends `ACCEPT_FRIEND|1001`: minh receives `ADD_FRIEND_OK|1001|khang`, khang receives `ADD_FRIEND_OK|1002|minh`, then khang receives `ONLINE_LIST|…|1002:minh:1450:IDLE:Y|…` and minh receives `ONLINE_LIST|…|1001:khang:1500:IDLE:Y|…`. |
+
+```{=latex}
+\Needspace{10\baselineskip}
+```
+
+`\noindent`{=latex}**B2b. DECLINE_FRIEND – decline a friend request**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Syntax** | `DECLINE_FRIEND|senderId` |
+| **Conditions** | As for ACCEPT_FRIEND. |
+| **Success** | The server deletes the row `friends(senderId, decliner)`. The declining player receives `FRIEND_DECLINED|senderId`; the sender, if online, receives `FRIEND_DECLINED|id` with the decliner's id. The sender may send a new request afterwards. |
+| **Example** | khang sends `DECLINE_FRIEND|1005`: khang receives `FRIEND_DECLINED|1005`, binh receives `FRIEND_DECLINED|1001`. |
+
+```{=latex}
+\Needspace{9\baselineskip}
+```
+
+`\noindent`{=latex}**B3. LEADERBOARD – leaderboard**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Syntax** | `LEADERBOARD` (no fields) |
+| **Success** | `LEADERBOARD|myRank|count|rank:id:name:rating|…` with up to 20 players with the highest ratings and the sender's own rank, which may be greater than 20. Of two players with the same rating, the one who reached it first ranks higher; every player has a distinct rank. |
+| **Example** | `LEADERBOARD|2|6|1:1005:binh:1610|2:1001:khang:1500|3:1002:minh:1450|4:1004:anh:1320|5:1003:lan:1200|6:KRI7:nam:1200` |
+
+```{=latex}
+\Needspace{17\baselineskip}
+```
+
+### Group C. Matchmaking
+
+```{=latex}
+\Needspace{14\baselineskip}
+```
+
+`\noindent`{=latex}**C1. FIND_MATCH – look for a match**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Syntax** | `FIND_MATCH|mode`, where mode is `RANDOM` (no Elo) or `RANKED` (Elo). |
+| **Conditions** | No waiting room; a room owner must CLOSE_ROOM first. |
+| **Success** | In order: (1) every invitation this player sent or received ends, and the other player of each invitation receives `INVITE_EXPIRED|id|SEARCHING`; (2) the sender receives `FIND_MATCH_OK|mode` and moves to SEARCHING; (3) everyone receives a new `ONLINE_LIST`; (4) the server tries to make a match as described in Section 2.8.1. |
+| **Afterwards** | Once matched, both players receive `MATCH_FOUND` (C2, Section 2.7). If there is no match within 60 seconds, the sender receives `MATCH_TIMEOUT|mode` and returns to IDLE, and everyone receives a new `ONLINE_LIST`. |
+| **Example** | `FIND_MATCH|RANKED` → `FIND_MATCH_OK|RANKED`, …, `MATCH_FOUND|R00000002|WHITE|binh|1610|RANKED|600`. |
+
+```{=latex}
+\Needspace{9\baselineskip}
+```
+
+`\noindent`{=latex}**C3. CANCEL_MATCH – stop looking**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Syntax** | `CANCEL_MATCH` |
+| **Success** | The sender leaves the queue, receives `CANCEL_MATCH_OK` and returns to IDLE; everyone receives a new `ONLINE_LIST`. |
+| **Note** | If the server has just made a match or the 60 seconds have just run out, the client first receives `MATCH_FOUND` or `MATCH_TIMEOUT`, then `ERROR|INVALID_STATE|CANCEL_MATCH`, because the sender was no longer SEARCHING when the request was handled. |
+
+```{=latex}
+\Needspace{10\baselineskip}
+```
+
+### Group D. Waiting rooms and invitations
+
+```{=latex}
+\Needspace{7\baselineskip}
+```
+
+`\noindent`{=latex}**D0. CREATE_ROOM – open a waiting room**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Syntax** | `CREATE_ROOM` |
+| **Success** | `CREATE_ROOM_OK|room` with a new room code. The owner stays IDLE, so ONLINE_LIST does not change, and can still receive invitations from others. |
+| **Rejected** | `CREATE_ROOM_FAIL|BUSY`. |
+
+```{=latex}
+\Needspace{8\baselineskip}
+```
+
+`\noindent`{=latex}**D0b. CLOSE_ROOM – close the waiting room**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Syntax** | `CLOSE_ROOM|room` |
+| **Conditions** | room is the code of one's own current waiting room. |
+| **Success** | If an invitation is pending, the server first withdraws it as CANCEL_INVITE does: the sender receives `CANCEL_INVITE_OK|inviteeId` and the invitee receives `INVITE_EXPIRED|myId|CANCELLED`. Then the sender receives `CLOSE_ROOM_OK|room`. |
+
+```{=latex}
+\Needspace{17\baselineskip}
+```
+
+`\noindent`{=latex}**D1. INVITE – invite a friend**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Syntax** | `INVITE|room|inviteeId`, where room is one's own waiting room code. Without a waiting room, the short form `INVITE|inviteeId` is used. |
+| **Conditions** | The room code matches the current waiting room; the short form is only allowed without a waiting room. |
+| **Rejected** | `INVITE_FAIL|reason`, in the order `USER_NOT_FOUND`, `SELF_TARGET`, `NOT_FRIEND`, `OFFLINE`, `INVITE_PENDING`, `BUSY`. |
+| **Success** | The inviter receives `INVITE_OK|inviteeId`. The invitee receives `INVITED|room|inviterId|inviterName`, or `INVITED|inviterId|inviterName` if the inviter has no waiting room. The invitation lasts 30 seconds. |
+| **Crossed invitations** | If all the checks above pass and the invitee also has a pending invitation to the inviter, the game starts at once and there is no `INVITE_OK`: both receive `MATCH_FOUND` with mode INVITE. The game uses the waiting room code of whoever invited first; if that player has no room, the server assigns a new code. |
+| **Example** | `INVITE|R00000001|1002` → `INVITE_OK|1002`; minh receives `INVITED|R00000001|1001|khang`. |
+
+```{=latex}
+\Needspace{10\baselineskip}
+```
+
+`\noindent`{=latex}**D2. ACCEPT_INVITE – accept an invitation**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Syntax** | `ACCEPT_INVITE|room|inviterId`, where room is the inviter's waiting room code. The short form `ACCEPT_INVITE|inviterId` is used when the inviter has no waiting room. |
+| **Conditions** | A live invitation from inviterId exists, and the room code matches the inviter's current waiting room. Not met if the invitation has expired, been withdrawn, or the inviter has started another game. |
+| **Success** | The invitation is removed and the game starts: both receive `MATCH_FOUND` with mode INVITE. The game uses the inviter's waiting room code (or a new code if there is none); the accepting player's own waiting room, if any, is dropped. |
+
+```{=latex}
+\Needspace{7\baselineskip}
+```
+
+`\noindent`{=latex}**D3. DECLINE_INVITE – decline an invitation**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Syntax** | `DECLINE_INVITE|room|inviterId` (short form `DECLINE_INVITE|inviterId`). |
+| **Conditions** | As for ACCEPT_INVITE. |
+| **Success** | The inviter receives `INVITE_DECLINED|inviteeId`; the declining player receives nothing. The inviter's waiting room and other invitations are unchanged. |
+
+```{=latex}
+\Needspace{9\baselineskip}
+```
+
+`\noindent`{=latex}**D5. CANCEL_INVITE – withdraw an invitation**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Syntax** | `CANCEL_INVITE|room|inviteeId` (short form `CANCEL_INVITE|inviteeId` without a waiting room). |
+| **Conditions** | The room code is one's own waiting room, and the invitation to inviteeId is still pending (not accepted, declined or expired). |
+| **Success** | The inviter receives `CANCEL_INVITE_OK|inviteeId`; the invitee receives `INVITE_EXPIRED|inviterId|CANCELLED`. The waiting room stays open. |
+
+```{=latex}
+\Needspace{15\baselineskip}
+```
+
+### Group E. Logout
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+`\noindent`{=latex}**E1. LOGOUT – log out**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Syntax** | `LOGOUT`. During a game, RESIGN first; before logging in, simply close the connection. |
+| **Success** | The server does not reply. The sender leaves the queue if SEARCHING, the waiting room is removed, every related invitation ends (the other player receives `INVITE_EXPIRED|id|LEFT`), the sender is removed from the online list and the connection is closed. The remaining players receive a new `ONLINE_LIST`. |
+| **Connection lost** | Not a message, but the server handles it like LOGOUT in every state. A player who was in a game loses it: the opponent receives `GAME_OVER` with reason DISCONNECT, and a RANKED game still counts for Elo. The protocol has no PING; the server learns of a lost connection when the socket closes. |
+
+```{=latex}
+\Needspace{24\baselineskip}
+```
+
+### Group F. Game
+
+```{=latex}
+\Needspace{21\baselineskip}
+```
+
+`\noindent`{=latex}**F1. MOVE – make a move**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Syntax** | `MOVE|room|move`, where move is in UCI form, for example `e2e4`, `e7e8q`, `e1g1`. |
+| **Processing** | Under the room's lock, in order: (1) game already over or wrong room code: INVALID_STATE; (2) not the sender's turn: `MOVE_REJECTED` with NOT_YOUR_TURN; (3) the mover is out of time: the game ends with reason TIMEOUT and the opponent wins; white's first move after more than 30 seconds: the game is cancelled (ABORTED); (4) chesslib checks the rules; if illegal, `MOVE_REJECTED` with ILLEGAL_MOVE, the position and turn do not change and the clock keeps running; (5) the move is written to `game_moves`; on failure the move is undone and INVALID_STATE is returned; (6) the clocks are updated and the turn passes; (7) `MOVED` is sent to both players; (8) if the opponent had a draw offer pending, the offer counts as declined and the opponent receives `DRAW_DECLINED|room`; (9) checkmate, no legal moves or a draw rule: the game ends. |
+| **Success** | Both players receive `MOVED|room|move|board|whiteMs|blackMs`. board is the FEN position after the move (its second field tells whose turn it is); whiteMs and blackMs are the milliseconds left for each side. |
+| **Rejected** | Only the mover receives `MOVE_REJECTED|room|reason`, where reason is `NOT_YOUR_TURN` or `ILLEGAL_MOVE`. |
+| **Example** | `MOVE|R00000001|e2e4` → both receive `MOVED|R00000001|e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|600000|600000`; `MOVE|R00000001|e2e5` → `MOVE_REJECTED|R00000001|ILLEGAL_MOVE`. |
+
+```{=latex}
+\Needspace{9\baselineskip}
+```
+
+`\noindent`{=latex}**F3. OFFER_DRAW – offer a draw**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Syntax** | `OFFER_DRAW|room`, allowed on one's own turn and on the opponent's. |
+| **Conditions** | The sender has no offer pending and has not used all 3 offers of the game. A declined offer still counts; a request answered with ERROR does not. |
+| **Success** | The opponent receives `DRAW_OFFERED|room`; the player making the offer receives nothing. If the opponent is also offering a draw, both are taken to agree and the game ends in a draw with reason AGREED, even if the sender has used all 3 offers. |
+
+```{=latex}
+\Needspace{8\baselineskip}
+```
+
+`\noindent`{=latex}**F4. ACCEPT_DRAW – accept a draw**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Syntax** | `ACCEPT_DRAW|room` |
+| **Conditions** | The opponent has a draw offer waiting for an answer. Not met if the offer was declined or has lapsed because a move was made. |
+| **Success** | The game ends in a draw: both receive `GAME_OVER|room|DRAW|AGREED|ratingChange`. A RANKED game counts for Elo with a score of 0.5. |
+
+```{=latex}
+\Needspace{6\baselineskip}
+```
+
+`\noindent`{=latex}**F5. DECLINE_DRAW – decline a draw**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Syntax** | `DECLINE_DRAW|room` |
+| **Conditions** | As for ACCEPT_DRAW. |
+| **Success** | The player who offered receives `DRAW_DECLINED|room`; the declining player receives nothing. |
+
+```{=latex}
+\Needspace{8\baselineskip}
+```
+
+`\noindent`{=latex}**F6. RESIGN – resign**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Syntax** | `RESIGN|room`. The Swing client also sends it when the player closes the game window mid-game. |
+| **Success** | The sender loses: both receive `GAME_OVER|room|<opponent colour>_WIN|RESIGN|ratingChange`. If both players resign at the same time, the first request is handled and the second gets INVALID_STATE because the game is already over. |
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Messages sent by the server on its own
+
+Most server messages are already described in the card of the request that causes them (Section 2.6). The four messages below can be caused by several different events, so they are specified separately. `ERROR` is covered in Sections 2.3 and 2.5.
+
+```{=latex}
+\Needspace{11\baselineskip}
+```
+
+`\noindent`{=latex}**B1. ONLINE_LIST – players online**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Syntax** | `ONLINE_LIST|count|id:name:rating:status:friend|…` |
+| **Content** | Everyone online except the receiver. Friends (flag `Y`) come first, then everyone else; each group is sorted by name case-insensitively, and equal names by id. When nobody else is online it is `ONLINE_LIST|0`. |
+| **Sent when** | Sent to everyone online whenever a player logs in, logs out, loses the connection or changes state (starts searching, cancels, search times out, starts a game, finishes a game). When two players who are both online become friends, only those two receive the list again. |
+| **Example** | `ONLINE_LIST|2|1002:minh:1450:IDLE:Y|1005:binh:1610:IDLE:N` |
+
+```{=latex}
+\Needspace{13\baselineskip}
+```
+
+`\noindent`{=latex}**C2. MATCH_FOUND – the game starts**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Syntax** | `MATCH_FOUND|room|colour|opponentName|opponentRating|mode|clock` |
+| **Sent when** | A RANDOM or RANKED match is made, ACCEPT_INVITE succeeds, or two players invite each other. |
+| **Content** | Each player receives a separate copy with their own colour and the opponent's details. Colours are chosen at random and white moves first. mode is RANDOM, RANKED or INVITE; clock is each side's time in seconds (600). The client finds the opponent's id by name in ONLINE_LIST. |
+| **Side effects** | Before sending, both players move to PLAYING. After sending, every other invitation of the two players ends (the other player receives `INVITE_EXPIRED|id|ACCEPTED_OTHER`) and everyone receives a new `ONLINE_LIST`. |
+| **Example** | `MATCH_FOUND|R00000001|WHITE|minh|1450|INVITE|600` |
+
+```{=latex}
+\Needspace{7\baselineskip}
+```
+
+`\noindent`{=latex}**D4. INVITE_EXPIRED – an invitation ends**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Syntax** | `INVITE_EXPIRED|otherId|reason`, where otherId is the other player of the invitation. |
+| **Sent when** | An invitation ends without a game. The reason and receivers for each case are in @tbl-4; except for TIMEOUT, the player who caused the end does not receive this message. |
+| **Example** | `INVITE_EXPIRED|1002|ACCEPTED_OTHER` |
+
+```{=latex}
+\Needspace{13\baselineskip}
+```
+
+`\noindent`{=latex}**F2. GAME_OVER – the game ends**
+
+|  |  |
+|:--------------------------|:----------------------------------------------------------------------------------------------|
+| **Syntax** | `GAME_OVER|room|result|reason|ratingChange` |
+| **Sent when** | Checkmate, no legal moves or a draw rule (right after MOVED); a draw is agreed; one side resigns; time runs out; a connection is lost; white makes no first move within 30 seconds. The meanings of result and reason are in @tbl-4. |
+| **Content** | Each player receives their own rating change. ratingChange is non-zero only for a RANKED game that was saved successfully. |
+| **Side effects** | The server saves the game (Section 1.6) and puts both players back into IDLE before sending, so a client may send FIND_MATCH as soon as it receives GAME_OVER. Afterwards everyone receives a new `ONLINE_LIST`. |
+| **Example** | `GAME_OVER|R00000002|BLACK_WIN|CHECKMATE|-11`; `GAME_OVER|R00000004|ABORTED|NO_FIRST_MOVE|0` |
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+## Rules applied by the server
+
+This section describes rules the server applies that the message syntax does not show: how matches are made, the life cycle of waiting rooms and invitations, and the clocks and Elo calculation of a game.
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+### Matchmaking
+
+In RANDOM mode, once two players are in the queue, the Lobby opens a 500 ms batch; players who arrive later do not extend it. When the batch ends, the longest-waiting player stays first, the others are shuffled, and the players are paired off. If one player is left over, that player keeps their original time in the queue.
+
+In RANKED mode, the Lobby goes through the queue from the longest-waiting player and pairs them with the player of closest rating who is within the window of whichever of the two has waited longer. The window is $100 + 50 \times \lfloor t / 10 \rfloor$ points, where $t$ is the number of seconds waited. Between two almost equal candidates, the one who joined first is chosen. RANKED matching runs on every new `FIND_MATCH|RANKED` and every 5 seconds. @fig-seq-ranked-match shows one RANKED match.
+
+![RANKED matching sequence](../../diagrams/4_protocol_design/message_processing/png/05_seq_ranked_match_en.png){#fig-seq-ranked-match width=97%}
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+### Waiting rooms and invitations
+
+Each player has at most one waiting room and one invitation sent, but may receive many invitations at once; each invitation has its own 30-second limit. A waiting room only disappears when its owner closes it, starts a game, logs out or loses the connection. @fig-invitation-state summarises this life cycle, and @fig-seq-friend-room-invite shows the sequence for befriending, opening a room and inviting several players at once.
+
+![Waiting room and invitation state machine](../../diagrams/4_protocol_design/state_machine/png/07_invitation_state_en.png){#fig-invitation-state width=97%}
+
+![Sequence for friendship, waiting rooms and several invitations](../../diagrams/4_protocol_design/message_processing/png/08_seq_friend_room_invite_en.png){#fig-seq-friend-room-invite width=86%}
+
+```{=latex}
+\Needspace{12\baselineskip}
+```
+
+### Games, clocks and Elo
+
+Each game is a separate GameRoom that goes through the states waiting for the first move, white to move, black to move, and then finished or aborted, as shown in @fig-game-room-state.
+
+![GameRoom state machine](../../diagrams/4_protocol_design/state_machine/png/04_game_room_state_en.png){#fig-game-room-state width=97%}
+
+Each side has 10 minutes (`clock` = 600) with no increment per move. White's first move is not timed, but white must move within 30 seconds of `MATCH_FOUND`; otherwise the game is cancelled (`ABORTED|NO_FIRST_MOVE`), Elo is not computed and nothing is written to the `games` table. When the clock of the side to move reaches 0, the server ends the game at once with reason TIMEOUT, without waiting for the next move.
+
+Elo is computed only for RANKED games, with $K = 32$. Let $R_w$ and $R_b$ be the ratings of white and black, and $S$ white's score (1 for a win, 0.5 for a draw, 0 for a loss). White's expected score and rating change are:
+
+$$E = \frac{1}{1 + 10^{(R_b - R_w)/400}}, \qquad \Delta = \operatorname{round}\big(32\,(S - E)\big).$$
+
+Black receives $-\Delta$, so the two players' total stays the same. For example, if khang (white, 1500) loses to binh (black, 1610), khang loses 11 points and binh gains 11; if khang (now 1489) then beats minh (1450), khang gains 14 and minh loses 14. @fig-seq-move-game-over shows the sequence for moves, the end of a game and the Elo update.
+
+![Sequence for moves, end of game and Elo](../../diagrams/4_protocol_design/message_processing/png/06_seq_move_game_over_en.png){#fig-seq-move-game-over width=72%}
+
+# Testing
+
+```{=latex}
+\Needspace{8\baselineskip}
+```
+
+| Module | Tests | Main content |
+|:----------|:--------------|:------------------------------------------------------------------|
+| common | 220 | The codec of every message type: right and wrong numbers of fields, wrong patterns, wrong direction. |
+| server | 695 | The state table; the Lobby (matchmaking, invitations, several invitations, crossed invitations); GameRoom (clocks, draws, time-outs, lost connections); `ExampleSessionTest` runs a full session over a real socket: registration, friendship, invitation, moves, resignation. 48 tests that need MySQL skip themselves when no test database is available. |
+| client | 10 | The client-side board (`LocalBoard`) and the checks before sending (`ClientValidator`). |
+
+: Automated test results {#tbl-kiemthu}
+
+Some tests are contract tests: the same set of checks runs against both the in-memory store and the MySQL store, to make sure the two behave the same. One test has 16 threads register the same name at once, to check that only one of them gets it.
+
+Besides the automated tests, the `tools/live-test` tool runs every message group from A to G over TCP against a real server, and `tools/client-check` is used to check the Swing interface.

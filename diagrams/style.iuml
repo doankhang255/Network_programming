@@ -1,6 +1,6 @@
 ' Shared look for all diagrams (HUST navy / red)
 skinparam dpi 150
-skinparam defaultFontName "Helvetica Neue"
+skinparam defaultFontName "Arial"
 skinparam defaultFontSize 13
 skinparam shadowing false
 skinparam roundCorner 10
